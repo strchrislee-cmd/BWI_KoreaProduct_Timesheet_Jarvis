@@ -59,9 +59,9 @@ const report = createReport({
   const first = { doing: await blocks('doing'), wait: await blocks('wait'), avatars: await column('doing').getByTestId('avatar').evaluateAll((els) => els.map((e) => e.textContent)) }
   const c1 = report.check({
     name: '체크한 팀원은 Doing인 업무만, 블록에 그 사람 아이콘',
-    expected: '체크 목록 5명, Doing: 부품 리스트 정리(서지아)·3D 모델링(윤도현), Wait에 팀원 카드 없음, 아이콘 글자 서·윤',
-    actual: `목록 [${people}] · Doing [${first.doing}] · Wait [${first.wait}] · 아이콘 [${first.avatars}]`,
-    how: 'kanban-team 체크박스, Doing 칸 블록의 data-people, Wait 칸, avatar 글자',
+    expected: '체크 목록 5명, Doing: 부품 리스트 정리(서지아)·3D 모델링(윤도현), Hold에 팀원 카드 없음, 아이콘 글자 서·윤',
+    actual: `목록 [${people}] · Doing [${first.doing}] · Hold [${first.wait}] · 아이콘 [${first.avatars}]`,
+    how: 'kanban-team 체크박스, Doing 칸 블록의 data-people, Hold 칸, avatar 글자',
     pass: people.length === 5 && first.doing.join('|') === '부품 리스트 정리@서지아|3D 모델링@윤도현' && first.wait.length === 0 && first.avatars.join('|') === '서|윤',
   })
 

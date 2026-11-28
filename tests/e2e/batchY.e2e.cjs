@@ -10,15 +10,16 @@ const STORE = 'timecrumbs-demo-v1'
 
 const report = createReport({
   id: 'kanban-board',
-  title: 'Daily Kanban 개편: Doing 세로 칸, Project·Type 카드와 기록, 기간 보기',
+  title: 'Daily Kanban 개편: Doing 영역 · 칸반리스트 영역, Project·Type 카드와 기록, 이동 기록, 기간 영역',
   suite: 'tests/e2e/batchY.e2e.cjs',
   request:
-    'Doing 하나만 세로로 길게, 나머지는 가로로(또는 크기 조절). 가로 칸은 아주 간략한 카드, 마우스를 올리면 … → 누르면 그 업무의 가장 최근 Content. Content가 히스토리처럼 쌓이게. 모든 카드 기록 보기와 날짜별 Kanban 보기(1달 안에 DoneCheck·Done으로 가지 않고 쌓이는 일 확인). (결정) Project·Type이 같으면 한 카드, 제목은 최근 Task, 기간 버튼 그날·1주·1달·전체, 팀원은 지금 Doing과 시작·마지막 기록.',
+    '(2차) Doing 하나만 세로로 길게, 나머지는 가로로. 가로 칸은 아주 간략한 카드, 누르면 그 업무의 가장 최근 Content, Content가 히스토리처럼 쌓이게. 모든 카드 기록 보기와 날짜별 Kanban 보기. Project·Type이 같으면 한 카드, 제목은 최근 Task, 팀원은 지금 Doing과 시작·마지막 기록. (3차) 왼쪽 Doing 영역 · 오른쪽 칸반리스트 영역으로 부르기. 칸반리스트 카드는 Project · Type 두 줄(카드 색은 Project 색, 아랫줄은 Type 색), 누르면 Task 목록. 끌어서 옮기기(놓일 칸에 흐린 미리보기)와 … → 이동, 옮길 때 "이동 기록을 남기시겠습니까?"(예: 이유 / 아니오: 시간과 전 → 후만). 기록에 Task · Content 둘 다. Wait → Hold. 지난 카드도 보기를 기간 버튼 쪽 켜고 끄는 버튼으로, 1일 · 1주 · 1달 · 달력선택(시작일을 누르면 1달 · 2달 · 3달) · 전체. 용어를 정리한 사용 설명서(도움말).',
   criteria: [
-    '보드: 왼쪽에 Doing 세로 칸, 오른쪽에 Backlog · ToDo · Wait · DoneCheck · Done 가로 줄(작은 카드). 가운데 경계를 끌거나 화살표 키로 Doing 폭 조절, 사용자마다 저장.',
-    '카드 하나 = Project · Type 하나, 제목은 가장 최근 Task. … 를 누르면 가장 최근 Content와 날짜·시간별 Task · Content 기록, 투입 시간.',
-    '기간: 1주·1달은 그 기간에 기록되거나 옮겨진 카드(n일째), DoneCheck·Done으로 가지 않고 7일 넘으면 주황. 전체는 모든 카드. 되감기는 그날에서만.',
-    '팀원 Doing에 시작 시각과 마지막 기록, 2시간 넘게 기록이 없으면 흐리게. 카드를 옮기면 그 Project · Type의 업무 줄이 모두 옮겨짐.',
+    '보드: 왼쪽 Doing 영역(세로 칸), 오른쪽 칸반리스트 영역(Backlog · ToDo · Hold · DoneCheck · Done 가로 줄). 칸반리스트 카드는 Project / Type 두 줄, 카드 색은 Project 색.',
+    '카드 하나 = Project · Type 하나. … → 이동 메뉴, 카드를 누르면 가장 최근 Task · Content와 날짜·시간별 Task · Content 기록, 투입 시간.',
+    '기간 영역: 1일 · 1주 · 1달 · 달력선택 · 전체, 지난 카드도 보기는 1일에서만. 달력선택은 시작일을 누르면 1달 · 2달 · 3달. 기간 보기는 n일째, 7일 넘게 DoneCheck · Done으로 가지 않으면 주황.',
+    '끄는 동안 놓일 칸에 흐린 미리보기, 놓으면 "이동 기록을 남기시겠습니까?" → 이유가 이동 기록에 남고 그 Project · Type의 업무 줄이 모두 옮겨짐.',
+    '팀원 Doing에 시작 시각과 마지막 기록, 2시간 넘게 기록이 없으면 흐리게. 도움말에 용어집과 Daily Kanban 설명.',
   ],
 })
 
@@ -119,7 +120,7 @@ const report = createReport({
     name: '카드 하나 = Project·Type 하나, … → 이동 메뉴, 카드를 누르면 Task 목록(가장 최근 Task · Content와 기록)',
     expected: "저장된 업무 줄 [3D 모델링, 도면검토] → 카드 하나, 마우스를 올리면 … 보임, … 메뉴 [→ Backlog, → ToDo, → DoneCheck, → Done, → Doing, 기록 보기, 카드 삭제] → 카드를 누르면 제목 '3D 모델링', 가장 최근 '3D 모델링 · 형상 수정', 기록 [11/27 09:00–10:00 3D 모델링 형상 수정, 11/17 09:00–09:30 도면검토 1차 검토], 1.5시간",
     actual: `업무 줄 [${rows}] · … 불투명도 ${moreOpacity}, 메뉴 [${menuItems}] · 제목 '${detail.title}', 최근 '${detail.latest}', ${detail.hours}, 기록 [${detail.history.join(' / ')}]`,
-    how: 'kanbanCards(설계) description, hover 후 Options 버튼 opacity, card-detail 의 제목·최근 Content·history-entry',
+    how: 'kanbanCards(설계) description, hover 후 Options 버튼 opacity, … 메뉴 항목, card-detail 의 제목·최근 Task · Content·history-entry',
     pass:
       rows.join('|') === '3D 모델링|도면검토' &&
       moreOpacity === '1' &&
@@ -132,7 +133,7 @@ const report = createReport({
       detail.history[1].includes('11/17') && detail.history[1].includes('도면검토') && detail.history[1].includes('1차 검토'),
   })
   await page.mouse.move(700, 10)
-  await report.shot(page, { caption: '… 를 누르면: 가장 최근 Content와 날짜·시간별 Task·Content 기록 (같은 Project·Type의 다른 Task도 한 카드에)', marks: [{ target: dialog.getByTestId('detail-latest'), n: c2, label: '최근 Content' }, { target: page.getByTestId('detail-history'), n: c2, label: '기록이 쌓임' }] })
+  await report.shot(page, { caption: '카드를 누르면: 가장 최근 기록(Task · Content)과 날짜·시간별 Task · Content 기록 (같은 Project·Type의 다른 Task도 한 카드에)', marks: [{ target: dialog.getByTestId('detail-latest'), n: c2, label: '최근 Task · Content' }, { target: page.getByTestId('detail-history'), n: c2, label: '기록이 쌓임' }] })
   await dialog.getByRole('button', { name: 'Close' }).click()
 
   // ── periods ──

@@ -16,7 +16,7 @@ const report = createReport({
     '(버그) Daily Kanban은 그날의 내용을 보여 줘야 하는데 지난 데이터가 넘어온다. 칸반에 하루를 30분 간격으로 어떤 일을 Doing으로 했는지 스크롤을 옮기며 블록이 이동하는 것을 보는 UI. 칸반 아래 Kanban Flow: 30분 간격으로 선택된 사용자마다 어떻게 이동했는지 하루 전체 그래프.',
   criteria: [
     '선택한 날짜의 카드만(그날 Daily Log에 기록됐거나 손으로 옮긴 카드) + Backlog·ToDo. 지난 카드는 "지난 카드도 보기"로만.',
-    '하루 되감기: 슬라이더를 30분씩 옮기면 그 시점의 보드(Daily Log 기준: 그 칸의 업무가 Doing, 이전 업무는 Wait), 손으로 옮긴 카드는 옮긴 시각에. 그 30분에 옮겨진 카드는 노란 테두리, 되감기 중에는 읽기 전용.',
+    '하루 되감기: 슬라이더를 30분씩 옮기면 그 시점의 보드(Daily Log 기준: 그 칸의 업무가 Doing, 이전 업무는 Hold), 손으로 옮긴 카드는 옮긴 시각에. 그 30분에 옮겨진 카드는 노란 테두리, 되감기 중에는 읽기 전용.',
     'Kanban Flow(되감기 막대 바로 아래, 보드 위): Doing만. 나와 체크한 팀원마다 한 줄, 시간에 따라 Doing이던 업무를 이름 붙은 블록으로(같은 업무는 같은 색). 누르면 그 시간으로 되감기.',
     '지난 날짜는 그날 하루가 끝났을 때의 보드(읽기 전용).',
   ],
@@ -128,8 +128,8 @@ const report = createReport({
   const c2 = report.check({
     name: '하루 되감기: 30분마다 Daily Log대로, 손으로 옮긴 건 옮긴 시각에',
     expected:
-      "09:00 Doing '도면검토'(노란 테두리), 10:00 바뀜 → Doing '8D 보고'·Wait '도면검토' 2장, 14:30 바뀐 것 없음 → Doing '도면검토'만, 15:00 Done '8D 보고'(이 30분에 옮김), 되감기 중 메뉴 0개·끌기 불가",
-    actual: `범위 ${min}~${max} · 09:00(${at0900.time}) Doing [${at0900.b.doing}] 테두리 [${at0900.moved}] · 10:00 Doing [${at1000.doing}] Wait [${at1000.wait}] · 14:30 Doing [${at1430.doing}] Wait [${at1430.wait}] · 15:00 Done [${at1500.b.done}] 테두리 [${at1500.moved}] · 메뉴 ${ro.menus}, draggable=${ro.drag}`,
+      "09:00 Doing '도면검토'(노란 테두리), 10:00 바뀜 → Doing '8D 보고'·Hold '도면검토' 2장, 14:30 바뀐 것 없음 → Doing '도면검토'만, 15:00 Done '8D 보고'(이 30분에 옮김), 되감기 중 메뉴 0개·끌기 불가",
+    actual: `범위 ${min}~${max} · 09:00(${at0900.time}) Doing [${at0900.b.doing}] 테두리 [${at0900.moved}] · 10:00 Doing [${at1000.doing}] Hold [${at1000.wait}] · 14:30 Doing [${at1430.doing}] Hold [${at1430.wait}] · 15:00 Done [${at1500.b.done}] 테두리 [${at1500.moved}] · 메뉴 ${ro.menus}, draggable=${ro.drag}`,
     how: '슬라이더 위치별 칸 제목, data-moved, Options 버튼 수, draggable',
     pass:
       at0900.b.doing.join('|') === '도면검토' &&
@@ -164,7 +164,7 @@ const report = createReport({
   const jumped = await page.getByTestId('replay-time').innerText()
   const c3 = report.check({
     name: 'Kanban Flow: Doing만, 사람마다 한 줄에 업무 블록 · 누르면 그 시간으로',
-    expected: "나: 도면검토 09:00(2칸) → 8D 보고 10:00(6칸, 점심 포함) → 도면검토 13:00(끝까지 7칸), Wait·Done 같은 다른 칸 정보 없음, 8D 블록의 4번째 칸을 누르면 '11:30–12:00'",
+    expected: "나: 도면검토 09:00(2칸) → 8D 보고 10:00(6칸, 점심 포함) → 도면검토 13:00(끝까지 7칸), Hold·Done 같은 다른 칸 정보 없음, 8D 블록의 4번째 칸을 누르면 '11:30–12:00'",
     actual: `나 [${mine}] · 다른 칸 표시 ${otherInfo}개 · 누른 뒤 '${jumped}'`,
     how: 'flow-block 의 data-task·data-start·data-len, data-status 요소 0개, 누른 뒤 replay-time',
     pass: mine.join('|') === '도면검토@18+2|8D 보고@20+6|도면검토@26+7' && otherInfo === 0 && jumped.startsWith('11:30'),

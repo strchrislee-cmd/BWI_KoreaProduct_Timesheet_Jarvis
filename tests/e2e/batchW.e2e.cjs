@@ -17,7 +17,7 @@ const report = createReport({
   criteria: [
     'Daily Kanban의 Log Enable을 켜면 정각·30분마다 방금 끝난 30분을 Doing 카드로 기록할지 묻는다 (앱 어느 화면에서나, 브라우저 알림도).',
     '기록: 한 번 눌러 그 30분을 Doing 카드의 Project·Type·Task로 Daily Log에 저장.',
-    '수정: 직접 적기(Project·Type은 고르고 Task는 타이핑, 지금 Doing이 미리 적혀 있음) → 그 업무로 기록, 그 업무가 Doing(없으면 새 카드), 원래 Doing은 Wait로. 예전 카드 목록은 보이지 않음.',
+    '수정: 직접 적기(Project·Type은 고르고 Task는 타이핑, 지금 Doing이 미리 적혀 있음) → 그 업무로 기록, 그 업무가 Doing(없으면 새 카드), 원래 Doing은 Hold로. 예전 카드 목록은 보이지 않음.',
     '건너뛰기: 아무것도 저장하지 않음. 이미 기록된 30분은 묻지 않음. 끄면 더 묻지 않음.',
   ],
 })
@@ -188,9 +188,9 @@ const fakeNotification = () => {
     detail: await column('doing').getByTestId('kanban-card').first().innerText(),
   }
   const c4 = report.check({
-    name: '수정: 직접 적은 업무로 기록, 그 업무가 Doing(새 카드), 원래 Doing은 Wait',
-    expected: `수정 → 적는 칸(Task에 지금 Doing '도면검토'가 미리), 예전 카드 목록 없음 → Project '${project}' · Type '지원-견적' · Task '견적서 작성' → Daily Log 20에 그대로, Doing '견적서 작성', Wait '도면검토'`,
-    actual: `미리 적힌 Task '${prefill.task}', 카드 목록 ${prefill.cards}개 → Daily Log [${after1030.slots}] (20: ${after1030.saved.project} · ${after1030.saved.type}) · Doing [${after1030.doing}] · Wait [${after1030.wait}]`,
+    name: '수정: 직접 적은 업무로 기록, 그 업무가 Doing(새 카드), 원래 Doing은 Hold',
+    expected: `수정 → 적는 칸(Task에 지금 Doing '도면검토'가 미리), 예전 카드 목록 없음 → Project '${project}' · Type '지원-견적' · Task '견적서 작성' → Daily Log 20에 그대로, Doing '견적서 작성', Hold '도면검토'`,
+    actual: `미리 적힌 Task '${prefill.task}', 카드 목록 ${prefill.cards}개 → Daily Log [${after1030.slots}] (20: ${after1030.saved.project} · ${after1030.saved.type}) · Doing [${after1030.doing}] · Hold [${after1030.wait}]`,
     how: "form 'Type what you did' 의 Task 값, pick-card 0개, 저장된 칸의 project·type, 보드 칸별 제목 (열린 보드가 바로 다시 읽힘)",
     pass:
       prefill.task === '도면검토' &&
@@ -202,7 +202,7 @@ const fakeNotification = () => {
       after1030.wait.join('|') === '도면검토',
   })
   await page.mouse.move(700, 880)
-  await report.shot(page, { caption: '수정 후 보드: 적은 업무 견적서 작성이 Doing, 도면검토는 Wait (바뀐 2장)', marks: [{ target: column('doing'), n: c4, label: 'Doing으로' }, { target: column('wait'), n: c4, label: 'Wait로' }] })
+  await report.shot(page, { caption: '수정 후 보드: 적은 업무 견적서 작성이 Doing, 도면검토는 Hold (바뀐 2장)', marks: [{ target: column('doing'), n: c4, label: 'Doing으로' }, { target: column('wait'), n: c4, label: 'Hold로' }] })
 
   // 11:00 on the Daily Log page: the popup shows there too → 건너뛰기 leaves 10:30 empty
   await page.goto(BASE + `/timesheets?date=${DAY}`)
@@ -265,9 +265,9 @@ const fakeNotification = () => {
   await page.waitForTimeout(300)
   const ghost = { wait: await titles('wait'), doing: await titles('doing'), backlog: await titles('backlog') }
   report.check({
-    name: '(버그) 밀려나 Wait로 간 카드는 그날 기록이 없으면 오늘 보드에 남지 않음 (지난 카드도 보기에서도)',
-    expected: "Daily Log에서 09:00·09:30 도면검토를 지우면 → 남은 기록 [20 견적서 작성], 지난 카드도 보기: Wait 비어 있음, Doing '견적서 작성', Backlog '견적 검토'(오늘 만든 카드)",
-    actual: `남은 기록 [${afterDelete}] · Wait [${ghost.wait}] · Doing [${ghost.doing}] · Backlog [${ghost.backlog}]`,
+    name: '(버그) 밀려나 Hold로 간 카드는 그날 기록이 없으면 오늘 보드에 남지 않음 (지난 카드도 보기에서도)',
+    expected: "Daily Log에서 09:00·09:30 도면검토를 지우면 → 남은 기록 [20 견적서 작성], 지난 카드도 보기: Hold 비어 있음, Doing '견적서 작성', Backlog '견적 검토'(오늘 만든 카드)",
+    actual: `남은 기록 [${afterDelete}] · Hold [${ghost.wait}] · Doing [${ghost.doing}] · Backlog [${ghost.backlog}]`,
     how: 'Daily Log 18~19행 지우기 → 저장된 칸, 지난 카드도 보기를 켠 보드의 칸별 제목',
     pass: afterDelete.join('|') === '20:견적서 작성' && ghost.wait.length === 0 && ghost.doing.join('|') === '견적서 작성' && ghost.backlog.join('|') === '견적 검토',
   })
