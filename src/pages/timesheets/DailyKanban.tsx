@@ -213,9 +213,8 @@ export function DailyKanban() {
     () => (periodFrom && periodQ.data ? periodActivity(groups, periodQ.data[0], periodQ.data[1], periodFrom, periodEnd, (iso) => todayLocal(new Date(iso))) : null),
     [groups, periodQ.data, periodFrom, periodEnd],
   )
-  /** since when a card has been going: its first day in the period, or (전체) the day its first task row was made */
+  /** since when a card has been going: the day its first task row was made (every view, so n일째 is the real count) */
   const firstDay = (c: KanbanGroup) => {
-    if (period !== 'all') return activity?.get(c.id)
     const made = c.memberIds.map((id) => rowById.get(id)?.created_at ?? c.created_at).filter(Boolean).sort()[0]
     return made ? todayLocal(new Date(made)) : undefined
   }
@@ -407,9 +406,8 @@ export function DailyKanban() {
       </>
     )
   }
-  /** "n일째" in 1주 · 1달 · 전체; orange when it has not reached DoneCheck / Done for more than a week */
+  /** "n일째" in every view (from the day the card was made); orange when it has not reached DoneCheck / Done for more than a week */
   const age = (c: KanbanGroup) => {
-    if (dayMode) return null
     const d = firstDay(c)
     if (!d) return null
     const n = dayCount(d, periodEnd)
@@ -674,7 +672,7 @@ export function DailyKanban() {
               <p className="mb-2 px-1 text-xs text-muted" data-testid="period-note">
                 {period === 'all'
                   ? '모든 카드 기록 (지금 있는 칸에) · n일째 = 만든 날부터'
-                  : `${periodFrom} ~ ${periodEnd}에 기록되거나 옮겨진 카드 (지금 있는 칸에) · n일째 = 그 기간 첫 기록부터`}{' '}
+                  : `${periodFrom} ~ ${periodEnd}에 기록되거나 옮겨진 카드 (지금 있는 칸에) · n일째 = 만든 날부터`}{' '}
                 · DoneCheck·Done으로 가지 않고 {STALE_DAYS}일 넘은 카드는 주황색
                 {!editable && ' · 읽기 전용'}
               </p>

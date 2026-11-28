@@ -78,11 +78,12 @@ const report = createReport({
     header: (await page.locator('section').filter({ has: page.getByTestId('kanban-board') }).locator('header').first().innerText()).replace(/\s+/g, ' '),
     // three lines: the latest Task, the Project, the Type (here "Type 없음")
     lines: await chip.evaluate((e) => [...e.children].filter((c) => c.tagName === 'SPAN').map((c) => [Math.round(c.getBoundingClientRect().top), c.textContent.trim()])),
+    stale: await chip.getAttribute('data-stale'),
   }
   const doingFace = { project: await column('doing').getByTestId('card-project').first().innerText() }
   const c1 = report.check({
     name: '왼쪽 Doing 영역, 오른쪽 칸반리스트 영역: 카드는 세 줄(가장 최근 Task / Project / Type), 흰 배경에 색은 칩만, … 늘 보임',
-    expected: "Doing 영역이 왼쪽이고 더 김, Backlog → ToDo → Hold → Done 위에서 아래로, 칸반리스트 카드: 흰 배경에 세 줄 — '3D 모델링' / Project 칩 '⚠ 설계'(Project 색) / 'Type 없음'(Type 없는 업무, 흐린 글씨), 마우스를 올리지 않아도 … 불투명도 0.5 · Doing 카드도 Project 칩 · 머리글은 제목과 '도움말'만 · Doing [8D 보고], Hold [3D 모델링] · 칸 이름 Hold",
+    expected: "Doing 영역이 왼쪽이고 더 김, Backlog → ToDo → Hold → Done 위에서 아래로, 칸반리스트 카드: 흰 배경에 세 줄 — '3D 모델링' / Project 칩 '⚠ 설계'(Project 색) / 'Type 없음'(Type 없는 업무, 흐린 글씨) + 오른쪽 '11일째'(처음 만든 11/17부터, 1일 보기에도, 7일 넘어 주황), 마우스를 올리지 않아도 … 불투명도 0.5 · Doing 카드도 Project 칩 · 머리글은 제목과 '도움말'만 · Doing [8D 보고], Hold [3D 모델링] · 칸 이름 Hold",
     actual: `Doing x ${Math.round(geo.doing.x)} 높이 ${Math.round(geo.doing.height)} / 줄 x ${Math.round(geo.backlog.x)}, y ${[geo.backlog, geo.todo, geo.wait, geo.done].map((b) => Math.round(b.y)).join(' < ')}, 카드 높이 ${Math.round(chipBox.height)}px, 배경 ${face.bg}, 제목 '${face.title}', Project '${face.project}' ${face.projectBg}, Type 칩 ${face.types}개, 줄 [${face.lines.map(([y, t]) => `${y}:${t}`).join(' / ')}], … ${face.more} · Doing Project '${doingFace.project}' · 머리글 '${face.header}' · Doing [${today.doing}], Hold [${today.wait}] · 칸 이름 '${face.hold}'`,
     how: 'data-column 상자 위치, card-title / card-project / card-type, 카드 background-color, Options 버튼 opacity(마우스 없이), 머리글 글자, 칸 제목',
     pass:
@@ -102,7 +103,8 @@ const report = createReport({
       face.lines[1][0] < face.lines[2][0] &&
       face.lines[0][1] === '3D 모델링' &&
       face.lines[1][1] === '⚠ 설계' &&
-      face.lines[2][1] === 'Type 없음' &&
+      face.lines[2][1] === 'Type 없음11일째' &&
+      face.stale === 'true' &&
       face.more === '0.5' &&
       doingFace.project === '⚠ 품질' &&
       face.header === 'Daily Kanban 도움말' &&
@@ -203,7 +205,7 @@ const report = createReport({
   await period('1일')
   report.check({
     name: '기간 영역: 1일 · 1주 · 1달 · 달력선택 · 전체, n일째와 오래 머문 카드 주황',
-    expected: "1주: Doing [8D 보고:1일째], Hold [3D 모델링:1일째], 되감기 없음 / 1달: Hold [3D 모델링:11일째!(주황)] / 전체: Hold [3D 모델링:11일째!(처음 만든 11/17부터), 견적 요청:44일째!] / 달력선택 → 시작일 누르고 2달: 2026-09-27 ~ 2026-11-27, Hold에 견적 요청:44일째! 포함, 지난 카드도 보기는 꺼짐(1일에서만)",
+    expected: "1주: Doing [8D 보고:1일째], Hold [3D 모델링:11일째!(처음 만든 11/17부터, 주황)], 되감기 없음 / 1달: Hold [3D 모델링:11일째!(주황)] / 전체: Hold [3D 모델링:11일째!(처음 만든 11/17부터), 견적 요청:44일째!] / 달력선택 → 시작일 누르고 2달: 2026-09-27 ~ 2026-11-27, Hold에 견적 요청:44일째! 포함, 지난 카드도 보기는 꺼짐(1일에서만)",
     actual: `1주: Doing [${week.doing}], Hold [${week.wait}], 되감기 ${week.slider}개 / 1달: Doing [${month.doing}], Hold [${month.wait}] / 전체: Hold [${all.wait}] / 달력선택 ${custom.from} ~ ${custom.to}, Hold [${custom.wait}], 지난 카드도 보기 비활성 ${earlierOff}`,
     how: "Board period 버튼, 카드 제목:age(data-testid=age) + data-stale(!), Replay time 수, Period start/end, Quick start 2달",
     pass:
@@ -213,7 +215,7 @@ const report = createReport({
       custom.note.includes('2026-09-27') &&
       earlierOff &&
       week.doing.join('|') === '8D 보고:1일째' &&
-      week.wait.join('|') === '3D 모델링:1일째' &&
+      week.wait.join('|') === '3D 모델링:11일째!' &&
       week.slider === 0 &&
       week.note.includes('2026-11-21') &&
       month.wait.join('|') === '3D 모델링:11일째!' &&
