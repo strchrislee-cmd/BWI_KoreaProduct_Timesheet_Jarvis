@@ -11,7 +11,7 @@
     "휴대폰은 하단 탭 바를 쓰고 Dock이 없다."
   ],
   "date": "2026-11-26",
-  "commit": "db0ecaf",
+  "commit": "8785827",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900 (휴대폰 390×844)"
@@ -47,8 +47,8 @@
     {
       "n": 4,
       "name": "아이콘에 마우스를 올리면 커지고 이름이 뜸",
-      "expected": "높이 1.2배 이상, \"Timesheets Chronos\"",
-      "actual": "48px → 65px, \"Timesheets Chronos\"",
+      "expected": "높이 1.2배 이상, \"My Work Chronos\"",
+      "actual": "48px → 65px, \"My Work Chronos\"",
       "how": "after > before × 1.2 && tooltip 에 'Chronos'",
       "pass": true,
       "shot": 2
@@ -64,10 +64,10 @@
     },
     {
       "n": 6,
-      "name": "Home · Timesheets · Admin · Settings · 도움말, 앱 이름과 사용자",
-      "expected": "아이콘 5개 + TeamEmbedded",
-      "actual": "아이콘 5개 + TeamEmbedded",
-      "how": "links === 5 && text 에 'TeamEmbedded'",
+      "name": "홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말, 앱 이름과 사용자",
+      "expected": "아이콘 7개(관리자) + TeamEmbedded",
+      "actual": "아이콘 7개 + TeamEmbedded",
+      "how": "links === 7 && text 에 'TeamEmbedded'",
       "pass": true,
       "shot": null
     },

@@ -11,7 +11,7 @@
     "팀원 Doing에 시작 시각과 마지막 기록, 2시간 넘게 기록이 없으면 흐리게. 도움말에 용어집과 Daily Kanban 설명, 닫기 버튼으로 보던 화면으로."
   ],
   "date": "2026-11-28",
-  "commit": "f0b3d79",
+  "commit": "8785827",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900, 가짜 시계(10/15 · 11/17 · 2026-11-27 10:40, 팀원은 16:30), 데모 모드"
@@ -83,8 +83,8 @@
     {
       "n": 8,
       "name": "도움말(사용 설명서): 보드의 도움말 링크 → Daily Kanban 부분, 용어집, 닫기로 보던 화면으로",
-      "expected": "/help#daily-kanban 으로 열리고 그 제목이 화면 위쪽, 용어집에 'Doing 영역', '칸반리스트 영역', '기간 영역', 'Hold', '카드 상세', Dock에도 도움말, 스크롤된 상태에서도 닫기가 화면 위쪽 → 누르면 /timesheets/kanban",
-      "actual": "/help#daily-kanban, 제목 'Daily Kanban' y 96px, 용어집 Doing 영역 · 칸반리스트 영역 · 기간 영역 · Hold · 카드 상세, 도움말 링크 1개, 닫기 y 12px → /timesheets/kanban",
+      "expected": "/help#daily-kanban 으로 열리고 그 제목이 화면 위쪽, 용어집에 'Doing 영역', '칸반리스트 영역', '기간 영역', 'Hold', '카드 상세', Dock에도 도움말, 스크롤된 상태에서도 닫기가 화면 위쪽 → 누르면 /work/kanban",
+      "actual": "/help#daily-kanban, 제목 'Daily Kanban' y 96px, 용어집 Doing 영역 · 칸반리스트 영역 · 기간 영역 · Hold · 카드 상세, 도움말 링크 1개, 닫기 y 12px → /work/kanban",
       "how": "Daily Kanban 머리글의 도움말 링크, #daily-kanban 위치, #glossary 표 글자, Close help 버튼 위치와 누른 뒤 주소",
       "pass": true,
       "shot": null

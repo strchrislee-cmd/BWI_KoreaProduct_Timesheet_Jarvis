@@ -10,7 +10,7 @@
     "건너뛰기: 아무것도 저장하지 않음. 이미 기록된 30분은 묻지 않음. 끄면 더 묻지 않음."
   ],
   "date": "2026-11-27",
-  "commit": "f0b3d79",
+  "commit": "8785827",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900, 가짜 시계 2026-11-27(금) 09:20부터 흐름, 데모 모드(근무 07:30–16:30, 점심 12:00–13:00)"
@@ -55,8 +55,8 @@
     {
       "n": 5,
       "name": "앱 어디서나 (Daily Log 화면에서도) · 브라우저 알림을 누르면 Daily Kanban으로 · 건너뛰기는 저장하지 않음",
-      "expected": "/timesheets 에서 '10:30–11:00' 팝업, Doing '견적서 작성' · Daily Log 칸 19 도면검토, 20 견적서 작성 · 브라우저 알림 '10:30–11:00 … (Doing 업무로 기록하기)'을 누르면 /timesheets/kanban, 팝업 그대로 · 건너뛰기 후 21 비어 있음",
-      "actual": "/timesheets '10:30–11:00 을 Doing 업무로 기록할까요?' · Doing 'DOING 견적서 작성 Change Requests (non-project) 변경 요청 대응 (프로젝트 외 업무) · 지원-견적' · 칸 19 '도면검토', 20 '견적서 작성' · 알림 '10:30–11:00 업무를 기록해 주세요 (Doing 업무로 기록하기)' 누른 뒤 /timesheets/kanban, 팝업 1개 · 건너뛴 뒤 [18:도면검토,19:도면검토,20:견적서 작성]",
+      "expected": "/work (Daily Log) 에서 '10:30–11:00' 팝업, Doing '견적서 작성' · Daily Log 칸 19 도면검토, 20 견적서 작성 · 브라우저 알림 '10:30–11:00 … (Doing 업무로 기록하기)'을 누르면 /timesheets/kanban, 팝업 그대로 · 건너뛰기 후 21 비어 있음",
+      "actual": "/work '10:30–11:00 을 Doing 업무로 기록할까요?' · Doing 'DOING 견적서 작성 Change Requests (non-project) 변경 요청 대응 (프로젝트 외 업무) · 지원-견적' · 칸 19 '도면검토', 20 '견적서 작성' · 알림 '10:30–11:00 업무를 기록해 주세요 (Doing 업무로 기록하기)' 누른 뒤 /work/kanban, 팝업 1개 · 건너뛴 뒤 [18:도면검토,19:도면검토,20:견적서 작성]",
       "how": "Daily Log 페이지에서 clock.runFor → dialog, grid 칸 글자, 마지막 알림의 onclick → 주소·dialog 수, 저장된 칸",
       "pass": true,
       "shot": null
