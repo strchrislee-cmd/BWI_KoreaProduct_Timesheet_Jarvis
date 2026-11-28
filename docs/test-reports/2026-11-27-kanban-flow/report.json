@@ -10,7 +10,7 @@
     "지난 날짜는 그날 하루가 끝났을 때의 보드(읽기 전용)."
   ],
   "date": "2026-11-27",
-  "commit": "40df939",
+  "commit": "8521463",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900, 시계 2026-11-27 16:10 고정(어제 기록은 2026-11-26 16:00), 데모 모드"
@@ -45,27 +45,27 @@
     },
     {
       "n": 4,
-      "name": "체크한 팀원도 Flow에 한 줄씩, 되감기에도 함께",
-      "expected": "Flow 사람 [나, 윤도현], 윤도현: 도면 검토 09:00 → 설계 회의 11:00 → 3D 모델링 13:00, 11:00 되감기 Doing에 윤도현 '설계 회의'",
-      "actual": "사람 [나,윤도현] · 윤도현 [도면 검토@18,설계 회의@22,3D 모델링@26] · 11:00 윤도현 Doing [설계 회의]",
-      "how": "flow-person / flow-block, 되감은 보드의 윤도현 블록",
+      "name": "체크한 팀원도 Flow에 한 줄씩, 보드 되감기는 내 카드만",
+      "expected": "Flow 사람 [나, 윤도현], 윤도현: 도면 검토 09:00 → 설계 회의 11:00 → 3D 모델링 13:00 / 11:00 되감기 보드: 내 Doing '8D 보고'만, 윤도현 카드 없음(지난 기록은 본인만)",
+      "actual": "사람 [나,윤도현] · 윤도현 [도면 검토@18,설계 회의@22,3D 모델링@26] · 11:00 보드 Doing [8D 보고@나], 윤도현 카드 0개",
+      "how": "flow-person / flow-block, 되감은 보드의 Doing 칸",
       "pass": true,
-      "shot": null
+      "shot": 4
     },
     {
       "n": 5,
       "name": "위에서부터 되감기 막대 → Kanban Flow → 보드, 내려도 막대는 위에 고정",
       "expected": "막대 < Flow < 보드 순서, Flow가 첫 화면(900px) 안에 다 보임 · 480px 화면에서 끝까지 내린 상태로 막대 위치 0~20px, 보드가 화면 안, 슬라이더로 13:00 → Flow에 13:00 시각 표시",
-      "actual": "막대 y 179 · Flow y 372~512 · 보드 y 528 · 내린 거리 313px, 막대 y 8px, 보드 y 215px, '13:00–13:30', Flow의 시각 표시 2개",
+      "actual": "막대 y 179 · Flow y 376~516 · 보드 y 532 · 내린 거리 471px, 막대 y 8px, 보드 y 61px, '13:00–13:30', Flow의 시각 표시 2개",
       "how": "kanban-controls / kanban-flow / kanban-board 의 y 순서, Flow 아래 끝 ≤ 900 · window.scrollY > 0 && kanban-controls.y ∈ [0, 20] && 보드가 480px 화면 안 && replay-time 13:00 && flow-now 표시",
       "pass": true,
-      "shot": 4
+      "shot": 5
     },
     {
       "n": 6,
       "name": "지난 날짜: 그날 하루가 끝났을 때의 보드 (읽기 전용)",
       "expected": "어제: Doing '지난주 이슈', 오늘 카드 없음, '하루 끝', 안내에 읽기 전용, 메뉴 0개",
-      "actual": "Doing [지난주 이슈], 전체 [지난주 이슈], '하루 끝', '2026-11-26 하루가 끝났을 때의 보드 · Daily Log 기준 · 읽기 전용', 메뉴 0",
+      "actual": "Doing [지난주 이슈], 전체 [지난주 이슈], '하루 끝', '2026-11-26 하루가 끝났을 때의 보드 · Daily Log 기준 · 내 카드만 · 읽기 전용', 메뉴 0",
       "how": "칸 제목, replay-time / replay-note, Options 버튼 수",
       "pass": true,
       "shot": null
@@ -127,6 +127,23 @@
     {
       "id": 4,
       "file": "shot-04.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "팀원(윤도현)은 Flow에 한 줄, 되감은 보드에는 내 카드만",
+      "marks": [
+        {
+          "n": 4,
+          "label": "팀원 Flow"
+        },
+        {
+          "n": 4,
+          "label": "내 카드만"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "file": "shot-05.jpg",
       "width": 1440,
       "height": 480,
       "caption": "아래로 내려 보드를 보면서도 위에 고정된 막대로 되감기",
