@@ -147,7 +147,7 @@ const report = createReport({
   await workChip.waitFor()
   const pinkWeekly = await sameBg(workChip, chipBg(PINK))
   // Projects is its own menu group since 2026-11-28 (Dock → 프로젝트)
-  await page.goto(BASE + '/projects' + new URL(page.url()).search)
+  await page.goto(BASE + '/projects/mapping' + new URL(page.url()).search)
   const teamSwatch = page.getByRole('table', { name: 'Type list' }).getByLabel('Color of 지원-8D')
   await teamSwatch.waitFor()
   const teamPink = await sameBg(teamSwatch, PINK)

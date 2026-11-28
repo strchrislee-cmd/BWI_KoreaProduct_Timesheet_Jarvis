@@ -14,6 +14,8 @@ import { DailyLog } from './pages/timesheets/DailyLog'
 import { GroupTimesheetPage } from './pages/timesheets/GroupTimesheet'
 import { LeavePage } from './pages/timesheets/Leave'
 import { ProjectsPage } from './pages/timesheets/Projects'
+import { ProjectHub } from './pages/timesheets/ProjectHub'
+import { ProjectPage } from './pages/timesheets/ProjectPage'
 import { TimesheetsLayout } from './pages/timesheets/TimesheetsLayout'
 import { WeeklyPlanPage } from './pages/timesheets/WeeklyPlan'
 import { takeLinkSignIn } from './lib/authLink'
@@ -69,7 +71,9 @@ export function App() {
           <Route path="leave" element={<LeavePage />} />
         </Route>
         <Route path="projects" element={<TimesheetsLayout group="projects" />}>
-          <Route index element={<ProjectsPage />} />
+          <Route index element={<ProjectHub />} />
+          <Route path="mapping" element={<ProjectsPage />} />
+          <Route path=":projectId" element={<ProjectPage />} />
         </Route>
         <Route path="timesheets/*" element={<LegacyTimesheets />} />
         <Route path="settings" element={<Settings />} />

@@ -1,0 +1,228 @@
+import { ArrowLeft, ExternalLink, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
+import { Button, Card, ErrorNote, Loading, cx } from '../../components/ui'
+import { useStore, useUser } from '../../data/StoreContext'
+import { KANBAN_LABEL, collapseCards, dayCount } from '../../domain/kanban'
+import { STUCK_DAYS, hoursByPerson, hoursByWeek } from '../../domain/projectHub'
+import { EMPTY_TASK_LABEL } from '../../domain/quickTasks'
+import { addDays, mondayOf, todayLocal } from '../../domain/time'
+import { useAsync } from '../../lib/hooks'
+import { categoryColor, chipBg } from './colors'
+import { HUB_DAYS } from './ProjectHub'
+import { KIND_LABEL, displayName } from './projectUi'
+import { useTimesheets } from './TimesheetsLayout'
+import { useColorPrefs } from './useColorPrefs'
+
+/** weeks in the hours chart */
+const WEEKS = 12
+
+/**
+ * One project's page (1단계 프로젝트 허브): its owner (admins choose) and the people who logged on it,
+ * its Kanban cards, hours per week and links (SharePoint documents and folders).
+ */
+export function ProjectPage() {
+  const { projectId = '' } = useParams()
+  const { store } = useStore()
+  const user = useUser()
+  const { date, projects, profiles, reloadMaster } = useTimesheets()
+  const { prefs } = useColorPrefs()
+  const { search } = useLocation()
+  const project = projects.find((p) => p.id === projectId)
+  const data = useAsync(
+    () => Promise.all([store.listProjectSlots('2000-01-01', date, projectId), store.listProjectKanban(projectId), store.listProjectLinks()]),
+    [store, date, projectId],
+  )
+  const [link, setLink] = useState({ url: '', title: '' })
+  const [error, setError] = useState<Error | null>(null)
+  const nameOf = (id: string | null | undefined) => profiles.find((p) => p.id === id)?.name ?? '(알 수 없음)'
+  const isAdmin = user.role === 'admin'
+
+  if (!project) return <Card>프로젝트를 찾을 수 없습니다. <Link to={{ pathname: '/projects', search }}>프로젝트 허브로</Link></Card>
+
+  async function run(fn: () => Promise<void>) {
+    setError(null)
+    try {
+      await fn()
+      data.reload()
+    } catch (e) {
+      setError(e as Error)
+    }
+  }
+
+  const back = (
+    <Link to={{ pathname: '/projects', search }} className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+      <ArrowLeft size={14} /> 프로젝트 허브
+    </Link>
+  )
+  if (!data.data) return <Card>{back}{data.error ? <ErrorNote error={data.error} /> : <Loading />}</Card>
+
+  const [slots, cardRows, allLinks] = data.data
+  const recentFrom = addDays(date, -(HUB_DAYS - 1))
+  const recent = new Map(hoursByPerson(slots.filter((s) => s.work_date >= recentFrom)).map((r) => [r.userId, r.hours]))
+  const people = hoursByPerson(slots)
+  const firstWeek = mondayOf(addDays(date, -7 * (WEEKS - 1)))
+  const byWeek = new Map(hoursByWeek(slots.filter((s) => s.work_date >= firstWeek)).map((w) => [w.week, w.hours]))
+  const weeks = Array.from({ length: WEEKS }, (_, k) => addDays(firstWeek, 7 * k))
+  const maxWeek = Math.max(1, ...weeks.map((w) => byWeek.get(w) ?? 0))
+  const byId = new Map(cardRows.map((c) => [c.id, c]))
+  const cards = collapseCards(cardRows)
+    .map((g) => {
+      const start = g.memberIds.map((id) => byId.get(id)?.created_at ?? g.created_at).sort()[0]
+      return { g, days: dayCount(todayLocal(new Date(start)), date) }
+    })
+    .sort((a, b) => Number(a.g.status === 'done') - Number(b.g.status === 'done') || b.days - a.days)
+  const links = allLinks.filter((l) => l.project_id === project.id)
+  const canRemove = (createdBy: string) => createdBy === user.id || project.owner_id === user.id || isAdmin
+  const color = categoryColor('work', project, prefs)
+
+  return (
+    <div className="space-y-4" data-testid="project-page">
+      <Card>
+        {back}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <h2 className="rounded-chip px-2 py-0.5 font-display text-xl font-bold" style={{ backgroundColor: chipBg(color) }} data-testid="project-title">
+            {displayName(project)}
+          </h2>
+          <span className="text-xs text-muted">{KIND_LABEL[project.kind]}</span>
+        </div>
+        <ErrorNote error={error} />
+      </Card>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card title="담당자 · 참여자">
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-semibold">담당자</span>
+            {isAdmin ? (
+              <select
+                aria-label="Project owner"
+                className="field !w-auto !py-1"
+                value={project.owner_id ?? ''}
+                onChange={(e) => void run(async () => (await store.setProjectOwner(project.id, e.target.value || null), reloadMaster()))}
+              >
+                <option value="">없음</option>
+                {profiles.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span data-testid="project-owner">{project.owner_id ? nameOf(project.owner_id) : '없음'}</span>
+            )}
+          </div>
+          <p className="mb-1 text-xs text-muted">이 프로젝트에 기록한 사람 (볼 수 있는 사람 기준)</p>
+          {people.length ? (
+            <table className="sheet w-full text-sm" aria-label="People on the project">
+              <thead>
+                <tr>
+                  <th>이름</th>
+                  <th className="num">4주</th>
+                  <th className="num">전체</th>
+                </tr>
+              </thead>
+              <tbody>
+                {people.map((r) => (
+                  <tr key={r.userId} data-testid="project-person" data-person={nameOf(r.userId)}>
+                    <td>
+                      {nameOf(r.userId)}
+                      {r.userId === project.owner_id && <span className="ml-1 rounded-chip bg-primary/10 px-1 text-[10px] font-bold text-primary">담당</span>}
+                    </td>
+                    <td className="num font-mono">{recent.get(r.userId) ? `${recent.get(r.userId)}h` : '—'}</td>
+                    <td className="num font-mono">{r.hours}h</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="text-sm text-muted">아직 기록이 없습니다.</p>
+          )}
+        </Card>
+
+        <Card title={`투입 시간 (주별, 최근 ${WEEKS}주)`}>
+          <ul className="space-y-1" aria-label="Hours per week">
+            {weeks.map((w) => {
+              const h = byWeek.get(w) ?? 0
+              return (
+                <li key={w} className="flex items-center gap-2 text-xs" data-testid="week-hours" data-week={w} data-hours={h}>
+                  <span className="w-20 shrink-0 font-mono text-muted">{w.slice(5)} 주</span>
+                  <span className="h-3 rounded-chip" style={{ width: `${(h / maxWeek) * 70}%`, minWidth: h ? 4 : 0, backgroundColor: color }} />
+                  <span className="font-mono">{h ? `${h}h` : ''}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+      </div>
+
+      <Card title="진행 카드 (Daily Kanban)">
+        {cards.length ? (
+          <ul className="flex flex-wrap gap-2" aria-label="Project cards">
+            {cards.map(({ g, days }) => {
+              const stuck = days > STUCK_DAYS && g.status !== 'done' && g.status !== 'donecheck'
+              return (
+                <li
+                  key={g.id}
+                  data-testid="project-card"
+                  data-title={g.description || EMPTY_TASK_LABEL}
+                  data-status={g.status}
+                  className={cx('w-[14rem] rounded-control bg-white/95 px-2.5 py-1.5 text-[12px] shadow-sm ring-1 ring-black/10', stuck && 'ring-2 ring-[#fb923c]', g.status === 'done' && 'opacity-60')}
+                >
+                  <div className="truncate font-semibold">{g.description || EMPTY_TASK_LABEL}</div>
+                  <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted">
+                    <span className="truncate">{nameOf(g.user_id)}</span>
+                    <span className="rounded-chip bg-black/[0.06] px-1">{KANBAN_LABEL[g.status]}</span>
+                    <b className={cx('ml-auto shrink-0', stuck ? 'text-[#c2410c]' : '')}>{days}일째</b>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted">이 프로젝트의 카드가 없습니다 (볼 수 있는 사람 기준).</p>
+        )}
+      </Card>
+
+      <Card title="링크 (SharePoint 문서 · 폴더)">
+        {links.length > 0 && (
+          <ul className="mb-3 space-y-1.5" aria-label="Project links">
+            {links.map((l) => (
+              <li key={l.id} className="flex items-center gap-2 text-sm" data-testid="project-link">
+                <a href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1 font-semibold text-primary hover:underline">
+                  <ExternalLink size={13} className="shrink-0" />
+                  <span className="truncate">{l.title || l.url}</span>
+                </a>
+                <span className="shrink-0 text-[11px] text-muted">
+                  {nameOf(l.created_by)} · {l.created_at.slice(0, 10)}
+                </span>
+                {canRemove(l.created_by) && (
+                  <button type="button" aria-label={`Remove link ${l.title || l.url}`} className="ml-auto rounded-chip p-1 text-muted hover:bg-red-50 hover:text-red-700" onClick={() => void run(() => store.deleteProjectLink(l.id))}>
+                    <Trash2 size={14} />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void run(async () => {
+              if (!/^https?:\/\//i.test(link.url.trim())) throw new Error('https:// 로 시작하는 주소를 넣어 주세요')
+              await store.addProjectLink({ project_id: project.id, ...link })
+              setLink({ url: '', title: '' })
+            })
+          }}
+        >
+          <input aria-label="Link URL" className="field min-w-[16rem] flex-1 !py-1.5" placeholder="https://… (SharePoint 문서·폴더 주소)" value={link.url} onChange={(e) => setLink({ ...link, url: e.target.value })} />
+          <input aria-label="Link title" className="field !w-48 !py-1.5" placeholder="제목 (선택)" maxLength={200} value={link.title} onChange={(e) => setLink({ ...link, title: e.target.value })} />
+          <Button type="submit" disabled={!link.url.trim()}>
+            링크 추가
+          </Button>
+        </form>
+        <p className="mt-1 text-xs text-muted">누구나 추가할 수 있고, 지우기는 추가한 사람 · 담당자 · 관리자만 됩니다.</p>
+      </Card>
+    </div>
+  )
+}

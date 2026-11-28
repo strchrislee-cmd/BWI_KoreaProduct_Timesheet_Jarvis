@@ -21,6 +21,8 @@ const KO = {
   'My Work': '내 업무',
   'Team (menu)': '팀',
   More: '더보기',
+  'Project hub': '프로젝트 허브',
+  Mapping: '매핑',
   'Welcome back,': '다시 오셨네요,',
   // Timesheets tabs
   'Daily Log': '일일 기록',

@@ -67,7 +67,7 @@ async function master(file, names) {
 
   // ── Projects: double-click No ─────────────────────────────────────────────
   // Projects is its own menu group since 2026-11-28 (Dock → 프로젝트)
-  await page.goto(BASE + '/projects' + new URL(page.url()).search)
+  await page.goto(BASE + '/projects/mapping' + new URL(page.url()).search)
   await page.getByTestId('group-project').waitFor()
   await page.locator('tbody tr', { hasText: '1105--Signal Strobe Kit' }).locator('td').nth(1).dblclick()
   await page.getByLabel('No of 1105--Signal Strobe Kit').fill('2')
@@ -96,7 +96,7 @@ async function master(file, names) {
 
   // ── double-click a name; the sheet name is remembered ───────────────────────
   // Projects is its own menu group since 2026-11-28 (Dock → 프로젝트)
-  await page.goto(BASE + '/projects' + new URL(page.url()).search)
+  await page.goto(BASE + '/projects/mapping' + new URL(page.url()).search)
   await page.getByTestId('group-project').waitFor()
   await page.locator('tbody tr', { hasText: '1102--Harbor Beacon' }).getByText('1102--Harbor Beacon', { exact: true }).dblclick()
   await page.getByLabel('Project name', { exact: true }).fill('1102--Harbor Beacon Pro')

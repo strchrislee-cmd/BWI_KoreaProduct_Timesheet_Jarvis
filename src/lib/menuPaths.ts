@@ -9,7 +9,7 @@ const LEGACY: Record<string, string> = {
   org: '/team',
   group: '/team/group',
   leave: '/team/leave',
-  projects: '/projects',
+  projects: '/projects/mapping',
 }
 
 /** `/timesheets/kanban` → `/work/kanban` (unknown old tabs go to Daily Log) */

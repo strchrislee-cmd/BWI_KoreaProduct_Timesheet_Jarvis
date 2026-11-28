@@ -180,7 +180,7 @@ const report = createReport({
 
   // admin Type list
   // Projects is its own menu group since 2026-11-28 (Dock → 프로젝트)
-  await page.goto(BASE + '/projects' + new URL(page.url()).search)
+  await page.goto(BASE + '/projects/mapping' + new URL(page.url()).search)
   const table = page.getByRole('table', { name: 'Type list' })
   await table.waitFor()
   await page.getByLabel('New type').fill('개발-원가절감')

@@ -590,7 +590,7 @@ export function DailyLog() {
                 </li>
               ))}
             </ul>
-            <Link to={{ pathname: '/projects', search }} className="inline-block rounded-control bg-white px-4 py-1.5 text-sm font-semibold text-ink">
+            <Link to={{ pathname: '/projects/mapping', search }} className="inline-block rounded-control bg-white px-4 py-1.5 text-sm font-semibold text-ink">
               Map now
             </Link>
           </Card>

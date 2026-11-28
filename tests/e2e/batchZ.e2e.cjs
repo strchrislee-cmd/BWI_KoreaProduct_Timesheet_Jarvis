@@ -14,7 +14,7 @@ const report = createReport({
   request:
     '메뉴 묶기: 내 업무(Daily Log · Daily Kanban · Weekly Result) / 팀(Org Chart · Group Timesheet · Leave) / 프로젝트(Projects), Dock은 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말, 예전 주소는 새 주소로. (결정) 휴대폰은 5개 + 더보기. 백업: 관리자 화면에서 전체 데이터 JSON 내려받기. Daily Log 입력 칸 흰 바탕에 투명도도 어느 정도(결정: 패널보다 덜 투명). Project mapping 맨 아래에 드롭다운의 NON-WORK(점심 · 휴식 · 퇴근)도(결정: 표에 보이고 색만).',
   criteria: [
-    'Dock 7개(관리자): 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말. 묶음마다 제목과 그 묶음의 탭만.',
+    'Dock 7개(관리자): 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말. 묶음마다 제목과 그 묶음의 탭만(프로젝트: 프로젝트 허브 · 매핑, 1단계).',
     '예전 주소 /timesheets/… 는 같은 화면의 새 주소로(날짜 등 그대로).',
     '휴대폰 아래 탭: 홈 · 내 업무 · 팀 · 프로젝트 · 더보기(설정 · 관리 · 도움말).',
     'Project mapping 맨 아래 NON-WORK 묶음에 점심 · 휴식 · 퇴근, 색을 바꾸면 Daily Log의 점심 칩 색도 같이.',
@@ -71,15 +71,15 @@ const report = createReport({
   await page.waitForURL(/\/team/)
   await page.getByRole('link', { name: 'Org Chart' }).waitFor()
   const team = { url: new URL(page.url()).pathname, title: await heading(), tabs: await tabsOf() }
-  await page.goto(BASE + `/projects?date=${DAY}`)
+  await page.goto(BASE + `/projects/mapping?date=${DAY}`)
   await page.getByTestId('group-nonwork').waitFor()
-  const projects = { title: await heading(), tabs: await page.locator('main nav').count() }
+  const projects = { title: await heading(), tabs: await tabsOf() }
   report.check({
-    name: '팀 = Org Chart · Group Timesheet · Leave, 프로젝트는 탭 없이',
-    expected: "Dock의 Team → /team, 제목 'Team', 탭 [Org Chart, Group Timesheet, Leave] · /projects 제목 'Projects', 탭 줄 없음",
-    actual: `${team.url}, 제목 '${team.title}', 탭 [${team.tabs.join(', ')}] · 제목 '${projects.title}', 탭 줄 ${projects.tabs}개`,
+    name: '팀 = Org Chart · Group Timesheet · Leave, 프로젝트 = 프로젝트 허브 · 매핑',
+    expected: "Dock의 Team → /team, 제목 'Team', 탭 [Org Chart, Group Timesheet, Leave] · /projects/mapping 제목 'Projects', 탭 [Project hub, Mapping]",
+    actual: `${team.url}, 제목 '${team.title}', 탭 [${team.tabs.join(', ')}] · 제목 '${projects.title}', 탭 [${projects.tabs.join(', ')}]`,
     how: 'Dock 링크 누르기, main h1, 묶음 탭',
-    pass: team.url === '/team' && team.title === 'Team' && team.tabs.join('|') === 'Org Chart|Group Timesheet|Leave' && projects.title === 'Projects' && projects.tabs === 0,
+    pass: team.url === '/team' && team.title === 'Team' && team.tabs.join('|') === 'Org Chart|Group Timesheet|Leave' && projects.title === 'Projects' && projects.tabs.join('|') === 'Project hub|Mapping',
   })
 
   // ── old addresses ──
@@ -88,7 +88,7 @@ const report = createReport({
     [`/timesheets?date=${DAY}`, `/work?date=${DAY}`],
     [`/timesheets/kanban?date=${DAY}`, `/work/kanban?date=${DAY}`],
     ['/timesheets/org', '/team'],
-    [`/timesheets/projects?date=${DAY}`, `/projects?date=${DAY}`],
+    [`/timesheets/projects?date=${DAY}`, `/projects/mapping?date=${DAY}`],
   ]) {
     await page.goto(BASE + from)
     await page.waitForURL((u) => u.pathname !== new URL(BASE + from).pathname)
@@ -104,7 +104,7 @@ const report = createReport({
   })
 
   // ── NON-WORK in Project mapping, its colour shared with Daily Log ──
-  await page.goto(BASE + `/projects?date=${DAY}`)
+  await page.goto(BASE + `/projects/mapping?date=${DAY}`)
   const nonwork = await page.getByTestId('nonwork-row').evaluateAll((els) => els.map((e) => e.querySelectorAll('td')[2].textContent.trim()))
   await page.getByTestId('nonwork-row').first().getByLabel('Color of 점심').click()
   const menu = page.getByRole('dialog', { name: 'Option menu' })

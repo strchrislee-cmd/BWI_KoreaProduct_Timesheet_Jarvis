@@ -50,7 +50,8 @@ const DATE_FIELD_WIDTH = `calc(${new Intl.DateTimeFormat(undefined).format(new D
 export type MenuGroup = 'work' | 'team' | 'projects'
 
 /** the menu groups (2026-11-28): 내 업무 · 팀 · 프로젝트, each with its tabs */
-const GROUPS: Record<MenuGroup, { title: TextKey; tabs: { to: string; label: TextKey; end?: boolean }[] }> = {
+/** `active`: when the tab is the current one (default: its address, or below it unless `end`) */
+const GROUPS: Record<MenuGroup, { title: TextKey; tabs: { to: string; label: TextKey; end?: boolean; active?: (pathname: string) => boolean }[] }> = {
   work: {
     title: 'My Work',
     tabs: [
@@ -67,7 +68,14 @@ const GROUPS: Record<MenuGroup, { title: TextKey; tabs: { to: string; label: Tex
       { to: '/team/leave', label: 'Leave' },
     ],
   },
-  projects: { title: 'Projects', tabs: [{ to: '/projects', label: 'Projects', end: true }] },
+  projects: {
+    title: 'Projects',
+    tabs: [
+      // the hub and each project's page (/projects/<id>)
+      { to: '/projects', label: 'Project hub', active: (p) => p.startsWith('/projects') && !p.startsWith('/projects/mapping') },
+      { to: '/projects/mapping', label: 'Mapping' },
+    ],
+  },
 }
 
 export function TimesheetsLayout({ group }: { group: MenuGroup }) {
@@ -76,7 +84,7 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
   const { store } = useStore()
   const user = useUser()
   const [params, setParams] = useSearchParams()
-  const { search } = useLocation()
+  const { search, pathname } = useLocation()
   const date = params.get('date') ?? todayLocal()
   // only admins pick someone here; L1–L3 read the people below them in the Team window / Kanban team row
   const canPickEngineer = user.role === 'admin'
@@ -165,7 +173,10 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
               to={{ pathname: tab.to, search }}
               end={tab.end}
               className={({ isActive }) =>
-                cx('flex h-9 shrink-0 items-center rounded-control px-2.5 text-sm font-semibold', isActive ? 'bg-primary text-white shadow-md' : 'glass hover:bg-white/80')
+                cx(
+                  'flex h-9 shrink-0 items-center rounded-control px-2.5 text-sm font-semibold',
+                  (tab.active ? tab.active(pathname) : isActive) ? 'bg-primary text-white shadow-md' : 'glass hover:bg-white/80',
+                )
               }
             >
               {tr(tab.label)}
