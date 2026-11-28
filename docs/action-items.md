@@ -10,7 +10,7 @@
 ### A. 정리 — 2026-11-28 반영([작업 기록](./worklog/2026-11-28.md))
 
 ### B. Daily Kanban 개편 — 2026-11-28 반영([작업 기록](./worklog/2026-11-28.md) 2차)
-(이어서 3차: Doing 영역·칸반리스트 영역, 이동 이유, Wait → Hold, 기간 영역, 사용 설명서. **DB 변경 0015**는 Supabase에서 실행 필요)
+(이어서 3차: Doing 영역·칸반리스트 영역, 이동 이유, Wait → Hold, 기간 영역, 사용 설명서. 0015 실행·배포 완료)
 
 ### C. 구조 개편
 - **C1 메뉴 묶기**: Timesheets 탭 7개를 **내 업무**(Daily Log · Daily Kanban · Weekly Result) / **팀**(Org Chart · Group Timesheet · Leave) / **프로젝트**(Projects, 1단계에 프로젝트 허브로)로. Dock은 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리. 예전 주소는 새 주소로 자동 이동. 아직 없는 메뉴(지식 등)는 만들 때 추가.
