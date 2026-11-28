@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { below, canPropose, canRequest, managerOptions, orgRows, requestState, visibleIds, wouldLoop, type AccessRequest } from '../src/domain/org'
+import { below, canPropose, canRequest, isTestAccount, managerOptions, orgRows, requestState, visibleIds, withoutTestAccounts, wouldLoop, type AccessRequest } from '../src/domain/org'
 import type { Role } from '../src/domain/types'
 
 const p = (id: string, role: Role, manager_id: string | null = null) => ({ id, name: id, role, manager_id })
@@ -10,6 +10,19 @@ const req = (r: Partial<AccessRequest>): AccessRequest => ({ id: 'r', requester_
 const ids = (s: Set<string>) => [...s].sort()
 
 describe('org chart', () => {
+  it('test accounts (@teamembedded.test): hidden from everyone but other test accounts and admins who show them', () => {
+    const real = { id: 'r', email: 'person@company.example', role: 'l3' as Role }
+    const admin = { id: 'ad', email: 'admin@company.example', role: 'admin' as Role }
+    const tester = { id: 't', email: 'Tester.L1@TeamEmbedded.test ', role: 'l1' as Role }
+    const all = [real, admin, tester]
+    expect([isTestAccount(tester), isTestAccount(real), isTestAccount({ email: 'x@teamembedded.test.example' })]).toEqual([true, false, false])
+    const names = (xs: { id: string }[]) => xs.map((x) => x.id)
+    expect(names(withoutTestAccounts(all, real, true))).toEqual(['r', 'ad']) // only admins can show them
+    expect(names(withoutTestAccounts(all, admin, false))).toEqual(['r', 'ad'])
+    expect(names(withoutTestAccounts(all, admin, true))).toEqual(['r', 'ad', 't'])
+    expect(names(withoutTestAccounts(all, tester, false))).toEqual(['r', 'ad', 't']) // test accounts see each other
+  })
+
   it('who is below someone, at any depth', () => {
     expect(below(team, 'lead').map((x) => x.id).sort()).toEqual(['a', 'b', 'c', 'mgr', 'mgr2'])
     expect(below(team, 'mgr').map((x) => x.id).sort()).toEqual(['a', 'b'])

@@ -23,6 +23,18 @@ export const GRANT_HOURS = [
 
 type OrgPerson = Pick<Profile, 'id' | 'name' | 'role' | 'manager_id'>
 
+/** Test accounts are the ones on the reserved test domain (made for trying out levels and teams). */
+export const isTestAccount = (p: Pick<Profile, 'email'>) => p.email.trim().toLowerCase().endsWith('@teamembedded.test')
+
+/**
+ * Test accounts stay out of everyone's people lists. Only other test accounts see them (to try out the
+ * levels), and admins who turn on Settings → 테스트 데이터 보기.
+ */
+export function withoutTestAccounts<P extends Pick<Profile, 'email'>>(profiles: P[], viewer: Pick<Profile, 'email' | 'role'>, showTestData: boolean): P[] {
+  if (isTestAccount(viewer) || (viewer.role === 'admin' && showTestData)) return profiles
+  return profiles.filter((p) => !isTestAccount(p))
+}
+
 /** Everyone below this person in the reporting line (any depth). */
 export function below<P extends OrgPerson>(profiles: P[], id: string): P[] {
   const out: P[] = []

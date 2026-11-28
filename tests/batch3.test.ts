@@ -82,7 +82,11 @@ describe('A7/A8 preferences and backgrounds', () => {
     expect(p.grid).toEqual(DEFAULT_GRID)
     expect(p.sort).toEqual({ category: 'manual', template: 'manual', type: 'manual' })
     expect(p.background).toEqual({ mode: 'gradient', seed: null, animate: true, speed: 'normal' })
-    expect(p.notifications).toBe(false)
+    expect(p.reminder).toBe('off')
+    // the two old switches carry over into the one setting
+    expect([readPrefs({ notifications: true }).reminder, readPrefs({ notifications: true, kanbanLog: true }).reminder, readPrefs({ kanbanLog: true }).reminder]).toEqual(['input', 'doing', 'doing'])
+    expect(readPrefs({ reminder: 'input', kanbanLog: true }).reminder).toBe('input') // once saved, the new setting wins
+    expect(readPrefs({ reminder: 'loud' }).reminder).toBe('off')
     const q = readPrefs({ grid: { timeWidth: 999, categoryWidth: 'x', rowHeight: 44 }, sort: { category: 'name' }, background: { mode: 'upload', seed: 7 }, categoryOrder: ['a', 1] })
     expect(q.grid).toEqual({ timeWidth: 160, categoryWidth: DEFAULT_GRID.categoryWidth, midWidth: DEFAULT_GRID.midWidth, rowHeight: 44, wrap: true })
     expect(q.sort.category).toBe('name')

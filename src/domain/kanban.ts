@@ -14,8 +14,6 @@ export const KANBAN_LABEL: Record<KanbanStatus, string> = {
   donecheck: 'DoneCheck',
   done: 'Done',
 }
-export const isKanbanStatus = (v: unknown): v is KanbanStatus => typeof v === 'string' && (KANBAN_STATUSES as readonly string[]).includes(v)
-
 export interface KanbanCard {
   id: string
   user_id: string

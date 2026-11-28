@@ -9,7 +9,7 @@ import { Button, Card, ErrorNote, Field } from '../components/ui'
 import { LocalStore } from '../data/localStore'
 import { useStore, useUser } from '../data/StoreContext'
 import { usePreferences } from '../data/usePreferences'
-import { FLOW_SPEEDS, type BackgroundMode, type Prefs, type UiStyle } from '../data/preferences'
+import { FLOW_SPEEDS, type BackgroundMode, type Prefs, type ReminderMode, type UiStyle } from '../data/preferences'
 import { passwordProblem, type PasswordProblem } from '../domain/password'
 import { isSelectable, sortProjects } from '../domain/projects'
 import { todayLocal } from '../domain/time'
@@ -158,6 +158,7 @@ export function Settings() {
               </Button>
             )}
           </Card>
+          {user.role === 'admin' && <TestDataCard />}
         </div>
         {store.mode === 'supabase' && <PasswordCard />}
         <NotificationsCard />
@@ -326,6 +327,23 @@ function PasswordCard() {
   )
 }
 
+/** Admins only: show the test accounts (@teamembedded.test) in people lists; everyone else never sees them. */
+function TestDataCard() {
+  const { prefs, update, error } = usePreferences()
+  return (
+    <Card title="테스트 데이터">
+      <label className="flex items-center gap-2 text-sm font-semibold">
+        <input type="checkbox" aria-label="Show test data" checked={prefs.showTestData} onChange={(e) => void update((p) => ({ ...p, showTestData: e.target.checked }))} />
+        테스트 데이터 보기
+      </label>
+      <p className="mt-2 text-xs text-muted">
+        이메일이 <code>@teamembedded.test</code>인 테스트 계정을 팀원 줄·조직도·사람 고르기에 보여 줍니다. 일반 직원에게는 항상 숨겨지고, 테스트 계정끼리는 서로 보입니다. 관리자 화면의 계정 목록에는 늘 보입니다.
+      </p>
+      <ErrorNote error={error} />
+    </Card>
+  )
+}
+
 /** 30-minute browser reminders (A4). */
 function NotificationsCard() {
   const { prefs, update, error } = usePreferences()
@@ -333,17 +351,15 @@ function NotificationsCard() {
   const [permission, setPermission] = useState<string>(supported ? Notification.permission : 'unsupported')
   const [msg, setMsg] = useState('')
 
-  async function toggle(on: boolean) {
+  /** off, or on with a style; turning it on asks the browser for notifications (the in-app popup works either way) */
+  async function choose(mode: ReminderMode) {
     setMsg('')
-    if (on && supported && Notification.permission !== 'granted') {
+    if (mode !== 'off' && supported && Notification.permission !== 'granted') {
       const p = await Notification.requestPermission()
       setPermission(p)
-      if (p !== 'granted') {
-        setMsg('브라우저에서 알림이 차단되어 있습니다. 주소창의 사이트 설정에서 알림을 허용해 주세요.')
-        return
-      }
+      if (p !== 'granted') setMsg('브라우저에서 알림이 차단되어 있어 앱 안의 창만 뜹니다. 주소창의 사이트 설정에서 알림을 허용해 주세요.')
     }
-    await update((p) => ({ ...p, notifications: on }))
+    await update((p) => ({ ...p, reminder: mode }))
   }
 
   const status = { granted: '허용됨', denied: '차단됨', default: '아직 묻지 않음', unsupported: '이 브라우저는 지원하지 않음' }[permission] ?? permission
@@ -351,17 +367,28 @@ function NotificationsCard() {
   return (
     <Card title={<span className="flex items-center gap-2"><Bell size={18} /> 알림</span>}>
       <label className="flex items-center gap-2 text-sm font-semibold">
-        <input type="checkbox" aria-label="30-minute reminders" checked={prefs.notifications} disabled={!supported} onChange={(e) => void toggle(e.target.checked)} />
+        <input type="checkbox" aria-label="30-minute reminders" checked={prefs.reminder !== 'off'} onChange={(e) => void choose(e.target.checked ? 'input' : 'off')} />
         30분마다 기록 알림
       </label>
+      {prefs.reminder !== 'off' && (
+        <label className="mt-2 block text-sm">
+          <span className="mb-1 block font-semibold text-muted">방식</span>
+          <select aria-label="Reminder style" className="field" value={prefs.reminder} onChange={(e) => void choose(e.target.value as ReminderMode)}>
+            <option value="input">직접 입력 — Project·Type·Task를 적는 창</option>
+            <option value="doing">Doing 카드로 기록 — Daily Kanban의 Log Enable</option>
+          </select>
+        </label>
+      )}
       <p className="mt-2 text-xs text-muted">매시 정각·30분에, 방금 끝난 30분이 비어 있으면 알려 드립니다. 평일 근무시간에만, 점심은 제외합니다.</p>
-      <p className="mt-1 text-xs text-muted">알림 때 화면 오른쪽 아래에 입력 창이 떠서 바로 기록하거나 <strong>이전 업무 계속</strong>으로 빈 칸을 채울 수 있습니다.</p>
+      <p className="mt-1 text-xs text-muted">
+        <strong>직접 입력</strong>: 화면 오른쪽 아래 입력 창에서 바로 기록하거나 <strong>이전 업무 계속</strong>으로 빈 칸을 채웁니다. <strong>Doing 카드로 기록</strong>: Doing 카드를 한 번에 기록하거나 고쳐 적습니다(Daily Kanban의 Log Enable과 같은 설정).
+      </p>
       <p className="mt-1 text-xs text-muted">TeamEmbedded 탭이 열려 있어야 합니다(최소화·다른 탭은 괜찮음).</p>
       <p className="mt-2 text-sm">
         브라우저 권한: <strong data-testid="notification-permission">{status}</strong>
       </p>
       <ErrorNote error={error ?? (msg || null)} />
-      {prefs.notifications && (
+      {prefs.reminder !== 'off' && (
         <Button variant="outline" className="mr-2 mt-2" onClick={() => window.dispatchEvent(new Event(SHOW_REMINDER_TOAST))}>
           입력 창 띄워 보기
         </Button>

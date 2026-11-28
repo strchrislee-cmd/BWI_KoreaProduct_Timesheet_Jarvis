@@ -244,13 +244,13 @@ const fakeNotification = () => {
   const notesBefore = (await notes()).length
   await page.clock.runFor(30 * 60_000)
   await page.waitForTimeout(500)
-  const off = { popups: await popup.count(), reminders: await page.getByRole('dialog', { name: '30-min reminder' }).count(), notes: (await notes()).length - notesBefore, saved: await page.evaluate(() => JSON.parse(localStorage.getItem('timecrumbs-demo-v1')).profiles[0].preferences?.kanbanLog) }
+  const off = { popups: await popup.count(), reminders: await page.getByRole('dialog', { name: '30-min reminder' }).count(), notes: (await notes()).length - notesBefore, saved: await page.evaluate(() => JSON.parse(localStorage.getItem('timecrumbs-demo-v1')).profiles[0].preferences?.reminder) }
   report.check({
     name: '끄면 더 묻지 않음 (설정은 저장됨)',
-    expected: '11:30 팝업 0개, 30분 알림 창 0개, 새 브라우저 알림 0건, 저장된 kanbanLog false',
-    actual: `팝업 ${off.popups}개, 30분 알림 창 ${off.reminders}개, 새 알림 ${off.notes}건, kanbanLog ${off.saved}`,
+    expected: "11:30 팝업 0개, 30분 알림 창 0개, 새 브라우저 알림 0건, 저장된 30분 기록 알림 'off'",
+    actual: `팝업 ${off.popups}개, 30분 알림 창 ${off.reminders}개, 새 알림 ${off.notes}건, 30분 기록 알림 '${off.saved}'`,
     how: 'Log Enable 해제 후 clock.runFor 30분, dialog 수, window.__notes, 저장된 preferences',
-    pass: off.popups === 0 && off.reminders === 0 && off.notes === 0 && off.saved === false,
+    pass: off.popups === 0 && off.reminders === 0 && off.notes === 0 && off.saved === 'off',
   })
 
   // (bug) a card that only waited because the log moved on is not one of the day's cards once its log is gone

@@ -22,6 +22,9 @@ export interface GridPrefs {
 export type BackgroundMode = 'gradient' | 'unsplash' | 'upload'
 export type FlowSpeed = 'slow' | 'normal' | 'fast'
 export type UiStyle = 'blur' | 'liquid'
+/** The 30-minute reminder: off, an input toast (직접 입력), or log the Doing card (Daily Kanban → Log Enable) */
+export type ReminderMode = 'off' | 'input' | 'doing'
+const isReminderMode = (v: unknown): v is ReminderMode => v === 'off' || v === 'input' || v === 'doing'
 
 export const FLOW_SPEEDS: { value: FlowSpeed; label: string }[] = [
   { value: 'slow', label: '느리게' },
@@ -36,7 +39,8 @@ export interface Prefs extends ColorPrefs {
   /** Personal manual order of Type ids (empty = the admin's order in Projects). */
   typeOrder: string[]
   grid: GridPrefs
-  notifications: boolean
+  /** every :00 / :30 (Settings → 알림; Daily Kanban → Log Enable is the same setting set to 'doing') */
+  reminder: ReminderMode
   /** seed null = a new random gradient every day; animate = gradient flows like water */
   background: { mode: BackgroundMode; seed: string | null; animate: boolean; speed: FlowSpeed }
   /** blur = frosted glass (default), liquid = clear glass with refracting edges */
@@ -57,8 +61,8 @@ export interface Prefs extends ColorPrefs {
   teamView: string[]
   /** Daily Kanban: the people whose cards show on your board too, in check order */
   kanbanTeam: string[]
-  /** Daily Kanban → Log Enable: every :00 / :30 ask to log the Doing card for the half hour just ended */
-  kanbanLog: boolean
+  /** admins only: show the test accounts (@teamembedded.test) in people lists */
+  showTestData: boolean
 }
 
 export interface LayoutPrefs {
@@ -111,7 +115,8 @@ export function readPrefs(preferences: Profile['preferences']): Prefs {
       rowHeight: ROW_HEIGHTS.some((r) => r.value === grid.rowHeight) ? (grid.rowHeight as number) : DEFAULT_GRID.rowHeight,
       wrap: grid.wrap !== false,
     },
-    notifications: p.notifications === true,
+    // before one setting: notifications (input toast) and kanbanLog (Log Enable) were separate switches
+    reminder: isReminderMode(p.reminder) ? p.reminder : p.kanbanLog === true ? 'doing' : p.notifications === true ? 'input' : 'off',
     background: {
       mode: bg.mode === 'unsplash' || bg.mode === 'upload' ? bg.mode : 'gradient',
       seed: typeof bg.seed === 'string' ? bg.seed : null,
@@ -134,6 +139,6 @@ export function readPrefs(preferences: Profile['preferences']): Prefs {
     quickSlots: readQuickSlots(p.quickSlots),
     teamView: ids(p.teamView),
     kanbanTeam: ids(p.kanbanTeam),
-    kanbanLog: p.kanbanLog === true,
+    showTestData: p.showTestData === true,
   }
 }

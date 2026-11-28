@@ -109,12 +109,6 @@ export function isoWeek(date: string): { year: number; week: number } {
   return { year, week }
 }
 
-export function eachDate(start: string, end: string): string[] {
-  const out: string[] = []
-  for (let d = start; d <= end; d = addDays(d, 1)) out.push(d)
-  return out
-}
-
 export function monthGrid(date: string): string[] {
   // 6 weeks × 7 days starting on the Monday on/before the 1st of the month
   const first = date.slice(0, 8) + '01'

@@ -11,3 +11,5 @@ tests/e2e/shots
 tests/e2e/tmp*
 tests/e2e/downloaded_group.xlsx
 .e2e-mock-dist
+# verification report screenshots: kept on the shared report page, not in the repo (it grew by tens of MB)
+docs/test-reports/**/*.jpg

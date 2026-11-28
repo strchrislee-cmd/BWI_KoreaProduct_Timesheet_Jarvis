@@ -12,15 +12,15 @@ import { DoingLogToast } from './DoingLogToast'
  * hours, not lunch, not already logged): an input toast in the app (ReminderToast) and, when
  * allowed, a browser notification that brings the tab forward.
  * Works while a TeamEmbedded tab is open (it may be minimised or in the background).
- * With Daily Kanban → Log Enable on, the toast asks to log the card in Doing instead (DoingLogToast).
+ * Set to "Doing 카드로 기록" (Daily Kanban → Log Enable), the toast asks to log the card in Doing instead (DoingLogToast).
  */
 export function ReminderScheduler() {
   const { store } = useStore()
   const user = useUser()
   const navigate = useNavigate()
   const prefs = readPrefs(user.preferences)
-  const kanbanLog = prefs.kanbanLog
-  const enabled = prefs.notifications || kanbanLog
+  const enabled = prefs.reminder !== 'off'
+  const kanbanLog = prefs.reminder === 'doing'
   const [toast, setToast] = useState<{ date: string; slot: number } | null>(null)
 
   useEffect(() => {

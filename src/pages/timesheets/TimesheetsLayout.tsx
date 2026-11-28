@@ -4,7 +4,8 @@ import { NavLink, Outlet, useLocation, useSearchParams } from 'react-router'
 import { TITLE_CLASS } from '../../components/Shell'
 import { ErrorNote, Loading, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
-import { visibleIds, type AccessRequest } from '../../domain/org'
+import { readPrefs } from '../../data/preferences'
+import { visibleIds, withoutTestAccounts, type AccessRequest } from '../../domain/org'
 import { sortProjects } from '../../domain/projects'
 import { addDays, isoWeek, shortLabel, todayLocal } from '../../domain/time'
 import type { GroupProject, MasterImport, Profile, ProjectAlias, WorkType } from '../../domain/types'
@@ -86,7 +87,8 @@ export function TimesheetsLayout() {
 
   const value = useMemo<TimesheetsValue | null>(() => {
     if (!master.data) return null
-    const [projects, aliases, latestImport, profiles, workTypes, requests, org] = master.data
+    const [projects, aliases, latestImport, everyone, workTypes, requests, org] = master.data
+    const profiles = withoutTestAccounts(everyone, user, readPrefs(user.preferences).showTestData)
     const me = profiles.find((p) => p.id === user.id) ?? user
     const visible = visibleIds(me, profiles, requests.list, new Date())
     const engineerId = (canPickEngineer && params.get('eng')) || user.id
