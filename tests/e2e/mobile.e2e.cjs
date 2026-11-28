@@ -41,7 +41,7 @@ const expect = (cond, msg) => {
   expect(await noHScroll(), 'Daily Log fits the phone width (no sideways scrolling)')
   const tabsNav = page.getByRole('link', { name: 'Leave' }).locator('..')
   expect((await tabsNav.evaluate((el) => getComputedStyle(el).overflowX)) === 'auto', 'Timesheets tabs are one swipeable row')
-  expect((await page.locator('[role="grid"]').count()) === 0 && (await page.locator('[role="listitem"]').count()) === 18, 'phone shows a tap list of 18 half hours (07:30–16:00) instead of the spreadsheet')
+  expect((await page.locator('[role="grid"]').count()) === 0 && (await page.locator('[role="listitem"]').count()) === 20, 'phone shows a tap list of 20 half hours (07:00–16:30, 30 minutes either side of 07:30–16:30) instead of the spreadsheet')
   expect((await row(24).innerText()).includes('점심') && (await row(24).innerText()).includes('(기본)'), 'lunch rows show 점심 (기본)')
 
   // ── entry sheet: category + task + 업무내용, two slots, then next ─────────

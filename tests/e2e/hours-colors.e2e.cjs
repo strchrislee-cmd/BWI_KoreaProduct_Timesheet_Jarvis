@@ -33,7 +33,7 @@ const expect = (cond, msg) => {
       probe.remove()
       return getComputedStyle(el).backgroundColor === want
     }, cssExpr)
-  const rowBg = (hex) => `color-mix(in srgb, ${hex} 28%, white)`
+  // rows are white since 2026-11-28: the category colour is on the Project chip
   const chipBg = (hex) => `color-mix(in srgb, ${hex} 42%, white)`
 
   // setup: master sheet so there are projects
@@ -46,18 +46,18 @@ const expect = (cond, msg) => {
   await page.goto(BASE + '/timesheets?date=2026-11-16')
   await cell(15, 'category').waitFor()
   let rows = await slotRows()
-  expect((await start.inputValue()) === '07:30' && (await end.inputValue()) === '16:30' && rows[0] === 15 && rows.at(-1) === 32, 'default day 07:30 → 16:30 (rows 07:30–16:00)')
+  expect((await start.inputValue()) === '07:30' && (await end.inputValue()) === '16:30' && rows[0] === 14 && rows.at(-1) === 33, 'default day 07:30 → 16:30, rows 07:00–16:30 (30 minutes either side)')
   expect((await page.getByTestId('hours-note').innerText()) === '근무 8h + 점심 1h', 'note explains 8h work + 1h lunch')
 
   await start.selectOption('08:00')
   await page.waitForFunction(() => document.querySelector('[aria-label="End time"]').value === '17:00')
   rows = await slotRows()
-  expect(rows[0] === 16 && rows.at(-1) === 33, 'start 08:00 → end follows to 17:00, rows 08:00–16:30')
+  expect(rows[0] === 15 && rows.at(-1) === 34, 'start 08:00 → end follows to 17:00, rows 07:30–17:00')
 
   await end.selectOption('18:30')
   await page.getByTestId('hours-note').filter({ hasText: '+1h 30m 연장' }).waitFor()
   rows = await slotRows()
-  expect(rows.at(-1) === 36, 'end extended to 18:30 (+1h 30m), rows through 18:00')
+  expect(rows.at(-1) === 37, 'end extended to 18:30 (+1h 30m), rows through 18:30')
   const endOptions = await end.locator('option').allTextContents()
   expect(endOptions[0] === '08:30' && endOptions.at(-1) === '24:00', 'end options run from start+30m to 24:00')
 
@@ -89,8 +89,8 @@ const expect = (cond, msg) => {
   await page.keyboard.press('Tab') // past the MID column
   await page.keyboard.type('INT | Daily_Scrum')
   await page.keyboard.press('Enter')
-  const row16 = page.locator('[role="row"][data-slot="16"]')
-  expect(await sameBg(row16, rowBg('#F0B429')), 'meeting row uses the default meeting color')
+  const row16 = page.locator('[role="row"][data-slot="16"]').getByTestId('project-chip')
+  expect(await sameBg(row16, chipBg('#F0B429')), 'meeting row uses the default meeting color')
 
   const menu = page.getByRole('dialog', { name: 'Option menu' })
   const closeMenu = async () => {
@@ -111,7 +111,7 @@ const expect = (cond, msg) => {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'colors_01_picker.png') })
   await menu.getByRole('button', { name: '보라색' }).click()
   await page.waitForTimeout(150)
-  expect(await sameBg(row16, rowBg('#9065B0')), 'named color applied to the category row')
+  expect(await sameBg(row16, chipBg('#9065B0')), 'named color applied to the category row')
   await closeMenu()
 
   // custom RGB + save to presets
@@ -123,7 +123,7 @@ const expect = (cond, msg) => {
   expect((await menu.getByLabel('Hex').inputValue()) === '#0A78C8', 'RGB inputs update the hex value (#0A78C8)')
   await menu.getByRole('button', { name: '프리셋에 저장' }).click()
   await page.waitForTimeout(150)
-  expect(await sameBg(row16, rowBg('#0A78C8')), 'custom RGB color applied')
+  expect(await sameBg(row16, chipBg('#0A78C8')), 'custom RGB color applied')
   await menu.getByLabel('Color #0A78C8', { exact: true }).waitFor()
   ok('custom color kept in "내 색상" presets')
   await closeMenu()
@@ -152,7 +152,7 @@ const expect = (cond, msg) => {
   await page.reload()
   await cell(16, 'category').waitFor()
   expect(
-    (await sameBg(row16, rowBg('#0A78C8'))) && (await sameBg(page.getByTestId('templates').locator('[data-testid="template-row"] .rounded-chip').first(), chipBg('#C14C8A'))),
+    (await sameBg(row16, chipBg('#0A78C8'))) && (await sameBg(page.getByTestId('templates').locator('[data-testid="template-row"] .rounded-chip').first(), chipBg('#C14C8A'))),
     'category and template colors persist after reload',
   )
 
