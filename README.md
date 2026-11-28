@@ -4,7 +4,7 @@
 
 - UI 컨셉과 요구사항: [`concept-design/`](./concept-design/README.md), 압축 컨텍스트: [`concept-design/CONTEXT.md`](./concept-design/CONTEXT.md)
 - 날짜별 작업 기록(작업 내용·결과): [`docs/worklog/`](./docs/worklog/README.md), 단계 계획: [`docs/roadmap.md`](./docs/roadmap.md), 사용 설명서: [`docs/manual.md`](./docs/manual.md)
-- **메뉴**(2026-11-28 묶음): **내 업무**(`/work`: Daily Log · Daily Kanban · Weekly Result) · **팀**(`/team`: Org Chart · Group Timesheet · Leave) · **프로젝트**(`/projects`). PC Dock: 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말, 휴대폰 아래 탭: 홈 · 내 업무 · 팀 · 프로젝트 · 더보기(설정 · 관리 · 도움말). 예전 주소 `/timesheets/…`는 같은 화면으로 자동 이동.
+- **메뉴**(2026-11-28 묶음): **내 업무**(`/work`: Daily Log · Daily Kanban · Weekly Result) · **팀**(`/team`: Org Chart · Group Timesheet · Leave) · **프로젝트**(`/projects`: 프로젝트 허브 · `/projects/mapping`: 매핑). PC Dock: 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말, 휴대폰 아래 탭: 홈 · 내 업무 · 팀 · 프로젝트 · 더보기(설정 · 관리 · 도움말). 예전 주소 `/timesheets/…`는 같은 화면으로 자동 이동.
 - **자동 테스트(CI)**: GitHub에 올릴 때마다 타입 검사 · 단위 · DB 테스트(`.github/workflows/ci.yml`). 브라우저 테스트(`npm run test:e2e`)는 손으로.
 - 스택: React 19 + Vite + TypeScript · Tailwind v4 · Supabase(Postgres, Auth, RLS) · ExcelJS · Vercel(정적 호스팅 + `/api` 함수)
 
@@ -28,7 +28,8 @@
 | **AI 정리** | 관리자가 켜면 Daily Log에 **AI 정리** 버튼(자기 기록만). 그날 기록을 같은 업무끼리 묶어 Claude(가장 저렴한 **Claude Haiku 5.5**)에게 보내고, **Project**(매핑 안 된 글자 → 맞는 프로젝트), **Type**(빈 유형 채우기), **Task**(오타·띄어쓰기·표현 통일)를 **제안**만 받음. 바뀌는 칸을 지운 글자(빨강) → 새 글자(초록)로 보여 주고 줄마다 골라 적용(Ctrl+Z로 되돌리기, 그사이 바뀐 칸은 건너뜀). 1인당 하루 사용 횟수 제한, 사용할 때마다 토큰·비용 기록. 서버 함수 `/api/ai/cleanup`이 기록을 직접 읽고 회사 키로 호출 |
 | **수정 제안** | 관리자와 상위자(조직도에서 아래에 있는 낮은 등급)가 Daily Log 팀원 기록의 **수정 제안**으로 줄마다 Project·Type·Task를 고치거나 **AI로 채우기** + 메모 → 받는 사람에게 보일 비교 화면을 미리 보고 보냄. 받은 사람은 Daily Log 위 **받은 수정 제안** 알림 → 같은 비교 화면에서 줄마다 적용/모두 적용 안 함. 보낸 사람은 조직도 **보낸 수정 제안**에서 결과(기다리는 중·n줄 적용)와 비교 화면을 보고, 답하기 전이면 취소. 비교 화면은 스크린샷으로 보내기도 좋게 한 장에 정리 |
 | **Admin** | 사용자 초대(이메일), 등급(Admin / L1 / L2 / L3), 내보내기 권한, 초대 취소 (상위자·팀은 조직도 탭에서). **AI 정리**: 켜기, 1인당 하루 횟수, **Anthropic API 키**(서버에만 저장, 끝 4자리만 보임, Claude Console에서 회사 계정으로 발급), 최근 30일 사람별 사용량(오늘/30일 횟수·토큰·비용) |
-| **Home** | 요청대로 위젯 자리만 있음(내용 미정) |
+| **Home** | 위젯 3개: **오늘 내 업무**(지금 하는 일 · 언제부터, 오늘 시간과 프로젝트별 시간), **팀 Doing**(볼 수 있는 팀원의 지금, 2시간 넘게 기록 없으면 흐리게), **오래 머문 카드**(7일 넘게 DoneCheck · Done으로 가지 않은 내 카드) |
+| **프로젝트 허브** | 프로젝트 묶음 첫 탭(`/projects`). 4주 시간 · 참여 인원 · 담당자 · 링크 수 목록 → 프로젝트 페이지(`/projects/<id>`): **담당자**(관리자가 고름) + 기록한 사람과 시간(4주 · 전체), 주별 시간(12주), 그 프로젝트의 칸반 카드(n일째), **SharePoint 링크**(https만, 누구나 추가 · 추가한 사람 · 담당자 · 관리자가 삭제). 시간 · 카드는 볼 수 있는 사람 기준. Supabase에서 `0016_project_hub.sql` 실행 필요 |
 | **백업** | 관리자 화면 → **전체 데이터 내려받기(JSON)**: 사람 · 프로젝트 · 30분 기록 · 칸반 · 휴가 · 요청 · AI 사용 기록 등(AI 키와 초대 토큰은 제외). Supabase 무료 플랜은 자동 백업을 내려받을 수 없어(Pro부터 매일 백업 7일 보관) 정기적으로 내려받아 회사 드라이브에 보관 |
 | **도움말** | 사용 설명서와 용어집(Dock → 도움말, 오른쪽 위 닫기 또는 Esc로 보던 화면으로). 원본은 [`docs/manual.md`](./docs/manual.md) 하나로, 저장소와 앱이 같은 문서를 씀. 화면의 이름을 바꾸면 설명서도 함께 고침 |
 | **`/api/ingest`** | Power Automate가 마스터 .xlsx를 POST하면 자동으로 반영(토큰 인증, 중복 파일 무시) |
