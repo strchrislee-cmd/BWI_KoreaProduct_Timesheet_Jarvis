@@ -11,7 +11,7 @@
     "팀원 Doing에 시작 시각과 마지막 기록, 2시간 넘게 기록이 없으면 흐리게. 도움말에 용어집과 Daily Kanban 설명, 닫기 버튼으로 보던 화면으로."
   ],
   "date": "2026-11-28",
-  "commit": "a3d064d",
+  "commit": "f0b3d79",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900, 가짜 시계(10/15 · 11/17 · 2026-11-27 10:40, 팀원은 16:30), 데모 모드"
@@ -20,8 +20,8 @@
     {
       "n": 1,
       "name": "왼쪽 Doing 영역, 오른쪽 칸반리스트 영역: 카드는 세 줄(가장 최근 Task / Project / Type), 흰 배경에 색은 칩만, … 늘 보임",
-      "expected": "Doing 영역이 왼쪽이고 더 김, Backlog → ToDo → Hold → Done 위에서 아래로, 칸반리스트 카드: 흰 배경에 세 줄 — '3D 모델링' / Project 칩 '⚠ 설계'(Project 색) / 'Type 없음'(Type 없는 업무, 흐린 글씨), 마우스를 올리지 않아도 … 불투명도 0.5 · Doing 카드도 Project 칩 · 머리글은 제목과 '도움말'만 · Doing [8D 보고], Hold [3D 모델링] · 칸 이름 Hold",
-      "actual": "Doing x 37 높이 524 / 줄 x 387, y 404 < 506 < 608 < 834, 카드 높이 74px, 배경 oklab(0.999994 0.0000455678 0.0000200868 / 0.95), 제목 '3D 모델링', Project '⚠ 설계' color(srgb 0.978588 0.756235 0.649176), Type 칩 0개, 줄 [648:3D 모델링 / 670:⚠ 설계 / 695:Type 없음], … 0.5 · Doing Project '⚠ 품질' · 머리글 'Daily Kanban 도움말' · Doing [8D 보고], Hold [3D 모델링] · 칸 이름 'Hold'",
+      "expected": "Doing 영역이 왼쪽이고 더 김, Backlog → ToDo → Hold → Done 위에서 아래로, 칸반리스트 카드: 흰 배경에 세 줄 — '3D 모델링' / Project 칩 '⚠ 설계'(Project 색) / 'Type 없음'(Type 없는 업무, 흐린 글씨) + 오른쪽 '11일째'(처음 만든 11/17부터, 1일 보기에도, 7일 넘어 주황), 마우스를 올리지 않아도 … 불투명도 0.5 · Doing 카드도 Project 칩 · 머리글은 제목과 '도움말'만 · Doing [8D 보고], Hold [3D 모델링] · 칸 이름 Hold",
+      "actual": "Doing x 37 높이 524 / 줄 x 387, y 404 < 506 < 608 < 834, 카드 높이 74px, 배경 oklab(0.999994 0.0000455678 0.0000200868 / 0.95), 제목 '3D 모델링', Project '⚠ 설계' color(srgb 0.978588 0.756235 0.649176), Type 칩 0개, 줄 [648:3D 모델링 / 670:⚠ 설계 / 695:Type 없음11일째], … 0.5 · Doing Project '⚠ 품질' · 머리글 'Daily Kanban 도움말' · Doing [8D 보고], Hold [3D 모델링] · 칸 이름 'Hold'",
       "how": "data-column 상자 위치, card-title / card-project / card-type, 카드 background-color, Options 버튼 opacity(마우스 없이), 머리글 글자, 칸 제목",
       "pass": true,
       "shot": 1
@@ -47,8 +47,8 @@
     {
       "n": 4,
       "name": "기간 영역: 1일 · 1주 · 1달 · 달력선택 · 전체, n일째와 오래 머문 카드 주황",
-      "expected": "1주: Doing [8D 보고:1일째], Hold [3D 모델링:1일째], 되감기 없음 / 1달: Hold [3D 모델링:11일째!(주황)] / 전체: Hold [3D 모델링:11일째!(처음 만든 11/17부터), 견적 요청:44일째!] / 달력선택 → 시작일 누르고 2달: 2026-09-27 ~ 2026-11-27, Hold에 견적 요청:44일째! 포함, 지난 카드도 보기는 꺼짐(1일에서만)",
-      "actual": "1주: Doing [8D 보고:1일째], Hold [3D 모델링:1일째], 되감기 0개 / 1달: Doing [8D 보고:1일째], Hold [3D 모델링:11일째!] / 전체: Hold [3D 모델링:11일째!,견적 요청:44일째!] / 달력선택 2026-09-27 ~ 2026-11-27, Hold [3D 모델링:11일째!,견적 요청:44일째!], 지난 카드도 보기 비활성 true",
+      "expected": "1주: Doing [8D 보고:1일째], Hold [3D 모델링:11일째!(처음 만든 11/17부터, 주황)], 되감기 없음 / 1달: Hold [3D 모델링:11일째!(주황)] / 전체: Hold [3D 모델링:11일째!(처음 만든 11/17부터), 견적 요청:44일째!] / 달력선택 → 시작일 누르고 2달: 2026-09-27 ~ 2026-11-27, Hold에 견적 요청:44일째! 포함, 지난 카드도 보기는 꺼짐(1일에서만)",
+      "actual": "1주: Doing [8D 보고:1일째], Hold [3D 모델링:11일째!], 되감기 0개 / 1달: Doing [8D 보고:1일째], Hold [3D 모델링:11일째!] / 전체: Hold [3D 모델링:11일째!,견적 요청:44일째!] / 달력선택 2026-09-27 ~ 2026-11-27, Hold [3D 모델링:11일째!,견적 요청:44일째!], 지난 카드도 보기 비활성 true",
       "how": "Board period 버튼, 카드 제목:age(data-testid=age) + data-stale(!), Replay time 수, Period start/end, Quick start 2달",
       "pass": true,
       "shot": null

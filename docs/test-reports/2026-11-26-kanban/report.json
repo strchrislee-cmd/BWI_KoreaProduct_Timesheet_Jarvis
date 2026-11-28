@@ -13,7 +13,7 @@
     "새로 고쳐도 그대로, 휴대폰에서는 칸이 옆으로 넘어간다."
   ],
   "date": "2026-11-26",
-  "commit": "a3d064d",
+  "commit": "f0b3d79",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900 (휴대폰 390×844), 시계 2026-11-26 10:10 고정"
@@ -59,7 +59,7 @@
       "n": 5,
       "name": "… 메뉴로 DoneCheck → Done, 완료 날짜 표시",
       "expected": "DoneCheck를 거쳐 Done에 '도면 검토', 카드에 마우스를 올리면·… 를 누르면 '완료 …'",
-      "actual": "DoneCheck '도면 검토' → Done 카드 툴팁 '도면 검토 · 완료 11/26/2026', 기록 창 '도면 검토 ⚠ 설계 개발-신규 Done 완료 11/26/2026 · 나 가장 최근 기록 (Task · Content) 도면 검토 · (Conte…'",
+      "actual": "DoneCheck '도면 검토' → Done 카드 툴팁 '도면 검토 · 완료 11/26/2026', 기록 창 '도면 검토 ⚠ 설계 개발-신규 Done 1일째 완료 11/26/2026 · 나 가장 최근 기록 (Task · Content) 도면 검토 · (C…'",
       "how": "donecheck 에 있다가 done 에 있고 툴팁과 card-detail 에 '완료'",
       "pass": true,
       "shot": 3
