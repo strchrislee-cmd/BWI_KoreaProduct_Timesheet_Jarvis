@@ -363,15 +363,47 @@ export function DailyKanban() {
     return (
       <>
         {projectName(c) && (
-          <span className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(categoryColor('work', p, prefs)) }} title={projectName(c)} data-testid="card-project">
+          <span className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(categoryColor('work', p, prefs)) }} title={projectName(c)}>
             {projectName(c)}
           </span>
         )}
         {w && (
-          <span className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(w.color ?? WORK_TYPE_GRAY) }} title={w.name} data-testid="card-type">
+          <span className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(w.color ?? WORK_TYPE_GRAY) }} title={w.name}>
             {w.name}
           </span>
         )}
+      </>
+    )
+  }
+  /** a card's 2nd and 3rd lines: the Project, then the Type and n일째 — only the two chips are coloured */
+  const cardLines = (c: KanbanGroup, a: { n: number; stale: boolean } | null) => {
+    const w = c.work_type_id ? typeById.get(c.work_type_id) : undefined
+    const none = (text: string) => <span className="px-0.5 text-[10px] text-muted/70">{text}</span>
+    return (
+      <>
+        <span className="flex min-w-0">
+          {projectName(c) ? (
+            <span className="te-clip !max-w-full rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(categoryColor('work', projectOf(c), prefs)) }} title={projectName(c)} data-testid="card-project">
+              {projectName(c)}
+            </span>
+          ) : (
+            none('프로젝트 없음')
+          )}
+        </span>
+        <span className="flex min-w-0 items-center gap-1">
+          {w ? (
+            <span className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(w.color ?? WORK_TYPE_GRAY) }} title={w.name} data-testid="card-type">
+              {w.name}
+            </span>
+          ) : (
+            none('Type 없음')
+          )}
+          {a && (
+            <b className={cx('ml-auto shrink-0 text-[10px] font-semibold', a.stale ? 'text-[#c2410c]' : 'text-muted')} data-testid="age">
+              {a.n}일째
+            </b>
+          )}
+        </span>
       </>
     )
   }
@@ -709,12 +741,7 @@ export function DailyKanban() {
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 flex flex-wrap gap-1">{chips(c)}</div>
-                      {a && (
-                        <div className={cx('mt-1 text-[11px] font-semibold', a.stale ? 'text-[#c2410c]' : 'text-muted')} data-testid="age">
-                          {a.n}일째
-                        </div>
-                      )}
+                      <div className="mt-1 flex flex-col gap-1">{cardLines(c, a)}</div>
                       {here && (
                         <ul className="mt-1.5 space-y-0.5 text-[11px] text-muted" data-testid="presence">
                           {here.map((h) => (
@@ -810,14 +837,7 @@ export function DailyKanban() {
                             <span className="truncate font-semibold" data-testid="card-title">
                               {titleOf(c)}
                             </span>
-                            <span className="flex min-w-0 items-center gap-1">
-                              {chips(c)}
-                              {a && (
-                                <b className={cx('ml-auto shrink-0 text-[10px] font-semibold', a.stale ? 'text-[#c2410c]' : 'text-muted')} data-testid="age">
-                                  {a.n}일째
-                                </b>
-                              )}
-                            </span>
+                            {cardLines(c, a)}
                             {moreButton(c, 'absolute right-1 top-1 opacity-50 group-hover:opacity-100 focus:opacity-100')}
                           </li>
                         )
