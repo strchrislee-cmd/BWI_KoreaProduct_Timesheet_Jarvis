@@ -124,7 +124,7 @@ const report = createReport({
   const doneTip = (await doneCard.getAttribute('title')) || ''
   await doneCard.click()
   const doneText = (await page.getByTestId('card-detail').innerText()).replace(/\s+/g, ' ')
-  await page.getByRole('dialog', { name: '카드 기록' }).getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('dialog', { name: '카드 상세' }).getByRole('button', { name: 'Close' }).click()
   const c5 = report.check({ name: '… 메뉴로 DoneCheck → Done, 완료 날짜 표시', expected: "DoneCheck를 거쳐 Done에 '도면 검토', 카드에 마우스를 올리면·… 를 누르면 '완료 …'", actual: `DoneCheck '${inCheck.join(', ')}' → Done 카드 툴팁 '${doneTip}', 기록 창 '${doneText.slice(0, 80)}…'`, how: "donecheck 에 있다가 done 에 있고 툴팁과 card-detail 에 '완료'", pass: inCheck.includes('도면 검토') && doneTip.includes('완료') && doneText.includes('완료') })
   await page.reload()
   await page.getByTestId('kanban-board').waitFor()

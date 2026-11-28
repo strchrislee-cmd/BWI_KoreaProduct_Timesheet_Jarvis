@@ -3,10 +3,7 @@ import { cx } from '../../components/ui'
 import { taskKey, type DayReplay, type KanbanCard } from '../../domain/kanban'
 import { EMPTY_TASK_LABEL } from '../../domain/quickTasks'
 import { slotToTime } from '../../domain/time'
-import { NAMED_COLORS, chipBg } from './colors'
-
-/** the colours tasks get, in the order they first appear (gray reads as "nothing") */
-const TASK_COLORS = NAMED_COLORS.slice(1).map((c) => c.hex)
+import { chipBg } from './colors'
 
 interface Run {
   card: KanbanCard
@@ -17,8 +14,8 @@ interface Run {
 
 /**
  * Kanban Flow: only what was Doing. One row per person; along the day, each task they were Doing is a
- * block with its name (the same task has the same colour for everyone). Pressing a half hour replays the
- * board at that time. Today, nothing is Doing after the half hour now.
+ * block with its name, in its Project's colour. Pressing a half hour replays the board at that time.
+ * Today, nothing is Doing after the half hour now.
  */
 export function KanbanFlow({
   people,
@@ -26,6 +23,7 @@ export function KanbanFlow({
   slots,
   pos,
   until,
+  colorOf,
   onPick,
 }: {
   people: { id: string; name: string }[]
@@ -36,6 +34,8 @@ export function KanbanFlow({
   pos: number | null
   /** today: the half hour now (later ones have not happened yet); null for a past day */
   until: number | null
+  /** a block's colour: its Project's */
+  colorOf: (card: KanbanCard) => string
   onPick: (slot: number) => void
 }) {
   const rows = people.map((p) => {
@@ -50,8 +50,6 @@ export function KanbanFlow({
     })
     return { p, runs }
   })
-  const colorOf = new Map<string, string>()
-  for (const { runs } of rows) for (const r of runs) if (!colorOf.has(taskKey(r.card))) colorOf.set(taskKey(r.card), TASK_COLORS[colorOf.size % TASK_COLORS.length])
   const grid: CSSProperties = { gridTemplateColumns: `repeat(${slots.length}, minmax(0, 1fr))` }
   const at = (e: MouseEvent<HTMLElement>, run: Run) => {
     const box = e.currentTarget.getBoundingClientRect()
@@ -63,7 +61,7 @@ export function KanbanFlow({
     <section className="mb-4 border-b border-black/10 pb-4" aria-label="Kanban Flow" data-testid="kanban-flow">
       <header className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="font-display text-base font-bold">Kanban Flow</h3>
-        <span className="text-xs text-muted">사람마다 시간에 따라 Doing이던 업무 (Daily Log 기준) · 같은 업무는 같은 색 · 누르면 그 시간으로 되감기</span>
+        <span className="text-xs text-muted">사람마다 Doing이던 업무 · 색은 Project 색 · 누르면 그 시간으로 되감기</span>
       </header>
       {empty ? (
         <p className="text-sm text-muted">이날 Doing이던 업무가 없습니다.</p>
@@ -97,7 +95,7 @@ export function KanbanFlow({
                   ))}
                   {runs.map((run) => {
                     const name = run.card.description.trim() || EMPTY_TASK_LABEL
-                    const color = colorOf.get(taskKey(run.card))!
+                    const color = colorOf(run.card)
                     const from = slots[run.start]
                     return (
                       <button
@@ -105,6 +103,7 @@ export function KanbanFlow({
                         type="button"
                         data-testid="flow-block"
                         data-task={name}
+                        data-color={color}
                         data-start={from}
                         data-len={run.len}
                         title={`${name} · ${slotToTime(from)}–${slotToTime(from + run.len)}`}

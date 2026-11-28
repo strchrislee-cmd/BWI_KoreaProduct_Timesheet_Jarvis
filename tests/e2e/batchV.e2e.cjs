@@ -7,6 +7,7 @@ const { createReport } = require('./report.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
 const DAY = '2026-11-27'
 const YESTERDAY = '2026-11-26'
+const STORE = 'timecrumbs-demo-v1'
 
 const report = createReport({
   id: 'kanban-flow',
@@ -17,8 +18,8 @@ const report = createReport({
   criteria: [
     '선택한 날짜의 카드만(그날 Daily Log에 기록됐거나 손으로 옮긴 카드) + Backlog·ToDo. 지난 카드는 "지난 카드도 보기"로만.',
     '하루 되감기: 슬라이더를 30분씩 옮기면 그 시점의 보드(Daily Log 기준: 그 칸의 업무가 Doing, 이전 업무는 Hold), 손으로 옮긴 카드는 옮긴 시각에. 그 30분에 옮겨진 카드는 노란 테두리, 되감기 중에는 읽기 전용.',
-    'Kanban Flow(되감기 막대 바로 아래, 보드 위): Doing만. 나와 체크한 팀원마다 한 줄, 시간에 따라 Doing이던 업무를 이름 붙은 블록으로(같은 업무는 같은 색). 누르면 그 시간으로 되감기.',
-    '지난 날짜는 그날 하루가 끝났을 때의 보드(읽기 전용).',
+    'Kanban Flow(되감기 막대 바로 아래, 보드 위): Doing만. 나와 체크한 팀원마다 한 줄, 시간에 따라 Doing이던 업무를 이름 붙은 블록으로(색은 Project 색). 누르면 그 시간으로 되감기.',
+    '지난 날짜는 그날의 카드를 지금 있는 칸에 보여 주고 옮길 수 있음(2026-11-28 4차). 그날의 모습은 하루 되감기로(읽기 전용).',
   ],
 })
 
@@ -171,7 +172,7 @@ const report = createReport({
   })
   await flow.scrollIntoViewIfNeeded()
   await page.mouse.move(700, 10)
-  await report.shot(page, { caption: 'Kanban Flow: 시간에 따라 Doing이던 업무만 (같은 업무는 같은 색), 굵은 테두리 = 되감은 시각', marks: [{ target: flow, n: c3, label: 'Doing Flow' }] })
+  await report.shot(page, { caption: 'Kanban Flow: 시간에 따라 Doing이던 업무만 (색은 Project 색), 굵은 테두리 = 되감은 시각', marks: [{ target: flow, n: c3, label: 'Doing Flow' }] })
 
   // teammates: their rows join the flow (demo team logged today)
   await page.goto(BASE + `/timesheets/org?date=${DAY}`)
@@ -236,16 +237,48 @@ const report = createReport({
   await report.shot(page, { caption: '아래로 내려 보드를 보면서도 위에 고정된 막대로 되감기', marks: [{ target: page.getByTestId('kanban-controls'), n: cPin, label: '위에 고정' }, { target: page.getByTestId('kanban-board'), n: cPin, label: '보드' }] })
   await page.setViewportSize({ width: 1440, height: 900 })
 
-  // a past day: the board at the end of that day, reading only
+  // a past day: that day's cards in their columns now, and they can be moved (only the replay is read-only)
   await page.getByTestId('kanban-team').getByRole('button', { name: '모두 해제' }).click()
   await toKanban(YESTERDAY)
+  const rowsOf = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)).kanbanCards.filter((c) => c.label === '품질').map((c) => `${c.description}:${c.status}`).sort(), STORE)
+  const before = await rowsOf()
   const past = { b: await board(), label: await page.getByTestId('replay-time').innerText(), note: await page.getByTestId('replay-note').innerText(), menus: await page.getByRole('button', { name: /^Options for/ }).count() }
+  const pastCard = page.getByTestId('kanban-card').first()
+  const pastTitle = await pastCard.getAttribute('data-title')
+  const pastFrom = await pastCard.evaluate((e) => e.closest('[data-column]').dataset.column)
+  await pastCard.getByRole('button', { name: /^Options for/ }).click()
+  await page.getByRole('menu', { name: 'Card menu' }).getByRole('menuitem', { name: '→ ToDo' }).click()
+  await page.getByRole('dialog', { name: '이동 기록을 남기시겠습니까?' }).getByRole('button', { name: '아니오' }).click()
+  await page.waitForTimeout(600)
+  const after = { b: await board(), rows: await rowsOf(), moves: await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).kanbanMoves.filter((m) => m.to_status === 'todo' && m.reason === 'manual').map((m) => `${m.from_status}→${m.to_status}@${m.moved_at.slice(0, 10)}`), STORE) }
+  await page.mouse.move(700, 880)
+  const cPast = report.check({
+    name: '지난 날짜: 그날의 카드를 지금 있는 칸에, 바로 옮길 수 있음',
+    expected: `어제(${YESTERDAY}): 카드 1장(그날 기록한 품질 카드)이 지금 있는 칸에, '지금 위치', 안내에 '지금 있는 칸', … 메뉴 → ToDo → 아니오 → ToDo에 보이고 품질 업무 줄 모두 todo, 이동 기록은 오늘(${DAY})`,
+    actual: `카드 [${Object.entries(past.b).filter(([, v]) => v.length).map(([k, v]) => `${k}:${v}`)}] (저장된 줄 [${before}]), '${past.label}', '${past.note}', 메뉴 ${past.menus}개 → ToDo [${after.b.todo}], 줄 [${after.rows}], 이동 [${after.moves}]`,
+    how: 'data-column 별 카드, 저장된 kanbanCards(품질) status, replay-time / replay-note, Card menu → ToDo, 이동 이유 창 아니오, kanbanMoves',
+    pass:
+      Object.values(past.b).flat().length === 1 &&
+      before.every((r) => r.endsWith(`:${pastFrom}`)) &&
+      past.label === '지금 위치' &&
+      past.note.includes('지금 있는 칸') &&
+      past.menus === 1 &&
+      after.b.todo.join('|') === pastTitle &&
+      after.rows.length === before.length &&
+      after.rows.every((r) => r.endsWith(':todo')) &&
+      after.moves.length === before.length &&
+      after.moves.every((m) => m === `${pastFrom}→todo@${DAY}`),
+  })
+  await report.shot(page, { caption: `지난 날짜(${YESTERDAY}): 그날의 카드를 지금 있는 칸에, … → 이동으로 바로 옮김`, marks: [{ target: column('todo'), n: cPast, label: '옮긴 카드' }] })
+  // the replay of that day stays read-only
+  await replayAt(19)
+  const replayed = { menus: await page.getByRole('button', { name: /^Options for/ }).count(), note: await page.getByTestId('replay-note').innerText() }
   report.check({
-    name: '지난 날짜: 그날 하루가 끝났을 때의 보드 (읽기 전용)',
-    expected: "어제: Doing '지난주 이슈', 오늘 카드 없음, '하루 끝', 안내에 읽기 전용, 메뉴 0개",
-    actual: `Doing [${past.b.doing}], 전체 [${Object.values(past.b).flat()}], '${past.label}', '${past.note}', 메뉴 ${past.menus}`,
-    how: '칸 제목, replay-time / replay-note, Options 버튼 수',
-    pass: past.b.doing.join('|') === '지난주 이슈' && Object.values(past.b).flat().length === 1 && past.label === '하루 끝' && past.note.includes('읽기 전용') && past.menus === 0,
+    name: '지난 날짜를 되감는 동안은 읽기 전용',
+    expected: "09:30으로 되감기: 메뉴 0개, 안내에 '읽기 전용'",
+    actual: `메뉴 ${replayed.menus}개, '${replayed.note}'`,
+    how: 'Replay time 슬라이더, Options 버튼 수, replay-note',
+    pass: replayed.menus === 0 && replayed.note.includes('읽기 전용'),
   })
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건${errors.length ? ': ' + errors.join(' | ') : ''}`, how: 'pageerror 수 === 0', pass: errors.length === 0 })
