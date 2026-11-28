@@ -4,7 +4,7 @@
   "suite": "tests/e2e/batchZ.e2e.cjs",
   "request": "메뉴 묶기: 내 업무(Daily Log · Daily Kanban · Weekly Result) / 팀(Org Chart · Group Timesheet · Leave) / 프로젝트(Projects), Dock은 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말, 예전 주소는 새 주소로. (결정) 휴대폰은 5개 + 더보기. 백업: 관리자 화면에서 전체 데이터 JSON 내려받기. Daily Log 입력 칸 흰 바탕에 투명도도 어느 정도(결정: 패널보다 덜 투명). Project mapping 맨 아래에 드롭다운의 NON-WORK(점심 · 휴식 · 퇴근)도(결정: 표에 보이고 색만).",
   "criteria": [
-    "Dock 7개(관리자): 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말. 묶음마다 제목과 그 묶음의 탭만.",
+    "Dock 7개(관리자): 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말. 묶음마다 제목과 그 묶음의 탭만(프로젝트: 프로젝트 허브 · 매핑, 1단계).",
     "예전 주소 /timesheets/… 는 같은 화면의 새 주소로(날짜 등 그대로).",
     "휴대폰 아래 탭: 홈 · 내 업무 · 팀 · 프로젝트 · 더보기(설정 · 관리 · 도움말).",
     "Project mapping 맨 아래 NON-WORK 묶음에 점심 · 휴식 · 퇴근, 색을 바꾸면 Daily Log의 점심 칩 색도 같이.",
@@ -12,7 +12,7 @@
     "관리자 백업: JSON 파일(앱 이름, 표별 기록), AI 키·초대 토큰 없음."
   ],
   "date": "2026-11-28",
-  "commit": "8785827",
+  "commit": "17ac4c5",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900과 휴대폰 390×844, 데모 모드(관리자)"
@@ -29,9 +29,9 @@
     },
     {
       "n": 2,
-      "name": "팀 = Org Chart · Group Timesheet · Leave, 프로젝트는 탭 없이",
-      "expected": "Dock의 Team → /team, 제목 'Team', 탭 [Org Chart, Group Timesheet, Leave] · /projects 제목 'Projects', 탭 줄 없음",
-      "actual": "/team, 제목 'Team', 탭 [Org Chart, Group Timesheet, Leave] · 제목 'Projects', 탭 줄 0개",
+      "name": "팀 = Org Chart · Group Timesheet · Leave, 프로젝트 = 프로젝트 허브 · 매핑",
+      "expected": "Dock의 Team → /team, 제목 'Team', 탭 [Org Chart, Group Timesheet, Leave] · /projects/mapping 제목 'Projects', 탭 [Project hub, Mapping]",
+      "actual": "/team, 제목 'Team', 탭 [Org Chart, Group Timesheet, Leave] · 제목 'Projects', 탭 [Project hub, Mapping]",
       "how": "Dock 링크 누르기, main h1, 묶음 탭",
       "pass": true,
       "shot": null
@@ -39,8 +39,8 @@
     {
       "n": 3,
       "name": "예전 주소는 같은 화면의 새 주소로 (날짜 그대로)",
-      "expected": "/timesheets?date=2026-11-16 → /work?date=2026-11-16, /timesheets/kanban?date=2026-11-16 → /work/kanban?date=2026-11-16, /timesheets/org → /team, /timesheets/projects?date=2026-11-16 → /projects?date=2026-11-16",
-      "actual": "/timesheets?date=2026-11-16 → /work?date=2026-11-16, /timesheets/kanban?date=2026-11-16 → /work/kanban?date=2026-11-16, /timesheets/org → /team, /timesheets/projects?date=2026-11-16 → /projects?date=2026-11-16",
+      "expected": "/timesheets?date=2026-11-16 → /work?date=2026-11-16, /timesheets/kanban?date=2026-11-16 → /work/kanban?date=2026-11-16, /timesheets/org → /team, /timesheets/projects?date=2026-11-16 → /projects/mapping?date=2026-11-16",
+      "actual": "/timesheets?date=2026-11-16 → /work?date=2026-11-16, /timesheets/kanban?date=2026-11-16 → /work/kanban?date=2026-11-16, /timesheets/org → /team, /timesheets/projects?date=2026-11-16 → /projects/mapping?date=2026-11-16",
       "how": "page.goto(예전 주소) 후 주소",
       "pass": true,
       "shot": null
@@ -67,7 +67,7 @@
       "n": 6,
       "name": "관리자 백업: 전체 데이터 JSON (키·초대 토큰 없음)",
       "expected": "파일 이름 teamembedded-backup-날짜.json, app 'TeamEmbedded', 표에 profiles 등, 'api_key' 없음, 화면에 '내려받음'",
-      "actual": "teamembedded-backup-2026-11-28.json, app 'TeamEmbedded', mode 'demo', 표 18개(profiles 1명), api_key 없음, '내려받음: teamembedded-backup-2026-11-28.json · 표 18개 · 31줄'",
+      "actual": "teamembedded-backup-2026-11-28.json, app 'TeamEmbedded', mode 'demo', 표 19개(profiles 1명), api_key 없음, '내려받음: teamembedded-backup-2026-11-28.json · 표 19개 · 31줄'",
       "how": "download 이벤트, 파일 JSON.parse, backup-done 글자",
       "pass": true,
       "shot": 4
