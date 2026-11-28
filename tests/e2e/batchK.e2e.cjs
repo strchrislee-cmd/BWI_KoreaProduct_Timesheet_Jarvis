@@ -50,7 +50,8 @@ const expect = (c, m) => { if (!c) throw new Error('FAILED: ' + m); ok(m) }
   await page.keyboard.press('Enter')
   await cell(18, 'category').filter({ hasText: '회의' }).waitFor()
   const dailyText = (await cell(18, 'category').innerText()).trim()
-  const dailyRowColor = await page.locator('[data-slot="18"]').evaluate((el) => getComputedStyle(el).backgroundColor)
+  // since 2026-11-28 Daily Log rows are white and the category colour is on the Project chip
+  const dailyChipColor = await page.locator('[data-slot="18"]').getByTestId('project-chip').evaluate((el) => getComputedStyle(el).backgroundColor)
   await page.getByRole('link', { name: 'Weekly Result' }).click()
   await page.getByText('Weekly Task Result').waitFor()
   expect((await page.getByRole('link', { name: 'Weekly Plan' }).count()) === 0, 'tab and title renamed to Weekly Result')
@@ -60,7 +61,7 @@ const expect = (c, m) => { if (!c) throw new Error('FAILED: ' + m); ok(m) }
   const weeklyRow = page.locator('table.sheet tbody tr', { hasText: '11-17' }).first()
   const rowColor = await weeklyRow.evaluate((el) => getComputedStyle(el).backgroundColor)
   const pillColor = await weeklyRow.getByTestId('local-project').evaluate((el) => getComputedStyle(el).backgroundColor)
-  expect(rowColor === dailyRowColor && pillColor !== rowColor && pillColor !== 'rgba(0, 0, 0, 0)', `the row has the same category color as in Daily Log, the pill a stronger shade (${rowColor})`)
+  expect(pillColor === dailyChipColor && rowColor !== pillColor && rowColor !== 'rgba(0, 0, 0, 0)', `the Local Project pill has the same colour as the Daily Log Project chip, the row a lighter shade (${pillColor} / ${rowColor})`)
   await page.screenshot({ path: __dirname + '/shots/weekly-result.png' })
 
   // Korean screen language: 주간 결과
