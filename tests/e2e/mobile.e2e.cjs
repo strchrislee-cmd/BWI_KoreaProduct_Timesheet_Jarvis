@@ -37,7 +37,7 @@ const expect = (cond, msg) => {
   await page.goto(BASE + '/timesheets?date=2026-11-16')
   await row(15).waitFor()
   const tabbar = page.getByRole('navigation', { name: 'Mobile navigation' })
-  expect((await tabbar.isVisible()) && (await tabbar.getByRole('link').count()) === 4 && !(await page.locator('nav.sticky').isVisible()), 'bottom tab bar (Home · Timesheets · Admin · Settings) instead of the side menu')
+  expect((await tabbar.isVisible()) && (await tabbar.getByRole('link').count()) === 5 && !(await page.locator('nav.sticky').isVisible()), 'bottom tab bar (Home · Timesheets · Admin · Settings · 도움말) instead of the side menu')
   expect(await noHScroll(), 'Daily Log fits the phone width (no sideways scrolling)')
   const tabsNav = page.getByRole('link', { name: 'Leave' }).locator('..')
   expect((await tabsNav.evaluate((el) => getComputedStyle(el).overflowX)) === 'auto', 'Timesheets tabs are one swipeable row')
