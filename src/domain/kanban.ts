@@ -1,7 +1,9 @@
-// Daily Kanban: one card per task (Project · Type · Task) on a personal board. The Daily Log moves
-// cards: the task logged in the latest half hour that has started today is Doing, the card that was
-// Doing before it goes to Wait, and tasks seen in the log for the first time get a card (in Wait).
-// People move cards between the columns themselves too. Pure helpers, tested in tests/kanban.test.ts.
+// Daily Kanban: a personal board. The database keeps one card row per task (Project · Type · Task) and
+// the Daily Log moves them: the task logged in the latest half hour that has started today is Doing, the
+// card that was Doing before it goes to Wait, and tasks seen in the log for the first time get a card.
+// The board shows one card per Project · Type (collapseCards): its title is the task worked on last, and
+// its tasks and contents over time are its history (cardHistory). Pure helpers, tested in tests/kanban.test.ts.
+import { addDays } from './time'
 import type { TimeSlot } from './types'
 
 export const KANBAN_STATUSES = ['backlog', 'todo', 'wait', 'doing', 'donecheck', 'done'] as const
@@ -37,6 +39,35 @@ export type MoveReason = 'manual' | 'log'
 /** Same task = same project (or the same unmapped text), Type and Task — the database's unique key. */
 export const taskKey = (t: KanbanTask) =>
   [t.group_project_id ?? '', t.group_project_id ? '' : t.label.trim(), t.work_type_id ?? '', t.description.trim()].join('|')
+
+/** The board's card: one per Project · Type (the same project or unmapped text, and the same Type). */
+export const cardKey = (t: Pick<KanbanTask, 'group_project_id' | 'label' | 'work_type_id'>) =>
+  [t.group_project_id ?? '', t.group_project_id ? '' : t.label.trim(), t.work_type_id ?? ''].join('|')
+
+/** A card on the board: one person's Project · Type, standing for every task row it has. */
+export interface KanbanGroup extends KanbanCard {
+  /** every card row of this Project · Type (moving or deleting the card does it to all of them) */
+  memberIds: string[]
+  /** the latest change of any of them */
+  lastActive: string
+}
+
+/**
+ * One card per person and Project · Type. It takes the column and title (Task) of the row worked on
+ * last: the one in Doing if any, otherwise the one changed most recently.
+ */
+export function collapseCards(cards: KanbanCard[]): KanbanGroup[] {
+  const groups = new Map<string, KanbanCard[]>()
+  for (const c of cards) {
+    const k = `${c.user_id}#${cardKey(c)}`
+    groups.set(k, [...(groups.get(k) ?? []), c])
+  }
+  return [...groups.values()].map((list) => {
+    const recent = [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.created_at.localeCompare(a.created_at))
+    const lead = recent.find((c) => c.status === 'doing') ?? recent[0]
+    return { ...lead, memberIds: [lead.id, ...recent.filter((c) => c.id !== lead.id).map((c) => c.id)], lastActive: recent[0].updated_at }
+  })
+}
 
 /** A work slot that names a task (lunch, breaks and empty rows do not). */
 export const isTaskSlot = (s: TimeSlot) => s.kind === 'work' && (!!s.group_project_id || !!s.label.trim() || !!s.description.trim())
@@ -119,7 +150,15 @@ const HALF_HOUR = 30 * 60_000
  * The day starts from each card's column before its first move since `dayStart`, with nothing in Doing:
  * a card left Doing from an earlier day waits until it is logged or moved again that day.
  */
-export function replayDay(cards: KanbanCard[], moves: KanbanMove[], daySlots: TimeSlot[], dayStart: Date, userId: string): DayReplay {
+export function replayDay(
+  cards: KanbanCard[],
+  moves: KanbanMove[],
+  daySlots: TimeSlot[],
+  dayStart: Date,
+  userId: string,
+  /** what makes two rows the same card: the task (Kanban Flow) or the Project · Type (the board) */
+  key: (t: KanbanTask) => string = taskKey,
+): DayReplay {
   const start = dayStart.getTime()
   const end = start + 48 * HALF_HOUR
   const sorted = [...moves].sort((a, b) => a.moved_at.localeCompare(b.moved_at))
@@ -129,7 +168,7 @@ export function replayDay(cards: KanbanCard[], moves: KanbanMove[], daySlots: Ti
     const start0 = first ? first.from_status : c.status
     state.set(c.id, { card: c, status: start0 === 'doing' ? 'wait' : start0 })
   }
-  const byKey = new Map(cards.map((c) => [taskKey(c), c.id]))
+  const byKey = new Map(cards.map((c) => [key(c), c.id]))
   const manual = new Map<number, KanbanMove[]>()
   for (const m of sorted) {
     const t = Date.parse(m.moved_at)
@@ -146,16 +185,19 @@ export function replayDay(cards: KanbanCard[], moves: KanbanMove[], daySlots: Ti
     const s = logged.get(i)
     if (s) {
       const task = slotTask(s)
-      const key = taskKey(task)
-      let id = byKey.get(key)
+      const k = key(task)
+      let id = byKey.get(k)
       if (!id) {
         // a task whose card was deleted since: it is still part of that day
-        id = `day:${key}`
-        byKey.set(key, id)
+        id = `day:${k}`
+        byKey.set(k, id)
         state.set(id, { card: { ...task, id, user_id: userId, status: 'wait', sort_order: 1e6 + i, created_at: '', updated_at: '', done_at: null }, status: null })
       }
       for (const v of state.values()) if (v.status === 'doing') v.status = 'wait'
-      state.get(id)!.status = 'doing'
+      const v = state.get(id)!
+      v.status = 'doing'
+      // the card's title then: the task logged in that half hour (a Project · Type card has several)
+      if (v.card.description !== task.description) v.card = { ...v.card, description: task.description }
       touch(id, i)
     }
     for (const m of manual.get(i) ?? []) {
@@ -202,9 +244,9 @@ export function boardColumns<C extends KanbanCard>(cards: C[], people: string[],
   return m
 }
 
-/** a block on the board: one of the owner's cards, or a task teammates are Doing */
-export interface BoardBlock extends KanbanCard {
-  /** the people this block stands for (the owner, and/or the teammates Doing the same task), in `people` order */
+/** a block on the board: one of the owner's cards, or a Project · Type teammates are Doing */
+export type BoardBlock<C extends KanbanCard = KanbanCard> = C & {
+  /** the people this block stands for (the owner, and/or the teammates Doing the same thing), in `people` order */
   people: string[]
   /** the cards merged into it */
   cardIds: string[]
@@ -212,32 +254,104 @@ export interface BoardBlock extends KanbanCard {
 
 /**
  * The board with teammates: the owner's cards in every column; teammates' cards only while Doing, and
- * one block per task — several people Doing the same task (same Project · Type · Task) share a block.
+ * one block per Project · Type — several people Doing the same one share a block.
  * People not in `people` (e.g. filtered out by colour) are left out.
  */
-export function teamBlocks(cards: KanbanCard[], owner: string, people: string[]): BoardBlock[] {
+export function teamBlocks<C extends KanbanCard>(cards: C[], owner: string, people: string[]): BoardBlock<C>[] {
   const rank = new Map(people.map((id, i) => [id, i]))
-  const out: BoardBlock[] = []
-  const doing = new Map<string, BoardBlock>()
+  const out: BoardBlock<C>[] = []
+  const doing = new Map<string, BoardBlock<C>>()
   if (rank.has(owner))
     for (const c of cards.filter((x) => x.user_id === owner)) {
-      const b: BoardBlock = { ...c, people: [owner], cardIds: [c.id] }
+      const b: BoardBlock<C> = { ...c, people: [owner], cardIds: [c.id] }
       out.push(b)
-      if (c.status === 'doing') doing.set(taskKey(c), b)
+      if (c.status === 'doing') doing.set(cardKey(c), b)
     }
   const theirs = cards.filter((x) => x.user_id !== owner && x.status === 'doing' && rank.has(x.user_id)).sort((a, b) => rank.get(a.user_id)! - rank.get(b.user_id)!)
   for (const c of theirs) {
-    const b = doing.get(taskKey(c))
+    const b = doing.get(cardKey(c))
     if (b) {
       b.people.push(c.user_id)
       b.cardIds.push(c.id)
       continue
     }
-    const nb: BoardBlock = { ...c, people: [c.user_id], cardIds: [c.id] }
+    const nb: BoardBlock<C> = { ...c, people: [c.user_id], cardIds: [c.id] }
     out.push(nb)
-    doing.set(taskKey(c), nb)
+    doing.set(cardKey(c), nb)
   }
   return out
+}
+
+/** one stretch of a card's history: the half hours from `from` up to (not including) `to` on `date` */
+export interface HistoryEntry {
+  date: string
+  from: number
+  to: number
+  task: string
+  content: string
+}
+
+/**
+ * A card's history from the Daily Log: every stretch of half hours with its Project · Type, with the
+ * Task and Content written then (back-to-back half hours with the same Task and Content are one stretch).
+ * Latest first.
+ */
+export function cardHistory(slots: TimeSlot[], key: string): HistoryEntry[] {
+  const mine = slots
+    .filter((s) => isTaskSlot(s) && cardKey(slotTask(s)) === key)
+    .sort((a, b) => a.work_date.localeCompare(b.work_date) || a.slot_index - b.slot_index)
+  const out: HistoryEntry[] = []
+  for (const s of mine) {
+    const task = s.description.trim()
+    const content = s.details.trim()
+    const last = out[out.length - 1]
+    if (last && last.date === s.work_date && last.to === s.slot_index && last.task === task && last.content === content) last.to++
+    else out.push({ date: s.work_date, from: s.slot_index, to: s.slot_index + 1, task, content })
+  }
+  return out.reverse()
+}
+
+/**
+ * Since when someone has been on a Project · Type today: the first half hour of the stretch that ends at
+ * their latest half hour with it (other tasks in between end the stretch; empty half hours and lunch do not).
+ */
+export function doingSince(daySlots: TimeSlot[], key: string): number | null {
+  const tasks = daySlots.filter(isTaskSlot).sort((a, b) => a.slot_index - b.slot_index)
+  let i = tasks.map((s) => cardKey(slotTask(s))).lastIndexOf(key)
+  if (i < 0) return null
+  while (i > 0 && cardKey(slotTask(tasks[i - 1])) === key) i--
+  return tasks[i].slot_index
+}
+
+/** The end of the latest half hour someone logged that day (a slot index), or null. */
+export function lastLoggedEnd(daySlots: TimeSlot[]): number | null {
+  const ends = daySlots.filter(isTaskSlot).map((s) => s.slot_index + 1)
+  return ends.length ? Math.max(...ends) : null
+}
+
+/**
+ * The cards with something happening between `from` and `to` (dates): logged in the Daily Log, or made or
+ * moved by hand. Each with the first day it did in that period.
+ */
+export function periodActivity(groups: KanbanGroup[], slots: TimeSlot[], moves: KanbanMove[], from: string, to: string, dateOf: (iso: string) => string): Map<string, string> {
+  const byKey = new Map(groups.map((g) => [`${g.user_id}#${cardKey(g)}`, g.id]))
+  const groupOf = new Map(groups.flatMap((g) => g.memberIds.map((id) => [id, g.id] as const)))
+  const first = new Map<string, string>()
+  const seen = (id: string | undefined, date: string) => {
+    if (!id || date < from || date > to) return
+    const d = first.get(id)
+    if (!d || date < d) first.set(id, date)
+  }
+  for (const s of slots) if (isTaskSlot(s)) seen(byKey.get(`${s.user_id}#${cardKey(slotTask(s))}`), s.work_date)
+  for (const m of moves) if (m.reason === 'manual') seen(groupOf.get(m.card_id), dateOf(m.moved_at))
+  return first
+}
+
+/** "n일째": the days from `first` to `today`, both counted. */
+export function dayCount(first: string, today: string): number {
+  let n = 1
+  for (let d = first; d < today && n < 10000; d = addDays(d, 1)) n++
+  return n
 }
 
 /** Next sort position at the end of a column. */

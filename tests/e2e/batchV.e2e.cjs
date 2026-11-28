@@ -176,14 +176,17 @@ const report = createReport({
   const people = await page.getByTestId('flow-person').evaluateAll((els) => els.map((e) => e.dataset.person))
   const dhBlocks = (await flowBlocks('윤도현')).map((b) => b.split('+')[0])
   await replayAt(22)
-  const dhAt1100 = await page.locator('[data-column="doing"] [data-people="윤도현"]').evaluateAll((els) => els.map((e) => e.querySelector('span')?.textContent?.trim()))
+  const dhAt1100 = await page.locator('[data-column="doing"] [data-people*="윤도현"]').count()
+  const mineAt1100 = await page.locator('[data-column="doing"] [data-testid="kanban-card"]').evaluateAll((els) => els.map((e) => `${e.querySelector('span')?.textContent?.trim()}@${e.dataset.people ?? ''}`))
   const c4 = report.check({
-    name: '체크한 팀원도 Flow에 한 줄씩, 되감기에도 함께',
-    expected: "Flow 사람 [나, 윤도현], 윤도현: 도면 검토 09:00 → 설계 회의 11:00 → 3D 모델링 13:00, 11:00 되감기 Doing에 윤도현 '설계 회의'",
-    actual: `사람 [${people}] · 윤도현 [${dhBlocks}] · 11:00 윤도현 Doing [${dhAt1100}]`,
-    how: 'flow-person / flow-block, 되감은 보드의 윤도현 블록',
-    pass: people.join('|') === '나|윤도현' && dhBlocks.join('|') === '도면 검토@18|설계 회의@22|3D 모델링@26' && dhAt1100.join('|') === '설계 회의',
+    name: '체크한 팀원도 Flow에 한 줄씩, 보드 되감기는 내 카드만',
+    expected: "Flow 사람 [나, 윤도현], 윤도현: 도면 검토 09:00 → 설계 회의 11:00 → 3D 모델링 13:00 / 11:00 되감기 보드: 내 Doing '8D 보고'만, 윤도현 카드 없음(지난 기록은 본인만)",
+    actual: `사람 [${people}] · 윤도현 [${dhBlocks}] · 11:00 보드 Doing [${mineAt1100}], 윤도현 카드 ${dhAt1100}개`,
+    how: 'flow-person / flow-block, 되감은 보드의 Doing 칸',
+    pass: people.join('|') === '나|윤도현' && dhBlocks.join('|') === '도면 검토@18|설계 회의@22|3D 모델링@26' && dhAt1100 === 0 && mineAt1100.join('|') === '8D 보고@나',
   })
+  await page.mouse.move(700, 880)
+  await report.shot(page, { caption: '팀원(윤도현)은 Flow에 한 줄, 되감은 보드에는 내 카드만', marks: [{ target: page.getByTestId('kanban-flow'), n: c4, label: '팀원 Flow' }, { target: column('doing'), n: c4, label: '내 카드만' }] })
 
   // Kanban Flow sits right under the slider, above the board; scrolled down, the bar stays pinned (frozen panes)
   await page.evaluate(() => window.scrollTo(0, 0))

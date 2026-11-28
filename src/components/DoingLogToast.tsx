@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { syncKanban } from '../data/kanbanSync'
 import { useStore, useUser } from '../data/StoreContext'
-import type { KanbanCard } from '../domain/kanban'
+import { collapseCards, type KanbanCard } from '../domain/kanban'
 import { EMPTY_TASK_LABEL } from '../domain/quickTasks'
 import { currentSlot, slotToTime } from '../domain/time'
 import type { TimeSlot } from '../domain/types'
@@ -39,7 +39,8 @@ export function DoingLogToast({ date, slot, onClose }: { date: string; slot: num
   const workTypes = form.data.data?.[4] ?? []
   const byId = new Map(projects.map((p) => [p.id, p]))
   const typeName = new Map(workTypes.map((w) => [w.id, w.name]))
-  const doing = (kanban.data ?? []).filter((c) => c.status === 'doing').sort((a, b) => a.sort_order - b.sort_order)[0]
+  // the card in Doing (one per Project · Type; its Task is the one worked on last)
+  const doing = collapseCards(kanban.data ?? []).find((c) => c.status === 'doing')
   const projectText = (c: KanbanCard) => {
     const p = c.group_project_id ? byId.get(c.group_project_id) : undefined
     return p ? displayName(p) : c.label

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boardColumns, dayBoard, planKanbanSync, replayDay, taskKey, teamBlocks, nextSortOrder, type KanbanCard, type KanbanMove } from '../src/domain/kanban'
+import { boardColumns, cardHistory, cardKey, collapseCards, dayBoard, dayCount, doingSince, lastLoggedEnd, periodActivity, planKanbanSync, replayDay, taskKey, teamBlocks, nextSortOrder, type KanbanCard, type KanbanMove } from '../src/domain/kanban'
 import { personColor, personColorKey } from '../src/pages/timesheets/colors'
 import { readPrefs } from '../src/data/preferences'
 import type { TimeSlot } from '../src/domain/types'
@@ -125,6 +125,71 @@ describe('Daily Kanban from the Daily Log', () => {
     expect(ids(dayBoard(r, 30, false))).toEqual(['C', gone!.card.id]) // C moved to Done by hand at 15:10
     expect(ids(dayBoard(r, 47, true))).toEqual(['B', 'C', 'N', gone!.card.id]) // not last week's, nor yesterday's, nor an old Backlog card
     expect(dayBoard(undefined, 20, true)).toEqual([])
+  })
+
+  it('the board: one card per Project · Type, titled by the task worked on last', () => {
+    expect(cardKey({ group_project_id: 'p1', label: '별칭', work_type_id: 't1' })).toBe(cardKey({ group_project_id: 'p1', label: '', work_type_id: 't1' }))
+    expect(cardKey({ group_project_id: null, label: '품질', work_type_id: null })).not.toBe(cardKey({ group_project_id: null, label: '설계', work_type_id: null }))
+    const rows = [
+      card('a', 'wait', { group_project_id: 'p1', work_type_id: 't1', description: '도면', updated_at: '2026-11-27T10:00:00Z' }),
+      card('b', 'done', { group_project_id: 'p1', work_type_id: 't1', description: '3D', updated_at: '2026-11-27T11:00:00Z' }),
+      card('c', 'doing', { group_project_id: 'p1', work_type_id: 't2', description: '회의', updated_at: '2026-11-27T09:00:00Z' }),
+      { ...card('d', 'wait', { group_project_id: 'p1', work_type_id: 't1', description: '도면' }), user_id: 'other' },
+    ]
+    const g = collapseCards(rows)
+    expect(g.map((x) => [x.id, x.description, x.status, x.memberIds.join(','), x.lastActive])).toEqual([
+      ['b', '3D', 'done', 'b,a', '2026-11-27T11:00:00Z'], // the latest change leads
+      ['c', '회의', 'doing', 'c', '2026-11-27T09:00:00Z'],
+      ['d', '도면', 'wait', 'd', ''], // another person's card stays apart
+    ])
+    // a row in Doing leads its card even when another changed later
+    expect(collapseCards([{ ...rows[0], status: 'doing' }, rows[1]]).map((x) => [x.id, x.status])).toEqual([['a', 'doing']])
+  })
+
+  it("a card's history: Task and Content per stretch of half hours, latest first; Doing since and the last record", () => {
+    const k = cardKey({ group_project_id: null, label: '설계', work_type_id: null })
+    const day1 = [
+      slot(18, { label: '설계', description: '도면 검토', details: '1차' }),
+      slot(19, { label: '설계', description: '도면 검토', details: '1차' }),
+      slot(20, { label: '설계', description: '도면 검토', details: '2차' }),
+      slot(21, { label: '품질', description: '8D' }),
+    ]
+    const day2 = [slot(26, { label: '설계', description: '3D 모델링', details: '' })].map((x) => ({ ...x, work_date: '2026-11-27' }))
+    expect(cardHistory([...day1, ...day2], k)).toEqual([
+      { date: '2026-11-27', from: 26, to: 27, task: '3D 모델링', content: '' },
+      { date: '2026-11-26', from: 20, to: 21, task: '도면 검토', content: '2차' },
+      { date: '2026-11-26', from: 18, to: 20, task: '도면 검토', content: '1차' },
+    ])
+    const today = [
+      slot(18, { label: '설계', description: 'A' }),
+      slot(20, { label: '품질', description: 'B' }),
+      slot(22, { label: '설계', description: 'A' }),
+      slot(23, { label: '설계', description: 'C' }),
+      slot(24, { kind: 'nonwork', label: '점심' }),
+      slot(26, { label: '설계', description: 'A' }),
+    ]
+    expect(doingSince(today, k)).toBe(22) // 22 → 26 (lunch in between does not break it; B at 20 does)
+    expect(doingSince(today, cardKey({ group_project_id: null, label: '품질', work_type_id: null }))).toBe(20)
+    expect(doingSince(today, 'none')).toBe(null)
+    expect([lastLoggedEnd(today), lastLoggedEnd([])]).toEqual([27, null])
+  })
+
+  it('a period: the cards logged or moved by hand in it, from their first day; n일째', () => {
+    const groups = collapseCards([
+      card('a', 'wait', { label: '설계', description: 'A' }),
+      card('b', 'todo', { label: '품질', description: 'B' }),
+      card('c', 'done', { label: '구매', description: 'C' }),
+      card('d', 'backlog', { label: '구매', description: 'D' }),
+    ])
+    const slots = [slot(18, { label: '설계', description: 'A' }), { ...slot(20, { label: '설계', description: 'X' }), work_date: '2026-11-20' }, { ...slot(18, { label: '기타' }), work_date: '2026-11-25' }]
+    const moves: KanbanMove[] = [
+      { id: 1, card_id: 'b', user_id: 'u', from_status: 'backlog', to_status: 'todo', reason: 'manual', moved_at: '2026-11-24T01:00:00Z' },
+      { id: 2, card_id: 'd', user_id: 'u', from_status: null, to_status: 'backlog', reason: 'manual', moved_at: '2026-11-10T01:00:00Z' }, // before the period
+      { id: 3, card_id: 'c', user_id: 'u', from_status: 'wait', to_status: 'done', reason: 'log', moved_at: '2026-11-24T01:00:00Z' }, // not by hand
+    ]
+    const act = periodActivity(groups, slots, moves, '2026-11-20', '2026-11-26', (iso) => iso.slice(0, 10))
+    expect([...act].sort()).toEqual([['a', '2026-11-20'], ['b', '2026-11-24']]) // c·d (구매) only moved by the log or before
+    expect([dayCount('2026-11-20', '2026-11-26'), dayCount('2026-11-26', '2026-11-26'), dayCount('2026-10-31', '2026-11-01')]).toEqual([7, 1, 2])
   })
 
   it('team board: my cards everywhere, teammates only while Doing, one block per task with everyone Doing it', () => {

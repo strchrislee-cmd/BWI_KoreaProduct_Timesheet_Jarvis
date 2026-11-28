@@ -158,9 +158,24 @@ export class SupabaseStore implements DataStore {
   }
 
   async listSlots(userId: string, from: string, to: string) {
-    return must<TimeSlot[]>(
-      await this.sb.from('time_slots').select(SLOT_COLUMNS).eq('user_id', userId).gte('work_date', from).lte('work_date', to),
-    )
+    // a long period has more rows than the API returns at once (1000): read it page by page
+    const PAGE = 1000
+    const out: TimeSlot[] = []
+    for (let at = 0; ; at += PAGE) {
+      const page = must<TimeSlot[]>(
+        await this.sb
+          .from('time_slots')
+          .select(SLOT_COLUMNS)
+          .eq('user_id', userId)
+          .gte('work_date', from)
+          .lte('work_date', to)
+          .order('work_date')
+          .order('slot_index')
+          .range(at, at + PAGE - 1),
+      )
+      out.push(...page)
+      if (page.length < PAGE) return out
+    }
   }
   async saveSlots(slots: TimeSlot[]) {
     if (!slots.length) return

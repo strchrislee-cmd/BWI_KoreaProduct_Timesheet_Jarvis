@@ -71,7 +71,8 @@ const report = createReport({
   await toKanban()
   const cols = await page.locator('[data-column]').evaluateAll((els) => els.map((e) => e.getAttribute('data-column')))
   const b1 = await board()
-  const c1 = report.check({ name: 'Daily Log 다음 탭에 Daily Kanban, 칸 6개', expected: 'Daily Log → Daily Kanban 순서, backlog·todo·wait·doing·donecheck·done', actual: `${tabOk ? '순서 맞음' : '순서 다름'}, ${cols.join('·')}`, how: '탭 순서 && data-column 6개', pass: tabOk && cols.join('|') === 'backlog|todo|wait|doing|donecheck|done' })
+  // since 11-28: Doing is the tall column on the left, the other five are rows to its right
+  const c1 = report.check({ name: 'Daily Log 다음 탭에 Daily Kanban, 칸 6개', expected: 'Daily Log → Daily Kanban 순서, doing(왼쪽 세로 칸)·backlog·todo·wait·donecheck·done(오른쪽 가로 줄)', actual: `${tabOk ? '순서 맞음' : '순서 다름'}, ${cols.join('·')}`, how: '탭 순서 && data-column 6개', pass: tabOk && cols.join('|') === 'doing|backlog|todo|wait|donecheck|done' })
   const c2 = report.check({
     name: '기록한 업무마다 카드, 지금(09:30 칸)의 업무가 Doing, 앞의 업무는 Wait',
     expected: "Doing '도면 검토', Wait '주간 회의'",
@@ -116,8 +117,13 @@ const report = createReport({
   const inCheck = await titles('donecheck')
   await menuMove('도면 검토', 'Done')
   const doneCard = column('done').getByTestId('kanban-card').filter({ hasText: '도면 검토' })
-  const doneText = (await doneCard.innerText()).replace(/\s+/g, ' ')
-  const c5 = report.check({ name: '… 메뉴로 DoneCheck → Done, 완료 날짜 표시', expected: "DoneCheck를 거쳐 Done에 '도면 검토', '완료 …' 표시", actual: `DoneCheck '${inCheck.join(', ')}' → Done 카드 '${doneText}'`, how: "donecheck 에 있다가 done 에 있고 '완료' 글자", pass: inCheck.includes('도면 검토') && doneText.includes('완료') })
+  // since 11-28 the small card shows the date on hover and in its … details
+  const doneTip = (await doneCard.getAttribute('title')) || ''
+  await doneCard.hover()
+  await doneCard.getByRole('button', { name: 'Options for 도면 검토' }).click()
+  const doneText = (await page.getByTestId('card-detail').innerText()).replace(/\s+/g, ' ')
+  await page.getByRole('dialog', { name: '카드 기록' }).getByRole('button', { name: 'Close' }).click()
+  const c5 = report.check({ name: '… 메뉴로 DoneCheck → Done, 완료 날짜 표시', expected: "DoneCheck를 거쳐 Done에 '도면 검토', 카드에 마우스를 올리면·… 를 누르면 '완료 …'", actual: `DoneCheck '${inCheck.join(', ')}' → Done 카드 툴팁 '${doneTip}', 기록 창 '${doneText.slice(0, 80)}…'`, how: "donecheck 에 있다가 done 에 있고 툴팁과 card-detail 에 '완료'", pass: inCheck.includes('도면 검토') && doneTip.includes('완료') && doneText.includes('완료') })
   await page.reload()
   await page.getByTestId('kanban-board').waitFor()
   await page.waitForTimeout(400)
@@ -150,14 +156,18 @@ const report = createReport({
   await away()
   await report.shot(page, { caption: "다시 기록한 '도면 검토'가 Doing으로", marks: [{ target: column('doing'), n: c6, label: '돌아옴' }, { target: column('wait'), n: c7, label: '이동 기록' }] })
 
-  // phones: the columns scroll sideways inside the board, the page does not
+  // phones (since 11-28): Doing on top, the rows below it, small cards wrapping — nothing runs off sideways
   const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: await ctx.storageState() })
   const phone = await phoneCtx.newPage()
   await phone.clock.setFixedTime(new Date('2026-11-26T10:40:00'))
   await phone.goto(BASE + '/timesheets/kanban?date=2026-11-26')
   await phone.getByTestId('kanban-board').waitFor()
-  const fit = await phone.evaluate(() => ({ page: document.documentElement.scrollWidth, board: document.querySelector('[data-testid="kanban-board"]').scrollWidth }))
-  report.check({ name: '휴대폰: 칸은 보드 안에서 옆으로 넘어가고 페이지는 넘치지 않음', expected: '페이지 폭 ≤ 390, 보드 내용 > 390(옆으로 스크롤)', actual: `페이지 ${fit.page}px, 보드 내용 ${fit.board}px`, how: 'documentElement.scrollWidth ≤ 390 && board.scrollWidth > 390', pass: fit.page <= 390 && fit.board > 390 })
+  const fit = await phone.evaluate(() => {
+    const board = document.querySelector('[data-testid="kanban-board"]')
+    const y = (s) => board.querySelector(`[data-column="${s}"]`).getBoundingClientRect().top
+    return { page: document.documentElement.scrollWidth, board: board.scrollWidth, width: board.clientWidth, doingAbove: y('doing') < y('backlog') }
+  })
+  report.check({ name: '휴대폰: Doing 위·나머지 줄 아래로 쌓이고 옆으로 넘치지 않음', expected: '페이지 폭 ≤ 390, 보드 내용이 보드 폭 안, Doing이 Backlog 줄보다 위', actual: `페이지 ${fit.page}px, 보드 내용 ${fit.board}px / 보드 폭 ${fit.width}px, Doing 위 ${fit.doingAbove}`, how: 'documentElement.scrollWidth ≤ 390 && board.scrollWidth ≤ board.clientWidth && doing.top < backlog.top', pass: fit.page <= 390 && fit.board <= fit.width && fit.doingAbove })
   await phoneCtx.close()
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건`, how: 'pageerror 수 === 0', pass: errors.length === 0 })

@@ -32,6 +32,9 @@ export const FLOW_SPEEDS: { value: FlowSpeed; label: string }[] = [
   { value: 'fast', label: '빠르게' },
 ]
 
+/** Daily Kanban: the Doing column's width (px) */
+export const DOING_WIDTH = { min: 220, max: 640, default: 320 } as const
+
 export interface Prefs extends ColorPrefs {
   /** Personal manual order of category keys (project ids, "nw:<label>"). */
   categoryOrder: string[]
@@ -61,6 +64,8 @@ export interface Prefs extends ColorPrefs {
   teamView: string[]
   /** Daily Kanban: the people whose cards show on your board too, in check order */
   kanbanTeam: string[]
+  /** Daily Kanban: width of the Doing column in px (drag the line between Doing and the other columns) */
+  kanbanDoingWidth: number
   /** admins only: show the test accounts (@teamembedded.test) in people lists */
   showTestData: boolean
 }
@@ -139,6 +144,7 @@ export function readPrefs(preferences: Profile['preferences']): Prefs {
     quickSlots: readQuickSlots(p.quickSlots),
     teamView: ids(p.teamView),
     kanbanTeam: ids(p.kanbanTeam),
+    kanbanDoingWidth: num(p.kanbanDoingWidth, DOING_WIDTH.min, DOING_WIDTH.max, DOING_WIDTH.default),
     showTestData: p.showTestData === true,
   }
 }

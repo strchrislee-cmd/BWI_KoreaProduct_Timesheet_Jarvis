@@ -240,29 +240,31 @@ export class LocalStore implements DataStore {
       person(5, '강민호', 'KMH', 'l1', '시험팀', `${DEMO_TEAM}2`),
     ]
     const key = (k: string) => this.state.projects.find((p) => p.system_key === k)!.id
-    const log: [number, number, number, string, string][] = [
-      // person, first slot, last slot, project, Task
-      [1, 18, 20, key('meeting'), '리더 회의'],
-      [1, 21, 27, key('general'), '일정 검토'],
-      [2, 18, 23, key('general'), '시험 계획서'],
-      [2, 26, 29, key('meeting'), '고객 회의'],
-      [3, 18, 21, key('general'), '도면 검토'],
-      [3, 22, 23, key('meeting'), '설계 회의'],
-      [3, 26, 29, key('general'), '3D 모델링'],
-      [4, 18, 19, key('meeting'), '주간 회의'],
-      [4, 20, 25, key('support'), '시험 지원'],
-      [4, 26, 31, key('general'), '부품 리스트 정리'],
-      [5, 19, 24, key('support'), '시험 장비 점검'],
-      [5, 26, 30, key('general'), '데이터 정리'],
+    // the Type too (the board has one card per Project · Type)
+    const type = (name: string) => this.state.workTypes.find((w) => w.name === name)?.id ?? null
+    const log: [number, number, number, string, string, string][] = [
+      // person, first slot, last slot, project, Type, Task
+      [1, 18, 20, key('meeting'), '회의-INT', '리더 회의'],
+      [1, 21, 27, key('general'), '일반-이메일 및 일반업무', '일정 검토'],
+      [2, 18, 23, key('general'), '검증-시험·인증', '시험 계획서'],
+      [2, 26, 29, key('meeting'), '회의-EXT', '고객 회의'],
+      [3, 18, 21, key('general'), '개발-설계변경', '도면 검토'],
+      [3, 22, 23, key('meeting'), '', '설계 회의'], // no Type: what AI 정리 / 수정 제안 fill in the demo
+      [3, 26, 29, key('general'), '개발-신규', '3D 모델링'],
+      [4, 18, 19, key('meeting'), '회의-INT', '주간 회의'],
+      [4, 20, 25, key('support'), '검증-시험·인증', '시험 지원'],
+      [4, 26, 31, key('general'), '개발-파생', '부품 리스트 정리'],
+      [5, 19, 24, key('support'), '지원-생산', '시험 장비 점검'],
+      [5, 26, 30, key('general'), '일반-이메일 및 일반업무', '데이터 정리'],
     ]
     const now = new Date().toISOString()
     this.mutate((s) => {
       s.profiles.push(...team)
       const me = s.profiles.find((p) => p.id === DEMO_USER_ID)!
       if (!me.manager_id) Object.assign(me, { manager_id: `${DEMO_TEAM}1`, team: me.team || '설계팀' })
-      for (const [n, first, last, projectId, task] of log)
+      for (const [n, first, last, projectId, typeName, task] of log)
         for (let i = first; i <= last; i++)
-          s.slots.push({ user_id: `${DEMO_TEAM}${n}`, work_date: date, slot_index: i, kind: 'work', group_project_id: projectId, label: '', description: task, details: '', focus: null, work_type_id: null })
+          s.slots.push({ user_id: `${DEMO_TEAM}${n}`, work_date: date, slot_index: i, kind: 'work', group_project_id: projectId, label: '', description: task, details: '', focus: null, work_type_id: type(typeName) })
       for (const p of team) {
         const day = s.slots.filter((x) => x.user_id === p.id && x.work_date === date)
         const plan = planKanbanSync([], day, Math.max(...day.map((x) => x.slot_index)))
