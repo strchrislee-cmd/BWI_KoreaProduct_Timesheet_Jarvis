@@ -1,4 +1,4 @@
-import { Clock, House, LogOut, Settings, Shield } from 'lucide-react'
+import { BookOpen, Clock, House, LogOut, Settings, Shield } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useStore, useUser } from '../data/StoreContext'
@@ -16,6 +16,7 @@ function MobileTabBar({ isAdmin }: { isAdmin: boolean }) {
     { to: '/timesheets', icon: <Clock size={20} />, label: 'Timesheets' },
     ...(isAdmin ? [{ to: '/admin', icon: <Shield size={20} />, label: tr('Admin') }] : []),
     { to: '/settings', icon: <Settings size={20} />, label: tr('Settings') },
+    { to: '/help', icon: <BookOpen size={20} />, label: tr('Help') },
   ]
   return (
     <nav

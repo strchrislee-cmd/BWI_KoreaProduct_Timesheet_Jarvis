@@ -1,6 +1,6 @@
 // Daily Kanban: a personal board. The database keeps one card row per task (Project · Type · Task) and
 // the Daily Log moves them: the task logged in the latest half hour that has started today is Doing, the
-// card that was Doing before it goes to Wait, and tasks seen in the log for the first time get a card.
+// card that was Doing before it goes to Hold (stored as 'wait'), and tasks seen in the log for the first time get a card.
 // The board shows one card per Project · Type (collapseCards): its title is the task worked on last, and
 // its tasks and contents over time are its history (cardHistory). Pure helpers, tested in tests/kanban.test.ts.
 import { addDays } from './time'
@@ -11,7 +11,8 @@ export type KanbanStatus = (typeof KANBAN_STATUSES)[number]
 export const KANBAN_LABEL: Record<KanbanStatus, string> = {
   backlog: 'Backlog',
   todo: 'ToDo',
-  wait: 'Wait',
+  // shown as Hold since 2026-11-28 (the stored value stays 'wait')
+  wait: 'Hold',
   doing: 'Doing',
   donecheck: 'DoneCheck',
   done: 'Done',
@@ -126,6 +127,8 @@ export interface KanbanMove {
   to_status: KanbanStatus
   reason: MoveReason
   moved_at: string
+  /** the reason written when moving it by hand (0015); empty when none was given */
+  note?: string
 }
 
 /** a card as it stood at the end of a half hour; `moved` = it changed column in that half hour */

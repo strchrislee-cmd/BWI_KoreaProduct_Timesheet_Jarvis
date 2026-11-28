@@ -43,7 +43,7 @@ interface DemoState {
   workDays: WorkDay[]
   backgrounds: Record<string, string>
   kanbanCards: KanbanCard[]
-  kanbanMoves: { id: number; card_id: string; user_id: string; from_status: KanbanStatus | null; to_status: KanbanStatus; reason: MoveReason; moved_at: string }[]
+  kanbanMoves: { id: number; card_id: string; user_id: string; from_status: KanbanStatus | null; to_status: KanbanStatus; reason: MoveReason; moved_at: string; note?: string }[]
   accessRequests: AccessRequest[]
   /** demo: only the hint of the AI key is kept ('…abcd'), never the key */
   aiKeyHint: string | null
@@ -633,7 +633,7 @@ export class LocalStore implements DataStore {
 
   async listKanbanMoves(userId: string, since: string) {
     if (!this.canRead(userId)) return []
-    return this.state.kanbanMoves.filter((m) => m.user_id === userId && m.moved_at >= since).map((m) => ({ ...m }))
+    return this.state.kanbanMoves.filter((m) => m.user_id === userId && m.moved_at >= since).map((m) => ({ ...m, note: m.note ?? '' }))
   }
   async listKanban(userId: string) {
     if (!this.canRead(userId)) return []
@@ -651,13 +651,14 @@ export class LocalStore implements DataStore {
     })
     return id
   }
-  async moveKanbanCard(card: KanbanCard, to: KanbanStatus, sortOrder: number, reason: MoveReason) {
+  async moveKanbanCard(card: KanbanCard, to: KanbanStatus, sortOrder: number, reason: MoveReason, note?: string) {
+    if ((note ?? '').trim().length > 500) throw new Error('이동 이유는 500자까지 적을 수 있습니다')
     const now = new Date().toISOString()
     this.mutate((s) => {
       const c = s.kanbanCards.find((x) => x.id === card.id)
       if (!c) throw new Error('Card not found')
       if (c.status !== to) {
-        s.kanbanMoves.push({ id: s.kanbanMoves.length + 1, card_id: c.id, user_id: c.user_id, from_status: c.status, to_status: to, reason, moved_at: now })
+        s.kanbanMoves.push({ id: s.kanbanMoves.length + 1, card_id: c.id, user_id: c.user_id, from_status: c.status, to_status: to, reason, moved_at: now, note: (note ?? '').trim() })
         Object.assign(c, { status: to, updated_at: now, done_at: to === 'done' ? now : null })
       }
       c.sort_order = sortOrder

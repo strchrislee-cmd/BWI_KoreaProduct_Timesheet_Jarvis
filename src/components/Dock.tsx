@@ -1,4 +1,4 @@
-import { Clock, House, LogOut, Settings, Shield } from 'lucide-react'
+import { BookOpen, Clock, House, LogOut, Settings, Shield } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { useStore, useUser } from '../data/StoreContext'
@@ -38,6 +38,7 @@ export function Dock() {
     { to: '/timesheets', icon: <Clock size={24} />, label: 'Timesheets', sub: 'Chronos' },
     ...(user.role === 'admin' ? [{ to: '/admin', icon: <Shield size={24} />, label: tr('Admin'), sub: 'Zeus' }] : []),
     { to: '/settings', icon: <Settings size={24} />, label: tr('Settings'), sub: 'Hephaestus' },
+    { to: '/help', icon: <BookOpen size={24} />, label: tr('Help'), sub: 'Athena' },
   ]
 
   const scale = (i: number) => (hovered === null ? 1 : i === hovered ? 1.35 : Math.abs(i - hovered) === 1 ? 1.15 : 1)

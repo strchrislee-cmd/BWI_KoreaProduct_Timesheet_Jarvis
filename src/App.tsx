@@ -4,6 +4,7 @@ import { Shell } from './components/Shell'
 import { Loading } from './components/ui'
 import { useStore } from './data/StoreContext'
 import { Admin } from './pages/Admin'
+import { Help } from './pages/Help'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
 import { Settings } from './pages/Settings'
@@ -59,6 +60,7 @@ export function App() {
           <Route path="org" element={<OrgChart />} />
         </Route>
         <Route path="settings" element={<Settings />} />
+        <Route path="help" element={<Help />} />
         <Route path="admin" element={user.role === 'admin' ? <Admin /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

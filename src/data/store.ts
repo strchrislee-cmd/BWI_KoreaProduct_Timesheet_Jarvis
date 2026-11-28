@@ -92,7 +92,8 @@ export interface DataStore {
   /** resolves to the new card's id; records its first move (into `status`) */
   addKanbanCard(card: KanbanTask & { user_id: string; status: KanbanStatus; sort_order: number }, reason: MoveReason): Promise<string>
   /** to another column (recorded as a move) or to another place in the same column */
-  moveKanbanCard(card: KanbanCard, to: KanbanStatus, sortOrder: number, reason: MoveReason): Promise<void>
+  /** `note`: the reason written for a move by hand (needs migration 0015) */
+  moveKanbanCard(card: KanbanCard, to: KanbanStatus, sortOrder: number, reason: MoveReason, note?: string): Promise<void>
   deleteKanbanCard(id: string): Promise<void>
   /** column changes of a person's cards since `since` (ISO time), oldest first */
   listKanbanMoves(userId: string, since: string): Promise<KanbanMove[]>

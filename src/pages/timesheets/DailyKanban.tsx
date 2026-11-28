@@ -1,4 +1,5 @@
 import { MoreHorizontal, Plus } from 'lucide-react'
+import { Link } from 'react-router'
 import { useEffect, useMemo, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Button, Card, ErrorNote, Loading, Modal, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
@@ -45,21 +46,33 @@ import { KanbanFlow } from './KanbanFlow'
 const COLUMN_HINT: Record<KanbanStatus, string> = {
   backlog: '언젠가 할 일',
   todo: '곧 할 일',
-  wait: '하다가 멈춘 일 (Daily Log에서 다른 업무로 넘어가면 여기로)',
+  wait: 'Hold: 하다가 멈춘 일 (Daily Log에서 다른 업무로 넘어가면 여기로)',
   doing: '지금 하는 일 (Daily Log에 지금 시간으로 기록한 업무)',
   donecheck: '끝났는지 확인할 일',
   done: '끝난 일',
 }
-/** the columns shown as rows to the right of Doing */
+/** the columns of the 칸반리스트 영역 (to the right of the Doing 영역) */
 const LANES = KANBAN_STATUSES.filter((s) => s !== 'doing')
+/** … → 이동: the 칸반리스트 columns first, then Doing */
+const MOVE_ORDER: KanbanStatus[] = [...LANES, 'doing']
 
-type Period = 'day' | 'week' | 'month' | 'all'
+type Period = 'day' | 'week' | 'month' | 'range' | 'all'
+/** the period area (기간 영역) */
 const PERIODS: { value: Period; label: string; days?: number }[] = [
-  { value: 'day', label: '그날' },
+  { value: 'day', label: '1일' },
   { value: 'week', label: '1주', days: 7 },
   { value: 'month', label: '1달', days: 30 },
+  { value: 'range', label: '달력선택' },
   { value: 'all', label: '전체' },
 ]
+/** 달력선택: the start a number of months before the end (same day of the month, or its last day) */
+function monthsBefore(date: string, n: number): string {
+  const [y, m, d] = date.split('-').map(Number)
+  const first = new Date(y, m - 1 - n, 1)
+  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
+  const day = Math.min(d, last)
+  return `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
 /** a card not on DoneCheck / Done for more than this many days stands out (orange) */
 const STALE_DAYS = 7
 /** a teammate's Doing fades when nothing was logged for this long (minutes) */
@@ -91,6 +104,10 @@ export function DailyKanban() {
   const [drag, setDrag] = useState<string | null>(null)
   const [over, setOver] = useState<KanbanStatus | null>(null)
   const [detail, setDetail] = useState<Block | null>(null)
+  /** a move waiting for "이동 기록을 남기시겠습니까?" */
+  const [pending, setPending] = useState<{ card: KanbanGroup; to: KanbanStatus } | null>(null)
+  /** the card whose … menu is open */
+  const [menuFor, setMenuFor] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [period, setPeriod] = useState<Period>('day')
 
@@ -179,17 +196,22 @@ export function DailyKanban() {
 
   // 1주 · 1달: the cards logged or moved by hand in the period, each with its first day in it
   const spec = PERIODS.find((p) => p.value === period)!
-  const periodFrom = spec.days ? addDays(date, -(spec.days - 1)) : null
+  // 달력선택: start and end chosen (the start with quick 1 · 2 · 3 months back)
+  const [range0, setRange0] = useState<{ from: string; to: string } | null>(null)
+  const custom = range0 ?? { from: monthsBefore(date, 1), to: date }
+  const periodFrom = spec.days ? addDays(date, -(spec.days - 1)) : period === 'range' ? custom.from : null
+  /** the last day of the period (the date at the top, or the chosen end) */
+  const periodEnd = period === 'range' ? custom.to : date
   const periodQ = useAsync(
     () =>
       periodFrom
-        ? Promise.all([store.listSlots(engineer.id, periodFrom, date), store.listKanbanMoves(engineer.id, new Date(`${periodFrom}T00:00:00`).toISOString())])
+        ? Promise.all([store.listSlots(engineer.id, periodFrom, periodEnd), store.listKanbanMoves(engineer.id, new Date(`${periodFrom}T00:00:00`).toISOString())])
         : Promise.resolve(null),
-    [store, engineer.id, periodFrom, date, cards],
+    [store, engineer.id, periodFrom, periodEnd, cards],
   )
   const activity = useMemo(
-    () => (periodFrom && periodQ.data ? periodActivity(groups, periodQ.data[0], periodQ.data[1], periodFrom, date, (iso) => todayLocal(new Date(iso))) : null),
-    [groups, periodQ.data, periodFrom, date],
+    () => (periodFrom && periodQ.data ? periodActivity(groups, periodQ.data[0], periodQ.data[1], periodFrom, periodEnd, (iso) => todayLocal(new Date(iso))) : null),
+    [groups, periodQ.data, periodFrom, periodEnd],
   )
   /** since when a card has been going: its first day in the period, or (전체) the day its first task row was made */
   const firstDay = (c: KanbanGroup) => {
@@ -221,7 +243,7 @@ export function DailyKanban() {
   const columns = boardColumns(blocks, people)
   /** the rows to the right: most recently active first */
   const lane = (s: KanbanStatus) => [...(columns.get(s) ?? [])].sort((a, b) => b.lastActive.localeCompare(a.lastActive))
-  const editable = canEdit && (live || (!dayMode && isToday))
+  const editable = canEdit && (live || (!dayMode && periodEnd === todayLocal(new Date())))
   const own = (c: KanbanCard) => editable && c.user_id === engineer.id
   const initial = (id: string) => (nameOf(id) || '?').trim().charAt(0).toUpperCase()
   const titleOf = (c: KanbanCard) => c.description.trim() || EMPTY_TASK_LABEL
@@ -281,14 +303,19 @@ export function DailyKanban() {
     q.reload()
   }
 
-  /** move a card: every task row of its Project · Type goes (each move is recorded in its journey) */
-  const moveCard = (g: KanbanGroup, to: KanbanStatus) =>
+  /** move a card: every task row of its Project · Type goes; each move is recorded (time, from → to, the reason if written) */
+  const moveCard = (g: KanbanGroup, to: KanbanStatus, note = '') =>
     run(async () => {
       for (const id of g.memberIds) {
         const row = rowById.get(id)
-        if (row && row.status !== to) await store.moveKanbanCard(row, to, nextSortOrder(cards, to), 'manual')
+        if (row && row.status !== to) await store.moveKanbanCard(row, to, nextSortOrder(cards, to), 'manual', note)
       }
     })
+  /** every move by hand first asks "이동 기록을 남기시겠습니까?" */
+  const askMove = (g: KanbanGroup, to: KanbanStatus) => {
+    setMenuFor(null)
+    if (g.status !== to) setPending({ card: g, to })
+  }
   const deleteCard = (g: KanbanGroup) => run(async () => Promise.all(g.memberIds.map((id) => store.deleteKanbanCard(id))))
 
   const dropProps = (status: KanbanStatus) => ({
@@ -302,7 +329,7 @@ export function DailyKanban() {
       const g = groups.find((x) => x.id === (drag ?? e.dataTransfer.getData('text/plain')))
       setDrag(null)
       setOver(null)
-      if (g && g.status !== status) void moveCard(g, status)
+      if (g) askMove(g, status)
     },
   })
   const dragProps = (c: Block) =>
@@ -349,23 +376,72 @@ export function DailyKanban() {
     if (dayMode) return null
     const d = firstDay(c)
     if (!d) return null
-    const n = dayCount(d, date)
+    const n = dayCount(d, periodEnd)
     const stale = n > STALE_DAYS && c.status !== 'done' && c.status !== 'donecheck'
     return { n, stale }
   }
+  /** … : your own card → a menu (이동 > columns, 기록 보기, 삭제); someone else's → its history */
   const moreButton = (c: Block, className: string) => (
-    <button
-      type="button"
-      aria-label={`${own(c) ? 'Options for' : 'Details of'} ${titleOf(c)}`}
-      className={cx('rounded-chip p-0.5 text-muted hover:bg-black/5 hover:text-ink', className)}
-      onClick={(e) => {
-        e.stopPropagation()
-        setDetail(c)
-      }}
-    >
-      <MoreHorizontal size={14} />
-    </button>
+    <>
+      <button
+        type="button"
+        data-card-menu
+        aria-label={`${own(c) ? 'Options for' : 'Details of'} ${titleOf(c)}`}
+        aria-haspopup={own(c) ? 'menu' : undefined}
+        className={cx('rounded-chip p-0.5 text-muted hover:bg-black/5 hover:text-ink', className)}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (own(c)) setMenuFor(menuFor === c.id ? null : c.id)
+          else setDetail(c)
+        }}
+      >
+        <MoreHorizontal size={14} />
+      </button>
+      {menuFor === c.id && (
+        <>
+          <div
+            role="menu"
+            aria-label="Card menu"
+            data-card-menu
+            className="glass-strong absolute right-1 top-7 z-40 w-44 rounded-menu p-1 text-[13px] text-ink"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-2 py-1 text-[11px] font-semibold text-muted">이동</div>
+            {MOVE_ORDER.filter((s) => s !== c.status).map((s) => (
+              <button key={s} type="button" role="menuitem" className="block w-full rounded-chip px-2 py-1 text-left hover:bg-black/5" onClick={() => askMove(c, s)}>
+                → {KANBAN_LABEL[s]}
+              </button>
+            ))}
+            <div className="my-1 border-t border-black/10" />
+            <button type="button" role="menuitem" className="block w-full rounded-chip px-2 py-1 text-left hover:bg-black/5" onClick={() => (setMenuFor(null), setDetail(c))}>
+              기록 보기
+            </button>
+            <button type="button" role="menuitem" className="block w-full rounded-chip px-2 py-1 text-left text-red-700 hover:bg-red-50" onClick={() => (setMenuFor(null), void deleteCard(c))}>
+              카드 삭제
+            </button>
+          </div>
+        </>
+      )}
+    </>
   )
+  // the … menu closes on a click anywhere else, or Esc
+  useEffect(() => {
+    if (!menuFor) return
+    const down = (e: MouseEvent) => !(e.target as Element).closest?.('[data-card-menu]') && setMenuFor(null)
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setMenuFor(null)
+    document.addEventListener('mousedown', down)
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('mousedown', down)
+      document.removeEventListener('keydown', key)
+    }
+  }, [menuFor])
+  /** while dragging over a column: where the card would land, faded */
+  const preview = (status: KanbanStatus) => {
+    const g = drag ? groups.find((x) => x.id === drag) : undefined
+    if (!g || over !== status || g.status === status) return null
+    return { g, title: titleOf(g) }
+  }
   /** live: since when each person has been on it, and their last half hour logged (fades after 2 hours) */
   const presence = (c: Block) => {
     if (!live) return null
@@ -386,7 +462,14 @@ export function DailyKanban() {
   return (
     <Card
       title={tr('Daily Kanban')}
-      action={<span className="text-xs text-muted">Project·Type 하나가 카드 하나 · Daily Log에 지금 기록한 업무는 Doing, 그 전 업무는 Wait · 카드를 끌어서 옮기기</span>}
+      action={
+        <span className="text-xs text-muted">
+          왼쪽 Doing 영역 · 오른쪽 칸반리스트 영역 · Project·Type 하나가 카드 하나 · Daily Log에 지금 기록한 업무는 Doing, 그 전 업무는 Hold · 끌거나 … → 이동으로 옮기기 ·{' '}
+          <Link to="/help#daily-kanban" className="font-semibold text-primary hover:underline">
+            도움말
+          </Link>
+        </span>
+      }
     >
       {missingTable(q.error) ? (
         <p className="rounded-control bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="kanban-setup">
@@ -421,20 +504,40 @@ export function DailyKanban() {
                   )}
                 </div>
               )}
-              <div className="ml-auto flex items-center gap-1 rounded-chip bg-black/[0.05] p-0.5" role="group" aria-label="Board period" title="그날: 그날의 카드 · 1주·1달: 그 기간에 움직인 카드 모두 (n일째) · 전체: 모든 카드 기록">
-                {PERIODS.map((p) => (
-                  <button
-                    key={p.value}
-                    type="button"
-                    aria-pressed={period === p.value}
-                    className={cx('rounded-chip px-2.5 py-0.5 text-xs font-semibold', period === p.value ? 'bg-primary text-white' : 'text-muted hover:bg-white')}
-                    onClick={() => setPeriod(p.value)}
-                  >
-                    {p.label}
-                  </button>
-                ))}
+              {/* 기간 영역: which cards the board shows */}
+              <div className="ml-auto flex flex-wrap items-center gap-1.5" data-testid="period-area">
+                <div className="flex items-center gap-1 rounded-chip bg-black/[0.05] p-0.5" role="group" aria-label="Board period" title="1일: 그날의 카드 · 1주·1달·달력선택: 그 기간에 움직인 카드 모두 (n일째) · 전체: 모든 카드 기록">
+                  {PERIODS.map((p) => (
+                    <button
+                      key={p.value}
+                      type="button"
+                      aria-pressed={period === p.value}
+                      className={cx('rounded-chip px-2.5 py-0.5 text-xs font-semibold', period === p.value ? 'bg-primary text-white' : 'text-muted hover:bg-white')}
+                      onClick={() => setPeriod(p.value)}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={dayMode && showAll}
+                  aria-label="Show earlier cards"
+                  disabled={!dayMode}
+                  title={dayMode ? '1일: 그날 앞서 있었던 카드도 함께 보기 (다른 날 카드는 보이지 않음)' : '1일 보기에서만 씁니다'}
+                  className={cx(
+                    'rounded-chip px-2.5 py-0.5 text-xs font-semibold ring-1',
+                    dayMode && showAll ? 'bg-primary text-white ring-primary' : 'bg-white/60 text-muted ring-black/10 hover:bg-white',
+                    !dayMode && 'cursor-not-allowed opacity-40 hover:bg-white/60',
+                  )}
+                  onClick={() => setShowAll(!showAll)}
+                >
+                  지난 카드도 보기
+                </button>
               </div>
             </div>
+            {period === 'range' && <RangePicker from={custom.from} to={custom.to} onChange={setRange0} />}
             {teamPeople.length > 0 && (
               <div className="mb-3 space-y-1.5 text-sm" data-testid="kanban-team">
                 <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Team on this board">
@@ -523,9 +626,6 @@ export function DailyKanban() {
                       {isToday ? '지금으로' : '하루 끝으로'}
                     </button>
                   )}
-                  <label className="flex items-center gap-1 text-xs text-muted" title="그날 앞서 있었던 카드도 함께 보기 (다른 날 카드는 보이지 않음)">
-                    <input type="checkbox" aria-label="Show earlier cards" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> 지난 카드도 보기
-                  </label>
                 </div>
                 {!live && (
                   <p className="mt-1 text-xs text-muted" data-testid="replay-note">
@@ -538,18 +638,18 @@ export function DailyKanban() {
               <p className="mb-2 px-1 text-xs text-muted" data-testid="period-note">
                 {period === 'all'
                   ? '모든 카드 기록 (지금 있는 칸에) · n일째 = 만든 날부터'
-                  : `${periodFrom} ~ ${date}에 기록되거나 옮겨진 카드 (지금 있는 칸에) · n일째 = 그 기간 첫 기록부터`}{' '}
+                  : `${periodFrom} ~ ${periodEnd}에 기록되거나 옮겨진 카드 (지금 있는 칸에) · n일째 = 그 기간 첫 기록부터`}{' '}
                 · DoneCheck·Done으로 가지 않고 {STALE_DAYS}일 넘은 카드는 주황색
-                {!isToday && ' · 읽기 전용'}
+                {!editable && ' · 읽기 전용'}
               </p>
             )}
           </div>
           <KanbanFlow people={shownPeople.map((id) => ({ id, name: nameOf(id) || engineer.name }))} replays={flowReplays} slots={range} pos={pos} until={isToday ? nowSlot : null} onPick={(s) => (setPeriod('day'), setPos(s))} />
           {!canEdit && <p className="mb-2 text-xs text-muted">{engineer.name}의 보드 (읽기 전용)</p>}
           <div className="flex flex-col gap-3 md:flex-row" data-testid="kanban-board">
-            {/* Doing: one tall column */}
+            {/* Doing 영역: one tall column */}
             <section
-              aria-label="Doing column"
+              aria-label="Doing 영역"
               data-column="doing"
               className={cx('flex min-h-[260px] shrink-0 flex-col rounded-card bg-primary/[0.07] p-2 max-md:!w-full', drag && over === 'doing' && 'ring-2 ring-primary/50')}
               style={{ width: doingWidth }}
@@ -571,6 +671,7 @@ export function DailyKanban() {
                       key={c.id}
                       data-card={c.id}
                       data-testid="kanban-card"
+                      data-title={titleOf(c)}
                       data-person={withTeam ? nameOf(c.people[0]) : undefined}
                       data-people={withTeam ? c.people.map(nameOf).join(',') : undefined}
                       data-moved={moved || undefined}
@@ -626,7 +727,12 @@ export function DailyKanban() {
                     </li>
                   )
                 })}
-                {!doingList.length && <li className="px-1 text-xs text-muted">지금 Doing인 카드가 없습니다.</li>}
+                {preview('doing') && (
+                  <li data-testid="drop-preview" className="rounded-control border-2 border-dashed border-primary/50 bg-white/50 px-3 py-2.5 text-sm font-semibold opacity-60">
+                    {preview('doing')!.title}
+                  </li>
+                )}
+                {!doingList.length && !preview('doing') && <li className="px-1 text-xs text-muted">지금 Doing인 카드가 없습니다.</li>}
               </ul>
             </section>
             {/* the line between Doing and the rows: drag to change Doing's width */}
@@ -648,8 +754,8 @@ export function DailyKanban() {
                 void update((p) => ({ ...p, kanbanDoingWidth: w }))
               }}
             />
-            {/* the other columns: rows of small cards, most recently active first */}
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
+            {/* 칸반리스트 영역: the other columns as rows of small cards (Project / Type), most recently active first */}
+            <div className="flex min-w-0 flex-1 flex-col gap-2" aria-label="칸반리스트 영역" role="group">
               {LANES.map((status) => {
                 const list = lane(status)
                 return (
@@ -671,43 +777,63 @@ export function DailyKanban() {
                         </Button>
                       )}
                     </header>
-                    <ul className="flex min-h-7 flex-wrap gap-1.5">
+                    {/* one card tall even when empty, so a drag preview does not push the rows below */}
+                    <ul className="flex min-h-[3.25rem] flex-wrap items-start gap-1.5">
                       {list.map((c) => {
                         const moved = c.cardIds.some((id) => movedNow.has(id))
                         const a = age(c)
-                        const p = projectOf(c)
+                        const pc = categoryColor('work', projectOf(c), prefs)
+                        const w = c.work_type_id ? typeById.get(c.work_type_id) : undefined
                         return (
                           <li
                             key={c.id}
                             data-card={c.id}
                             data-testid="kanban-card"
+                            data-title={titleOf(c)}
                             data-person={withTeam ? nameOf(c.people[0]) : undefined}
                             data-people={withTeam ? c.people.map(nameOf).join(',') : undefined}
                             data-moved={moved || undefined}
                             data-stale={a?.stale || undefined}
-                            title={[projectName(c), c.work_type_id ? typeById.get(c.work_type_id)?.name : '', c.status === 'done' && c.done_at ? `완료 ${new Date(c.done_at).toLocaleDateString()}` : ''].filter(Boolean).join(' · ')}
+                            title={[`최근 Task: ${titleOf(c)}`, c.status === 'done' && c.done_at ? `완료 ${new Date(c.done_at).toLocaleDateString()}` : ''].filter(Boolean).join(' · ')}
                             {...dragProps(c)}
                             onClick={() => setDetail(c)}
+                            // the project's colour; the Type as a coloured chip on the second line
+                            style={{ backgroundColor: chipBg(pc), borderLeftColor: pc }}
                             className={cx(
-                              'group relative flex max-w-[15rem] cursor-pointer items-center gap-1.5 rounded-chip bg-white/90 py-1 pl-2 pr-1 text-[13px] shadow-sm hover:bg-white',
+                              'group relative flex w-[13.5rem] cursor-pointer flex-col gap-1 rounded-control border-l-4 py-1.5 pl-2 pr-6 text-[12px] shadow-sm hover:brightness-[0.97]',
                               own(c) && 'active:cursor-grabbing',
                               drag === c.id && 'opacity-40',
                               moved && 'ring-2 ring-amber-400',
                               a?.stale && 'ring-2 ring-[#fb923c]',
                             )}
                           >
-                            <span className="truncate font-semibold">{titleOf(c)}</span>
-                            <i aria-hidden className="order-first h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: categoryColor('work', p, prefs) }} />
-                            {a && (
-                              <b className={cx('shrink-0 text-[10px] font-semibold', a.stale ? 'text-[#c2410c]' : 'text-muted')} data-testid="age">
-                                {a.n}일째
-                              </b>
-                            )}
-                            {moreButton(c, 'shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100')}
+                            <span className="truncate font-semibold" data-testid="card-project">
+                              {projectName(c) || '프로젝트 없음'}
+                            </span>
+                            <span className="flex min-w-0 items-center gap-1">
+                              <span
+                                className={cx('te-clip rounded-chip px-1.5 py-0.5 text-[10px] font-semibold', !w && 'bg-white/60 text-muted')}
+                                style={w ? { backgroundColor: chipBg(w.color ?? WORK_TYPE_GRAY), boxShadow: `inset 0 0 0 1px ${w.color ?? WORK_TYPE_GRAY}` } : undefined}
+                                data-testid="card-type"
+                              >
+                                {w?.name ?? 'Type 없음'}
+                              </span>
+                              {a && (
+                                <b className={cx('ml-auto shrink-0 text-[10px] font-semibold', a.stale ? 'text-[#c2410c]' : 'text-muted')} data-testid="age">
+                                  {a.n}일째
+                                </b>
+                              )}
+                            </span>
+                            {moreButton(c, 'absolute right-1 top-1 opacity-0 group-hover:opacity-100 focus:opacity-100')}
                           </li>
                         )
                       })}
-                      {!list.length && <li className="px-1 text-xs text-muted/70">—</li>}
+                      {preview(status) && (
+                        <li data-testid="drop-preview" className="flex w-[13.5rem] flex-col justify-center rounded-control border-2 border-dashed border-primary/50 bg-white/50 py-1.5 pl-2 pr-2 text-[12px] font-semibold opacity-60">
+                          <span className="truncate">{projectName(preview(status)!.g) || preview(status)!.title}</span>
+                        </li>
+                      )}
+                      {!list.length && !preview(status) && <li className="self-center px-1 text-xs text-muted/70">—</li>}
                     </ul>
                     {status === 'backlog' && adding && (
                       <div className="mt-2 max-w-sm">
@@ -741,7 +867,7 @@ export function DailyKanban() {
               canMove={own(detail)}
               onMove={(s) => {
                 setDetail(null)
-                void moveCard(detail, s)
+                askMove(detail, s)
               }}
               onDelete={() => {
                 setDetail(null)
@@ -750,9 +876,73 @@ export function DailyKanban() {
               onClose={() => setDetail(null)}
             />
           )}
+          {pending && (
+            <MoveNoteDialog
+              title={titleOf(pending.card)}
+              project={projectName(pending.card)}
+              from={pending.card.status}
+              to={pending.to}
+              onCancel={() => setPending(null)}
+              onConfirm={(note) => {
+                const { card, to } = pending
+                setPending(null)
+                void moveCard(card, to, note)
+              }}
+            />
+          )}
         </>
       )}
     </Card>
+  )
+}
+
+/** 달력선택: start and end dates; clicking the start offers 1 · 2 · 3 months back from the end */
+function RangePicker({ from, to, onChange }: { from: string; to: string; onChange: (r: { from: string; to: string }) => void }) {
+  const [quick, setQuick] = useState(false)
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-2 px-1 text-xs" data-testid="range-picker">
+      <span className="font-semibold text-muted">기간</span>
+      <span className="relative">
+        <input
+          type="date"
+          aria-label="Period start"
+          className="field !w-auto !px-2 !py-0.5 text-xs"
+          value={from}
+          max={to}
+          onFocus={() => setQuick(true)}
+          onClick={() => setQuick(true)}
+          onBlur={() => setTimeout(() => setQuick(false), 150)}
+          onChange={(e) => e.target.value && onChange({ from: e.target.value, to })}
+        />
+        {quick && (
+          <span className="glass-strong absolute left-0 top-full z-30 mt-1 flex gap-1 rounded-menu p-1" role="group" aria-label="Quick start">
+            {[1, 2, 3].map((n) => (
+              <button
+                key={n}
+                type="button"
+                className="rounded-chip bg-white/80 px-2 py-0.5 font-semibold shadow-sm hover:bg-white"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onChange({ from: monthsBefore(to, n), to })
+                  setQuick(false)
+                }}
+              >
+                {n}달
+              </button>
+            ))}
+          </span>
+        )}
+      </span>
+      <span className="text-muted">~</span>
+      <input
+        type="date"
+        aria-label="Period end"
+        className="field !w-auto !px-2 !py-0.5 text-xs"
+        value={to}
+        min={from}
+        onChange={(e) => e.target.value && onChange({ from: e.target.value < from ? e.target.value : from, to: e.target.value })}
+      />
+    </div>
   )
 }
 
@@ -788,9 +978,12 @@ function CardDetail({
 }) {
   const { store } = useStore()
   const slots = useAsync(() => store.listSlots(card.user_id, from, to), [store, card.user_id, from, to])
+  const moves = useAsync(() => store.listKanbanMoves(card.user_id, new Date(`${from}T00:00:00`).toISOString()), [store, card.user_id, from])
   const history = useMemo(() => cardHistory(slots.data ?? [], cardKey(card)), [slots.data, card])
-  const latest = history.find((h) => h.content)?.content
+  const latest = history[0]
   const hours = history.reduce((n, h) => n + (h.to - h.from) * 0.5, 0)
+  /** the card's moves (all its task rows), latest first */
+  const journey = useMemo(() => (moves.data ?? []).filter((m) => card.memberIds.includes(m.card_id)).reverse(), [moves.data, card.memberIds])
   return (
     <Modal title="카드 기록" onClose={onClose}>
       <div className="space-y-3 text-sm" data-testid="card-detail">
@@ -811,9 +1004,19 @@ function CardDetail({
           </div>
         </div>
         <div className="rounded-control bg-white/70 px-3 py-2">
-          <div className="text-[11px] font-semibold text-muted">가장 최근 Content</div>
+          <div className="text-[11px] font-semibold text-muted">가장 최근 기록 (Task · Content)</div>
           <div className="[overflow-wrap:anywhere]" data-testid="detail-latest">
-            {slots.data ? latest || '(Content 없음)' : '불러오는 중…'}
+            {!slots.data ? (
+              '불러오는 중…'
+            ) : latest ? (
+              <>
+                <b data-testid="detail-latest-task">{latest.task || EMPTY_TASK_LABEL}</b>
+                <span className="text-muted"> · </span>
+                <span data-testid="detail-latest-content">{latest.content || '(Content 없음)'}</span>
+              </>
+            ) : (
+              '(이 기간 기록 없음)'
+            )}
           </div>
         </div>
         <div>
@@ -840,9 +1043,28 @@ function CardDetail({
             {slots.data && !history.length && <li className="text-xs text-muted">이 기간 Daily Log에 이 Project·Type 기록이 없습니다.</li>}
           </ol>
         </div>
+        <div>
+          <div className="mb-1 text-[11px] font-semibold text-muted">이동 기록</div>
+          <ol className="max-h-40 space-y-1 overflow-y-auto" data-testid="move-history">
+            {journey.map((m) => (
+              <li key={m.id} className="rounded-control bg-white/60 px-2.5 py-1 text-xs" data-testid="move-entry">
+                <span className="font-mono text-muted">
+                  {new Date(m.moved_at).toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })} {new Date(m.moved_at).toTimeString().slice(0, 5)}
+                </span>{' '}
+                <b>
+                  {m.from_status ? KANBAN_LABEL[m.from_status] : '만듦'} → {KANBAN_LABEL[m.to_status]}
+                </b>
+                {m.reason === 'log' && <span className="text-muted"> (Daily Log)</span>}
+                {m.note && <span className="block text-ink [overflow-wrap:anywhere]">이유: {m.note}</span>}
+              </li>
+            ))}
+            {moves.data && !journey.length && <li className="text-xs text-muted">이 기간 이동 기록이 없습니다.</li>}
+          </ol>
+        </div>
         {canMove && (
           <div role="menu" aria-label="Card menu" className="flex flex-wrap gap-1 border-t border-black/10 pt-3">
-            {KANBAN_STATUSES.filter((s) => s !== card.status).map((s) => (
+            <span className="self-center px-1 text-[11px] font-semibold text-muted">이동</span>
+            {MOVE_ORDER.filter((s) => s !== card.status).map((s) => (
               <button key={s} type="button" role="menuitem" className="rounded-chip bg-white/80 px-2 py-1 text-xs font-semibold shadow-sm hover:bg-white" onClick={() => onMove(s)}>
                 → {KANBAN_LABEL[s]}
               </button>
@@ -853,6 +1075,54 @@ function CardDetail({
           </div>
         )}
       </div>
+    </Modal>
+  )
+}
+
+/** "이동 기록을 남기시겠습니까?" — 예: the reason is kept with the move; 아니오: only the time and from → to */
+function MoveNoteDialog({ title, project, from, to, onConfirm, onCancel }: { title: string; project: string; from: KanbanStatus; to: KanbanStatus; onConfirm: (note: string) => void; onCancel: () => void }) {
+  const [note, setNote] = useState('')
+  return (
+    <Modal title="이동 기록을 남기시겠습니까?" onClose={onCancel}>
+      <form
+        className="space-y-3 text-sm"
+        data-testid="move-note"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (note.trim()) onConfirm(note.trim())
+        }}
+      >
+        <p>
+          <b className="[overflow-wrap:anywhere]">{project || title}</b>
+          {project && <span className="text-muted"> · {title}</span>}
+          <br />
+          <span className="font-semibold">
+            {KANBAN_LABEL[from]} → {KANBAN_LABEL[to]}
+          </span>
+          <span className="text-muted"> · {new Date().toTimeString().slice(0, 5)}</span>
+        </p>
+        <textarea
+          autoFocus
+          aria-label="Move reason"
+          className="field min-h-20"
+          maxLength={500}
+          placeholder="이유를 적으면 이동 기록에 함께 남습니다 (예: 긴급 업무로 보류)"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+        <p className="text-xs text-muted">아니오: 이유 없이 시간과 이동 전 → 후만 남깁니다.</p>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            취소
+          </Button>
+          <Button type="button" variant="outline" onClick={() => onConfirm('')}>
+            아니오
+          </Button>
+          <Button type="submit" disabled={!note.trim()}>
+            예, 기록 남기기
+          </Button>
+        </div>
+      </form>
     </Modal>
   )
 }

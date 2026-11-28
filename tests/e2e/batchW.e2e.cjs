@@ -59,7 +59,7 @@ const fakeNotification = () => {
 
   const cell = (i, col) => page.getByTestId('grid-scroll').locator(`[data-cell="${i}:${col}"]`)
   const column = (s) => page.locator(`[data-column="${s}"]`)
-  const titles = async (s) => column(s).getByTestId('kanban-card').evaluateAll((els) => els.map((e) => e.querySelector('span')?.textContent?.trim()))
+  const titles = async (s) => column(s).getByTestId('kanban-card').evaluateAll((els) => els.map((e) => (e.dataset.title ?? e.querySelector('span')?.textContent?.trim())))
   const toKanban = async () => {
     await page.goto(BASE + `/timesheets/kanban?date=${DAY}`)
     await page.getByTestId('kanban-board').waitFor()
@@ -86,7 +86,7 @@ const fakeNotification = () => {
   await form.getByLabel('Task').fill('견적 검토')
   await form.getByLabel('Type').selectOption({ label: '지원-견적' })
   await form.getByRole('button', { name: '추가' }).click()
-  await column('backlog').getByTestId('kanban-card').filter({ hasText: '견적 검토' }).waitFor()
+  await column('backlog').locator('[data-testid="kanban-card"][data-title="견적 검토"]').waitFor()
 
   // ── Log Enable ──
   const toggle = page.getByRole('checkbox', { name: 'Log Enable' })
@@ -175,7 +175,7 @@ const fakeNotification = () => {
   await report.shot(page, { caption: '10:30 수정: 이 시간에 한 업무를 직접 적기 (Project·Type은 고르고 Task는 타이핑)', marks: [{ target: typing, n: c3 + 1, label: '직접 적기' }] })
   await typing.getByRole('button', { name: '기록' }).click()
   await popup.waitFor({ state: 'detached' })
-  await column('doing').getByTestId('kanban-card').filter({ hasText: '견적서 작성' }).waitFor()
+  await column('doing').locator('[data-testid="kanban-card"][data-title="견적서 작성"]').waitFor()
   const after1030 = {
     slots: await slotsOf(),
     saved: await page.evaluate((day) => {
@@ -261,7 +261,7 @@ const fakeNotification = () => {
   await page.waitForTimeout(600)
   const afterDelete = await slotsOf()
   await toKanban()
-  await page.getByLabel('Show earlier cards').check()
+  await page.getByRole('switch', { name: 'Show earlier cards' }).click()
   await page.waitForTimeout(300)
   const ghost = { wait: await titles('wait'), doing: await titles('doing'), backlog: await titles('backlog') }
   report.check({

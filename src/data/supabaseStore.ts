@@ -260,20 +260,23 @@ export class SupabaseStore implements DataStore {
     must(await this.sb.from('kanban_moves').insert({ card_id: id, user_id: card.user_id, from_status: null, to_status: card.status, reason }))
     return id
   }
-  async moveKanbanCard(card: KanbanCard, to: KanbanStatus, sortOrder: number, reason: MoveReason) {
+  async moveKanbanCard(card: KanbanCard, to: KanbanStatus, sortOrder: number, reason: MoveReason, note?: string) {
     const now = new Date().toISOString()
     const changed = card.status !== to
     const patch = changed ? { status: to, sort_order: sortOrder, updated_at: now, done_at: to === 'done' ? now : null } : { sort_order: sortOrder }
     must(await this.sb.from('kanban_cards').update(patch).eq('id', card.id))
-    if (changed) must(await this.sb.from('kanban_moves').insert({ card_id: card.id, user_id: card.user_id, from_status: card.status, to_status: to, reason }))
+    if (changed) must(await this.sb.from('kanban_moves').insert({ card_id: card.id, user_id: card.user_id, from_status: card.status, to_status: to, reason, ...(note?.trim() ? { note: note.trim() } : {}) }))
   }
   async deleteKanbanCard(id: string) {
     must(await this.sb.from('kanban_cards').delete().eq('id', id))
   }
   async listKanbanMoves(userId: string, since: string) {
-    return must<KanbanMove[]>(
-      await this.sb.from('kanban_moves').select('id, card_id, user_id, from_status, to_status, reason, moved_at').eq('user_id', userId).gte('moved_at', since).order('moved_at'),
-    )
+    const read = async (columns: string) =>
+      (await this.sb.from('kanban_moves').select(columns).eq('user_id', userId).gte('moved_at', since).order('moved_at')) as unknown as Result<KanbanMove[]>
+    const res = await read('id, card_id, user_id, from_status, to_status, reason, moved_at, note')
+    // before migration 0015 there is no note: read the moves without it
+    if (res.error && /note/.test(res.error.message)) return must(await read('id, card_id, user_id, from_status, to_status, reason, moved_at'))
+    return must(res)
   }
 
   async listAccessRequests() {

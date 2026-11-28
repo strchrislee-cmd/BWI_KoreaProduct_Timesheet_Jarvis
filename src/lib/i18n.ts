@@ -16,6 +16,7 @@ const KO = {
   Home: '홈',
   Admin: '관리',
   Settings: '설정',
+  Help: '도움말',
   'Welcome back,': '다시 오셨네요,',
   // Timesheets tabs
   'Daily Log': '일일 기록',

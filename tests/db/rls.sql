@@ -338,9 +338,11 @@ insert into kanban_cards (user_id, label, work_type_id, description)
 select pg_temp.check((select count(*) from kanban_cards) = 2, 'the same Task with another Type is another card');
 select pg_temp.expect_error($$insert into kanban_cards (user_id, label, description) values ('00000000-0000-0000-0000-00000000000c', '', '')$$, 'a card needs a project or a Task');
 select pg_temp.expect_error($$insert into kanban_cards (user_id, description) values ('00000000-0000-0000-0000-00000000000e', '남의 업무')$$, 'L1 cannot add to another person''s board');
-insert into kanban_moves (card_id, user_id, from_status, to_status, reason)
-  select id, user_id, 'doing', 'wait', 'log' from kanban_cards where description = '8D 보고' and work_type_id is null;
+insert into kanban_moves (card_id, user_id, from_status, to_status, reason, note)
+  select id, user_id, 'doing', 'wait', 'manual', '긴급 업무로 보류' from kanban_cards where description = '8D 보고' and work_type_id is null;
 select pg_temp.check((select count(*) from kanban_moves) = 1, 'L1 records a move of their own card');
+select pg_temp.check((select note from kanban_moves) = '긴급 업무로 보류', 'a move by hand keeps the reason written for it (0015)');
+select pg_temp.expect_error($$insert into kanban_moves (card_id, user_id, to_status, reason, note) select id, user_id, 'done', 'manual', repeat('가', 501) from kanban_cards limit 1$$, 'a move reason is at most 500 characters');
 select pg_temp.expect_error($$insert into kanban_moves (card_id, user_id, to_status, reason) select id, user_id, 'done', 'sideways' from kanban_cards limit 1$$, 'move reason is manual or log');
 select pg_temp.check(pg_temp.affected($$update kanban_moves set to_status = 'done'$$) = 0, 'moves cannot be rewritten (history)');
 reset role;

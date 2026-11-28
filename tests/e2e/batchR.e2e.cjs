@@ -40,7 +40,8 @@ const report = createReport({
     await page.waitForTimeout(500)
   }
   const column = (s) => page.locator(`[data-column="${s}"]`)
-  const titles = async (s) => (await column(s).getByTestId('kanban-card').allInnerTexts()).map((t) => t.split('\n')[0].trim())
+  // cards carry their latest Task in data-title (the 칸반리스트 cards show Project / Type)
+  const titles = async (s) => column(s).getByTestId('kanban-card').evaluateAll((els) => els.map((e) => e.dataset.title))
   const board = async () => {
     const out = {}
     for (const s of ['backlog', 'todo', 'wait', 'doing', 'donecheck', 'done']) out[s] = await titles(s)
@@ -96,10 +97,11 @@ const report = createReport({
   await form.getByLabel('Task').fill('견적 검토')
   await form.getByLabel('Type').selectOption({ label: '지원-견적' })
   await form.getByRole('button', { name: '추가' }).click()
-  await column('backlog').getByTestId('kanban-card').filter({ hasText: '견적 검토' }).waitFor()
+  await column('backlog').locator('[data-testid="kanban-card"][data-title="견적 검토"]').waitFor()
   const added = await titles('backlog')
-  await column('backlog').getByTestId('kanban-card').filter({ hasText: '견적 검토' }).dragTo(column('todo'))
-  await column('todo').getByTestId('kanban-card').filter({ hasText: '견적 검토' }).waitFor()
+  await column('backlog').locator('[data-testid="kanban-card"][data-title="견적 검토"]').dragTo(column('todo'))
+  await page.getByRole('dialog', { name: '이동 기록을 남기시겠습니까?' }).getByRole('button', { name: '아니오' }).click()
+  await column('todo').locator('[data-testid="kanban-card"][data-title="견적 검토"]').waitFor()
   const b3 = await board()
   const c4 = report.check({ name: 'Backlog에 카드 추가, 끌어서 ToDo로', expected: "추가 후 Backlog '견적 검토' → ToDo로 이동", actual: `추가 후 Backlog '${added.join(', ')}', 끈 뒤 ToDo '${b3.todo.join(', ')}', Backlog '${b3.backlog.join(', ')}'`, how: "backlog 에 추가 → todo === ['견적 검토'] && backlog 비어 있음", pass: added.includes('견적 검토') && b3.todo.join('|') === '견적 검토' && b3.backlog.length === 0 })
   await away()
@@ -107,20 +109,20 @@ const report = createReport({
 
   // … menu: 도면 검토 → DoneCheck → Done
   const menuMove = async (title, to) => {
-    const card = page.getByTestId('kanban-card').filter({ hasText: title })
+    const card = page.locator(`[data-testid="kanban-card"][data-title="${title}"]`)
     await card.hover()
     await card.getByRole('button', { name: `Options for ${title}` }).click()
     await page.getByRole('menu', { name: 'Card menu' }).getByRole('menuitem', { name: `→ ${to}` }).click()
+    await page.getByRole('dialog', { name: '이동 기록을 남기시겠습니까?' }).getByRole('button', { name: '아니오' }).click()
     await page.waitForTimeout(300)
   }
   await menuMove('도면 검토', 'DoneCheck')
   const inCheck = await titles('donecheck')
   await menuMove('도면 검토', 'Done')
-  const doneCard = column('done').getByTestId('kanban-card').filter({ hasText: '도면 검토' })
-  // since 11-28 the small card shows the date on hover and in its … details
+  const doneCard = column('done').locator('[data-testid="kanban-card"][data-title="도면 검토"]')
+  // since 11-28 the small card shows the date on hover and in its details (click the card)
   const doneTip = (await doneCard.getAttribute('title')) || ''
-  await doneCard.hover()
-  await doneCard.getByRole('button', { name: 'Options for 도면 검토' }).click()
+  await doneCard.click()
   const doneText = (await page.getByTestId('card-detail').innerText()).replace(/\s+/g, ' ')
   await page.getByRole('dialog', { name: '카드 기록' }).getByRole('button', { name: 'Close' }).click()
   const c5 = report.check({ name: '… 메뉴로 DoneCheck → Done, 완료 날짜 표시', expected: "DoneCheck를 거쳐 Done에 '도면 검토', 카드에 마우스를 올리면·… 를 누르면 '완료 …'", actual: `DoneCheck '${inCheck.join(', ')}' → Done 카드 툴팁 '${doneTip}', 기록 창 '${doneText.slice(0, 80)}…'`, how: "donecheck 에 있다가 done 에 있고 툴팁과 card-detail 에 '완료'", pass: inCheck.includes('도면 검토') && doneTip.includes('완료') && doneText.includes('완료') })

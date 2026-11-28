@@ -37,7 +37,7 @@ const report = createReport({
   const bar = () => page.getByTestId('kanban-team')
   const box = (name) => bar().getByRole('checkbox', { name, exact: true })
   const column = (s) => page.locator(`[data-column="${s}"]`)
-  const blocks = (s) => column(s).getByTestId('kanban-card').evaluateAll((els) => els.map((e) => `${e.querySelector('span')?.textContent?.trim()}@${e.dataset.people ?? ''}`))
+  const blocks = (s) => column(s).getByTestId('kanban-card').evaluateAll((els) => els.map((e) => `${(e.dataset.title ?? e.querySelector('span')?.textContent?.trim())}@${e.dataset.people ?? ''}`))
   const toKanban = async () => {
     await page.goto(BASE + `/timesheets/kanban?date=${DAY}`)
     await page.getByTestId('kanban-board').waitFor()
@@ -75,12 +75,13 @@ const report = createReport({
   await form.getByLabel('Type').selectOption({ label: '개발-신규' })
   await form.getByRole('button', { name: '추가' }).click()
   await page.waitForTimeout(400)
-  const mineNew = column('backlog').getByTestId('kanban-card').filter({ hasText: '3D 모델링' })
+  const mineNew = column('backlog').locator('[data-testid="kanban-card"][data-title="3D 모델링"]')
   await mineNew.getByRole('button', { name: 'Options for 3D 모델링' }).click()
   await page.getByRole('menu', { name: 'Card menu' }).getByRole('menuitem', { name: '→ Doing', exact: true }).click()
+  await page.getByRole('dialog', { name: '이동 기록을 남기시겠습니까?' }).getByRole('button', { name: '아니오' }).click()
   await page.waitForTimeout(600)
-  const merged = column('doing').locator('[data-testid="kanban-card"]').filter({ hasText: '3D 모델링' })
-  const theirs = column('doing').locator('[data-testid="kanban-card"]').filter({ hasText: '부품 리스트 정리' })
+  const merged = column('doing').locator('[data-testid="kanban-card"][data-title="3D 모델링"]')
+  const theirs = column('doing').locator('[data-testid="kanban-card"][data-title="부품 리스트 정리"]')
   const m = {
     count: await merged.count(),
     people: await merged.getAttribute('data-people'),

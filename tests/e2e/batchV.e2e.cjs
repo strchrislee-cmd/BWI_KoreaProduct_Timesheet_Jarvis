@@ -38,7 +38,13 @@ const report = createReport({
     await page.waitForTimeout(500)
   }
   const column = (s) => page.locator(`[data-column="${s}"]`)
-  const titles = async (s) => column(s).getByTestId('kanban-card').evaluateAll((els) => els.map((e) => e.querySelector('span')?.textContent?.trim()))
+  // 지난 카드도 보기: a toggle button in the period area (since 11-28)
+  const earlier = async (on) => {
+    const b = page.getByRole('switch', { name: 'Show earlier cards' })
+    if (((await b.getAttribute('aria-checked')) === 'true') !== on) await b.click()
+    await page.waitForTimeout(200)
+  }
+  const titles = async (s) => column(s).getByTestId('kanban-card').evaluateAll((els) => els.map((e) => (e.dataset.title ?? e.querySelector('span')?.textContent?.trim())))
   const board = async () => {
     const out = {}
     for (const s of ['backlog', 'todo', 'wait', 'doing', 'donecheck', 'done']) out[s] = await titles(s)
@@ -70,21 +76,22 @@ const report = createReport({
   await paste(26, '설계\t도면검토')
   // 15:10: 8D 보고 moved to Done by hand (it waits since 13:00: shown with 지난 카드도 보기)
   await toKanban()
-  await page.getByLabel('Show earlier cards').check()
+  await earlier(true)
   await page.waitForTimeout(300)
-  const card8d = column('wait').getByTestId('kanban-card').filter({ hasText: '8D 보고' })
+  const card8d = column('wait').locator('[data-testid="kanban-card"][data-title="8D 보고"]')
   await card8d.getByRole('button', { name: 'Options for 8D 보고' }).click()
   await page.getByRole('menu', { name: 'Card menu' }).getByRole('menuitem', { name: '→ Done', exact: true }).click()
+  await page.getByRole('dialog', { name: '이동 기록을 남기시겠습니까?' }).getByRole('button', { name: '아니오' }).click()
   await page.waitForTimeout(400)
 
   // ── the day's board ──
   await page.clock.setFixedTime(new Date(`${DAY}T16:10:00`))
   await toKanban()
   const today = await board()
-  await page.getByLabel('Show earlier cards').check()
+  await earlier(true)
   await page.waitForTimeout(300)
   const all = await board()
-  await page.getByLabel('Show earlier cards').uncheck()
+  await earlier(false)
   await page.waitForTimeout(300)
   const c1 = report.check({
     name: '그날의 카드만: 기본은 Doing(과 방금 바뀐 카드), 지난 카드도 보기는 그날 앞선 카드까지 · 다른 날 카드는 없음',
@@ -99,24 +106,24 @@ const report = createReport({
       Object.values(all).flat().length === 2 &&
       !Object.values(all).flat().includes('지난주 이슈'),
   })
-  await page.getByLabel('Show earlier cards').check()
+  await earlier(true)
   await page.waitForTimeout(300)
   await page.mouse.move(700, 880)
   await report.shot(page, { caption: '지난 카드도 보기: 오늘 앞서 있었던 8D 보고(Done)까지, 어제 카드는 없음', marks: [{ target: page.getByTestId('kanban-board'), n: c1, label: '그날의 카드' }, { target: page.getByTestId('kanban-replay'), n: c1 + 1, label: '되감기' }] })
 
-  await page.getByLabel('Show earlier cards').uncheck()
+  await earlier(false)
   await page.waitForTimeout(300)
 
   // ── replay half hour by half hour ──
   const { min, max } = await range()
   await replayAt(18)
-  const at0900 = { b: await board(), moved: await page.locator('[data-moved]').evaluateAll((els) => els.map((e) => e.querySelector('span')?.textContent?.trim())), time: await page.getByTestId('replay-time').innerText() }
+  const at0900 = { b: await board(), moved: await page.locator('[data-moved]').evaluateAll((els) => els.map((e) => (e.dataset.title ?? e.querySelector('span')?.textContent?.trim()))), time: await page.getByTestId('replay-time').innerText() }
   await replayAt(20)
   const at1000 = await board()
   await replayAt(29)
   const at1430 = await board()
   await replayAt(30)
-  const at1500 = { b: await board(), moved: await page.locator('[data-moved]').evaluateAll((els) => els.map((e) => e.querySelector('span')?.textContent?.trim())) }
+  const at1500 = { b: await board(), moved: await page.locator('[data-moved]').evaluateAll((els) => els.map((e) => (e.dataset.title ?? e.querySelector('span')?.textContent?.trim()))) }
   const ro = { menus: await page.getByRole('button', { name: /^Options for/ }).count(), drag: await page.getByTestId('kanban-card').first().getAttribute('draggable'), note: await page.getByTestId('replay-note').innerText() }
   const c2 = report.check({
     name: '하루 되감기: 30분마다 Daily Log대로, 손으로 옮긴 건 옮긴 시각에',
@@ -177,7 +184,7 @@ const report = createReport({
   const dhBlocks = (await flowBlocks('윤도현')).map((b) => b.split('+')[0])
   await replayAt(22)
   const dhAt1100 = await page.locator('[data-column="doing"] [data-people*="윤도현"]').count()
-  const mineAt1100 = await page.locator('[data-column="doing"] [data-testid="kanban-card"]').evaluateAll((els) => els.map((e) => `${e.querySelector('span')?.textContent?.trim()}@${e.dataset.people ?? ''}`))
+  const mineAt1100 = await page.locator('[data-column="doing"] [data-testid="kanban-card"]').evaluateAll((els) => els.map((e) => `${(e.dataset.title ?? e.querySelector('span')?.textContent?.trim())}@${e.dataset.people ?? ''}`))
   const c4 = report.check({
     name: '체크한 팀원도 Flow에 한 줄씩, 보드 되감기는 내 카드만',
     expected: "Flow 사람 [나, 윤도현], 윤도현: 도면 검토 09:00 → 설계 회의 11:00 → 3D 모델링 13:00 / 11:00 되감기 보드: 내 Doing '8D 보고'만, 윤도현 카드 없음(지난 기록은 본인만)",
