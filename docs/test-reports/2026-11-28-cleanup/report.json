@@ -1,0 +1,108 @@
+{
+  "id": "cleanup",
+  "title": "0단계 A: 테스트 계정 숨기기, 30분 기록 알림 하나로",
+  "suite": "tests/e2e/batchX.e2e.cjs",
+  "request": "임시(테스트) 계정은 테스트용으로 있는 게 맞다. 굳이 정리가 필요하면 설정에 \"테스트 데이터 보기\" 체크박스를 만들어 어드민만 보이게. (정리 목록) 30분 알림과 Log Enable을 설정 하나로.",
+  "criteria": [
+    "테스트 계정(이메일 @teamembedded.test)은 지우지 않고, 일반 직원 화면(조직도·팀원 줄·사람 고르기)에는 보이지 않는다.",
+    "관리자만 Settings에 \"테스트 데이터 보기\"가 있고, 켜면 테스트 계정이 보인다. 관리자가 아니면 켜 둔 값이 있어도 안 보인다.",
+    "30분 기록 알림은 설정 하나: 끔 / 직접 입력 / Doing 카드로 기록. Daily Kanban의 Log Enable은 같은 설정(켜면 Doing 카드로 기록, 끄면 끔).",
+    "예전에 켜 둔 30분 알림·Log Enable 값은 그대로 이어진다."
+  ],
+  "date": "2026-11-28",
+  "commit": "90a8959",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×900, 시계 2026-11-27 10:10 고정, 데모 모드(가상 팀원, 그중 윤도현을 테스트 계정으로)"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "테스트 계정은 기본으로 숨김, 관리자가 테스트 데이터 보기를 켜면 보임",
+      "expected": "숨김: 조직도·팀원 줄에 '윤도현 (테스트)' 없음 (다른 팀원 4명은 그대로) / 관리자 Settings에 체크 있음 → 켜면 조직도·팀원 줄에 보임",
+      "actual": "숨김 조직도 [한서윤,Demo User,오하린,강민호,서지아] · 팀원 줄 [한서윤,오하린,강민호,서지아] / 체크 1개 → 켠 뒤 조직도 [한서윤,Demo User,오하린,강민호,서지아,윤도현 (테스트)] · 팀원 줄 [한서윤,오하린,강민호,서지아,윤도현 (테스트)]",
+      "how": "org-row 의 data-person, kanban-team 체크박스 이름, Settings 의 Show test data 체크",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 2,
+      "name": "관리자가 아니면 체크도 없고, 켜 둔 값이 있어도 테스트 계정은 안 보임",
+      "expected": "L3: Settings에 테스트 데이터 보기 없음, 저장된 값은 true여도 팀원 줄에 '윤도현 (테스트)' 없음",
+      "actual": "체크 0개, 저장된 값 true, 팀원 줄 [오하린,강민호,서지아]",
+      "how": "Demo role l3 로 바꾼 뒤 Show test data 수, preferences.showTestData, kanban-team 체크박스 이름",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 3,
+      "name": "30분 기록 알림은 설정 하나: 끔 / 직접 입력 / Doing 카드로 기록, Log Enable은 같은 설정",
+      "expected": "처음 꺼짐(방식 선택 없음) → 켜면 '직접 입력' → 'Doing 카드로 기록'으로 바꾸면 Daily Kanban의 Log Enable 켜짐 → Log Enable을 끄면 Settings도 꺼짐",
+      "actual": "처음 꺼짐(방식 0개) → 켠 뒤 'input'(저장 input) → Log Enable 켜짐 → 끈 뒤 Settings 꺼짐(저장 off)",
+      "how": "30-minute reminders / Reminder style / Log Enable, 저장된 preferences.reminder",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 4,
+      "name": "예전에 켜 둔 값은 그대로 이어짐",
+      "expected": "예전 30분 알림만 켬 → 직접 입력, Log Enable 꺼짐 / 예전 Log Enable 켬 → Doing 카드로 기록, Log Enable 켜짐",
+      "actual": "30분 알림만 → input/LogEnable off / Log Enable → doing/LogEnable on",
+      "how": "reminder 없이 notifications·kanbanLog 만 저장한 뒤 Settings 와 Daily Kanban",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 5,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "관리자 Settings: 테스트 데이터 보기 (관리자에게만 보이는 체크)",
+      "marks": [
+        {
+          "n": 2,
+          "label": "관리자만"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "테스트 데이터 보기를 켠 관리자의 조직도: 윤도현 (테스트) 표시",
+      "marks": [
+        {
+          "n": 1,
+          "label": "테스트 계정"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "file": "shot-03.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Settings → 알림: 30분마다 기록 알림 하나, 방식은 직접 입력 / Doing 카드로 기록",
+      "marks": [
+        {
+          "n": 3,
+          "label": "설정 하나"
+        }
+      ]
+    }
+  ],
+  "passed": 5,
+  "total": 5
+}

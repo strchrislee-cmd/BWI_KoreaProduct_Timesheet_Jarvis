@@ -10,7 +10,7 @@
     "건너뛰기: 아무것도 저장하지 않음. 이미 기록된 30분은 묻지 않음. 끄면 더 묻지 않음."
   ],
   "date": "2026-11-27",
-  "commit": "40df939",
+  "commit": "90a8959",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900, 가짜 시계 2026-11-27(금) 09:20부터 흐름, 데모 모드(근무 07:30–16:30, 점심 12:00–13:00)"
@@ -20,7 +20,7 @@
       "n": 1,
       "name": "Daily Kanban에 Log Enable · 켜면 브라우저 알림 권한을 묻고, 안내와 \"지금 해 보기\"",
       "expected": "끈 상태 안내 '켜면 …' → 켤 때 브라우저 알림 권한을 한 번 물음(아직 묻지 않음 → 허용) → 켜면 '정각·30분마다 … 브라우저 알림으로도' + 지금 해 보기 → 08:30–09:00 팝업, Doing 카드 '도면검토'",
-      "actual": "끈 상태 'Log Enable 켜면 정각·30분마다 Doing 업무를 Daily Log에 기록할지 묻습니다' → 권한 default → 물음 1번 → granted · 켠 상태 'Log Enable 정각·30분마다 방금 끝난 30분을 Doing 업무로 기록할지 묻습니다 (앱 어느 화면에서나 · 브라우저 알림으로도) 지금 해 보기' · 팝업 'TeamEmbedded · Daily Kanban 기록 / 08:30–09:00 을 Doing 업무로 기록할까요?' · Doing 'DOING 도면검토 설계'",
+      "actual": "끈 상태 'Log Enable 켜면 정각·30분마다 Doing 업무를 Daily Log에 기록할지 묻습니다 (Settings → 알림의 \"Doing 카드로 기록\"과 같은 설정)' → 권한 default → 물음 1번 → granted · 켠 상태 'Log Enable 정각·30분마다 방금 끝난 30분을 Doing 업무로 기록할지 묻습니다 (앱 어느 화면에서나 · 브라우저 알림으로도) · 끄면 30분 알림도 꺼집니다 지금 해 보기' · 팝업 'TeamEmbedded · Daily Kanban 기록 / 08:30–09:00 을 Doing 업무로 기록할까요?' · Doing 'DOING 도면검토 설계'",
       "how": "Notification.permission / requestPermission 호출 수, kanban-log 글자, 지금 해 보기 → dialog \"Log the Doing card\" 와 doing-card",
       "pass": true,
       "shot": 1
@@ -64,8 +64,8 @@
     {
       "n": 6,
       "name": "끄면 더 묻지 않음 (설정은 저장됨)",
-      "expected": "11:30 팝업 0개, 30분 알림 창 0개, 새 브라우저 알림 0건, 저장된 kanbanLog false",
-      "actual": "팝업 0개, 30분 알림 창 0개, 새 알림 0건, kanbanLog false",
+      "expected": "11:30 팝업 0개, 30분 알림 창 0개, 새 브라우저 알림 0건, 저장된 30분 기록 알림 'off'",
+      "actual": "팝업 0개, 30분 알림 창 0개, 새 알림 0건, 30분 기록 알림 'off'",
       "how": "Log Enable 해제 후 clock.runFor 30분, dialog 수, window.__notes, 저장된 preferences",
       "pass": true,
       "shot": null
