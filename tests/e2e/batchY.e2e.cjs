@@ -13,9 +13,9 @@ const report = createReport({
   title: 'Daily Kanban 개편: Doing 영역 · 칸반리스트 영역, Project·Type 카드와 상세, 이동 기록, 기간 영역',
   suite: 'tests/e2e/batchY.e2e.cjs',
   request:
-    '(2차) Doing 하나만 세로로 길게, 나머지는 가로로. 가로 칸은 아주 간략한 카드, 누르면 그 업무의 가장 최근 Content, Content가 히스토리처럼 쌓이게. 모든 카드 기록 보기와 날짜별 Kanban 보기. Project·Type이 같으면 한 카드, 제목은 최근 Task, 팀원은 지금 Doing과 시작·마지막 기록. (3차) 왼쪽 Doing 영역 · 오른쪽 칸반리스트 영역으로 부르기. 칸반리스트 카드는 Project · Type 두 줄(카드 색은 Project 색, 아랫줄은 Type 색), 누르면 Task 목록. 끌어서 옮기기(놓일 칸에 흐린 미리보기)와 … → 이동, 옮길 때 "이동 기록을 남기시겠습니까?"(예: 이유 / 아니오: 시간과 전 → 후만). 기록에 Task · Content 둘 다. Wait → Hold. 지난 카드도 보기를 기간 버튼 쪽 켜고 끄는 버튼으로, 1일 · 1주 · 1달 · 달력선택(시작일을 누르면 1달 · 2달 · 3달) · 전체. 용어를 정리한 사용 설명서(도움말). (4차) 칸반리스트 카드도 Doing처럼 가장 최근 Task + Project(색) · Type(색), 카드 배경을 Project 색으로 하지 않기. Kanban Flow도 Project 색. 도움말 닫기 버튼. 도움말 옆 회색 설명 삭제. … 이 마우스를 올리지 않아도 보이게. 카드 기록 → 카드 상세(이동도 됨).',
+    '(2차) Doing 하나만 세로로 길게, 나머지는 가로로. 가로 칸은 아주 간략한 카드, 누르면 그 업무의 가장 최근 Content, Content가 히스토리처럼 쌓이게. 모든 카드 기록 보기와 날짜별 Kanban 보기. Project·Type이 같으면 한 카드, 제목은 최근 Task, 팀원은 지금 Doing과 시작·마지막 기록. (3차) 왼쪽 Doing 영역 · 오른쪽 칸반리스트 영역으로 부르기. 칸반리스트 카드는 Project · Type 두 줄(카드 색은 Project 색, 아랫줄은 Type 색), 누르면 Task 목록. 끌어서 옮기기(놓일 칸에 흐린 미리보기)와 … → 이동, 옮길 때 "이동 기록을 남기시겠습니까?"(예: 이유 / 아니오: 시간과 전 → 후만). 기록에 Task · Content 둘 다. Wait → Hold. 지난 카드도 보기를 기간 버튼 쪽 켜고 끄는 버튼으로, 1일 · 1주 · 1달 · 달력선택(시작일을 누르면 1달 · 2달 · 3달) · 전체. 용어를 정리한 사용 설명서(도움말). (4차) 칸반리스트 카드도 Doing처럼 가장 최근 Task + Project(색) · Type(색), 카드 배경을 Project 색으로 하지 않기 → 이어서 세 줄(Task / Project / Type), 흰 배경, 색은 Project와 Type에만. Kanban Flow도 Project 색. 도움말 닫기 버튼. 도움말 옆 회색 설명 삭제. … 이 마우스를 올리지 않아도 보이게. 카드 기록 → 카드 상세(이동도 됨).',
   criteria: [
-    '보드: 왼쪽 Doing 영역(세로 칸), 오른쪽 칸반리스트 영역(Backlog · ToDo · Hold · DoneCheck · Done 가로 줄). 칸반리스트 카드도 Doing 카드처럼 흰 카드에 가장 최근 Task, Project 칩(Project 색) · Type 칩(Type 색). … 는 늘 보임. 머리글에는 도움말 링크만.',
+    '보드: 왼쪽 Doing 영역(세로 칸), 오른쪽 칸반리스트 영역(Backlog · ToDo · Hold · DoneCheck · Done 가로 줄). 모든 카드가 흰 카드에 세 줄: 가장 최근 Task / Project 칩(Project 색) / Type 칩(Type 색) + n일째. … 는 늘 보임. 머리글에는 도움말 링크만.',
     '카드 하나 = Project · Type 하나. … → 이동 메뉴, 카드를 누르면 카드 상세: 가장 최근 Task · Content와 날짜·시간별 Task · Content 기록, 투입 시간, 이동 기록, 옮기기. Kanban Flow 블록은 그 업무의 Project 색.',
     '기간 영역: 1일 · 1주 · 1달 · 달력선택 · 전체, 지난 카드도 보기는 1일에서만. 달력선택은 시작일을 누르면 1달 · 2달 · 3달. 기간 보기는 n일째, 7일 넘게 DoneCheck · Done으로 가지 않으면 주황.',
     '끄는 동안 놓일 칸에 흐린 미리보기, 놓으면 "이동 기록을 남기시겠습니까?" → 이유가 이동 기록에 남고 그 Project · Type의 업무 줄이 모두 옮겨짐.',
@@ -76,12 +76,14 @@ const report = createReport({
     hold: await column('wait').locator('h3').innerText(),
     more: await chip.getByRole('button', { name: 'Options for 3D 모델링' }).evaluate((e) => getComputedStyle(e).opacity),
     header: (await page.locator('section').filter({ has: page.getByTestId('kanban-board') }).locator('header').first().innerText()).replace(/\s+/g, ' '),
+    // three lines: the latest Task, the Project, the Type (here "Type 없음")
+    lines: await chip.evaluate((e) => [...e.children].filter((c) => c.tagName === 'SPAN').map((c) => [Math.round(c.getBoundingClientRect().top), c.textContent.trim()])),
   }
   const doingFace = { project: await column('doing').getByTestId('card-project').first().innerText() }
   const c1 = report.check({
-    name: '왼쪽 Doing 영역, 오른쪽 칸반리스트 영역: 카드는 Doing처럼 가장 최근 Task + Project(색) · Type(색), … 늘 보임',
-    expected: "Doing 영역이 왼쪽이고 더 김, Backlog → ToDo → Hold → Done 위에서 아래로, 칸반리스트 카드: 흰 배경, 제목 '3D 모델링', Project 칩 '⚠ 설계'(Project 색), Type 칩 없음(Type 없는 업무), 마우스를 올리지 않아도 … 불투명도 0.5 · Doing 카드도 Project 칩 · 머리글은 제목과 '도움말'만 · Doing [8D 보고], Hold [3D 모델링] · 칸 이름 Hold",
-    actual: `Doing x ${Math.round(geo.doing.x)} 높이 ${Math.round(geo.doing.height)} / 줄 x ${Math.round(geo.backlog.x)}, y ${[geo.backlog, geo.todo, geo.wait, geo.done].map((b) => Math.round(b.y)).join(' < ')}, 카드 높이 ${Math.round(chipBox.height)}px, 배경 ${face.bg}, 제목 '${face.title}', Project '${face.project}' ${face.projectBg}, Type 칩 ${face.types}개, … ${face.more} · Doing Project '${doingFace.project}' · 머리글 '${face.header}' · Doing [${today.doing}], Hold [${today.wait}] · 칸 이름 '${face.hold}'`,
+    name: '왼쪽 Doing 영역, 오른쪽 칸반리스트 영역: 카드는 세 줄(가장 최근 Task / Project / Type), 흰 배경에 색은 칩만, … 늘 보임',
+    expected: "Doing 영역이 왼쪽이고 더 김, Backlog → ToDo → Hold → Done 위에서 아래로, 칸반리스트 카드: 흰 배경에 세 줄 — '3D 모델링' / Project 칩 '⚠ 설계'(Project 색) / 'Type 없음'(Type 없는 업무, 흐린 글씨), 마우스를 올리지 않아도 … 불투명도 0.5 · Doing 카드도 Project 칩 · 머리글은 제목과 '도움말'만 · Doing [8D 보고], Hold [3D 모델링] · 칸 이름 Hold",
+    actual: `Doing x ${Math.round(geo.doing.x)} 높이 ${Math.round(geo.doing.height)} / 줄 x ${Math.round(geo.backlog.x)}, y ${[geo.backlog, geo.todo, geo.wait, geo.done].map((b) => Math.round(b.y)).join(' < ')}, 카드 높이 ${Math.round(chipBox.height)}px, 배경 ${face.bg}, 제목 '${face.title}', Project '${face.project}' ${face.projectBg}, Type 칩 ${face.types}개, 줄 [${face.lines.map(([y, t]) => `${y}:${t}`).join(' / ')}], … ${face.more} · Doing Project '${doingFace.project}' · 머리글 '${face.header}' · Doing [${today.doing}], Hold [${today.wait}] · 칸 이름 '${face.hold}'`,
     how: 'data-column 상자 위치, card-title / card-project / card-type, 카드 background-color, Options 버튼 opacity(마우스 없이), 머리글 글자, 칸 제목',
     pass:
       geo.doing.x < geo.backlog.x &&
@@ -89,12 +91,18 @@ const report = createReport({
       geo.todo.y < geo.wait.y &&
       geo.wait.y < geo.done.y &&
       geo.doing.height > geo.wait.height &&
-      chipBox.height <= 64 &&
+      chipBox.height <= 80 &&
       /^(oklab\(0\.99|rgba\(255, 255, 255)/.test(face.bg) &&
       face.title === '3D 모델링' &&
       face.project === '⚠ 설계' &&
       face.projectBg !== 'rgba(0, 0, 0, 0)' &&
       face.types === 0 &&
+      face.lines.length === 3 &&
+      face.lines[0][0] < face.lines[1][0] &&
+      face.lines[1][0] < face.lines[2][0] &&
+      face.lines[0][1] === '3D 모델링' &&
+      face.lines[1][1] === '⚠ 설계' &&
+      face.lines[2][1] === 'Type 없음' &&
       face.more === '0.5' &&
       doingFace.project === '⚠ 품질' &&
       face.header === 'Daily Kanban 도움말' &&
@@ -103,7 +111,7 @@ const report = createReport({
       today.wait.join('|') === '3D 모델링',
   })
   await page.mouse.move(700, 880)
-  await report.shot(page, { caption: '왼쪽 Doing 영역, 오른쪽 칸반리스트 영역: 카드는 모두 가장 최근 Task + Project(색) · Type(색), … 늘 보임', marks: [{ target: column('doing'), n: c1, label: 'Doing 영역' }, { target: column('wait'), n: c1, label: '칸반리스트 영역 (Hold)' }] })
+  await report.shot(page, { caption: '왼쪽 Doing 영역, 오른쪽 칸반리스트 영역: 카드는 세 줄 — 가장 최근 Task / Project(색) / Type(색), … 늘 보임', marks: [{ target: column('doing'), n: c1, label: 'Doing 영역' }, { target: column('wait'), n: c1, label: '칸반리스트 영역 (Hold)' }] })
 
   // ── Kanban Flow: each block in its Project's colour ──
   const flowBlocks = await page.getByTestId('flow-block').evaluateAll((els) => els.map((e) => ({ task: e.dataset.task, color: e.dataset.color })))
