@@ -1,0 +1,26 @@
+# Automatic checks on every push and pull request: type check, unit tests and database tests.
+# The browser tests (npm run test:e2e) take long and run by hand, as before.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    # Ubuntu 24.04 ships PostgreSQL 16 tools, which scripts/test-db.sh uses for a throwaway database
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Database tests (migrations, RLS)
+        run: npm run test:db

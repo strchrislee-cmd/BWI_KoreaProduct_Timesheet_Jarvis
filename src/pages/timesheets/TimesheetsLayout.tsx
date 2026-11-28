@@ -47,17 +47,31 @@ export function useTimesheets(): TimesheetsValue {
 // (11/16/2026, 2026. 11. 16., …) plus the calendar icon, so the header stays on one line.
 const DATE_FIELD_WIDTH = `calc(${new Intl.DateTimeFormat(undefined).format(new Date(2026, 10, 16)).length}ch + 2rem)`
 
-const TABS: { to: string; label: TextKey; end?: boolean }[] = [
-  { to: '/timesheets', label: 'Daily Log', end: true },
-  { to: '/timesheets/kanban', label: 'Daily Kanban' },
-  { to: '/timesheets/weekly', label: 'Weekly Result' },
-  { to: '/timesheets/group', label: 'Group Timesheet' },
-  { to: '/timesheets/projects', label: 'Projects' },
-  { to: '/timesheets/leave', label: 'Leave' },
-  { to: '/timesheets/org', label: 'Org Chart' },
-]
+export type MenuGroup = 'work' | 'team' | 'projects'
 
-export function TimesheetsLayout() {
+/** the menu groups (2026-11-28): 내 업무 · 팀 · 프로젝트, each with its tabs */
+const GROUPS: Record<MenuGroup, { title: TextKey; tabs: { to: string; label: TextKey; end?: boolean }[] }> = {
+  work: {
+    title: 'My Work',
+    tabs: [
+      { to: '/work', label: 'Daily Log', end: true },
+      { to: '/work/kanban', label: 'Daily Kanban' },
+      { to: '/work/weekly', label: 'Weekly Result' },
+    ],
+  },
+  team: {
+    title: 'Team (menu)',
+    tabs: [
+      { to: '/team', label: 'Org Chart', end: true },
+      { to: '/team/group', label: 'Group Timesheet' },
+      { to: '/team/leave', label: 'Leave' },
+    ],
+  },
+  projects: { title: 'Projects', tabs: [{ to: '/projects', label: 'Projects', end: true }] },
+}
+
+export function TimesheetsLayout({ group }: { group: MenuGroup }) {
+  const { title, tabs } = GROUPS[group]
   const tr = useT()
   const { store } = useStore()
   const user = useUser()
@@ -116,7 +130,7 @@ export function TimesheetsLayout() {
     <div>
       {/* title, date and tabs on one line (all controls 36px high) to leave room for the 30-min log */}
       <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-2">
-        <h1 className={TITLE_CLASS}>Timesheets</h1>
+        <h1 className={TITLE_CLASS}>{tr(title)}</h1>
         <div className="glass glass-sage flex h-9 items-center gap-0.5 rounded-control px-1 text-sm font-semibold max-md:w-full max-md:justify-between">
           <button aria-label="Previous day" className="rounded-chip p-1 hover:bg-white" onClick={() => value?.setDate(addDays(date, -1))}>
             <ChevronLeft size={16} />
@@ -142,9 +156,10 @@ export function TimesheetsLayout() {
             {tr('Today')}
           </button>
         </div>
-        {/* phones: one row of tabs you can swipe sideways */}
+        {/* phones: one row of tabs you can swipe sideways (a group with one screen needs no tabs) */}
+        {tabs.length > 1 && (
         <nav className="no-scrollbar flex gap-1 max-md:-mx-3 max-md:w-[calc(100%+1.5rem)] max-md:overflow-x-auto max-md:px-3 md:flex-wrap">
-          {TABS.map((tab) => (
+          {tabs.map((tab) => (
             <NavLink
               key={tab.to}
               to={{ pathname: tab.to, search }}
@@ -157,6 +172,7 @@ export function TimesheetsLayout() {
             </NavLink>
           ))}
         </nav>
+        )}
         {canPickEngineer && value && (
           <select
             aria-label="Engineer"

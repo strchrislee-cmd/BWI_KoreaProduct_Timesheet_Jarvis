@@ -179,7 +179,8 @@ const report = createReport({
   await report.shot(page, { caption: 'Weekly Result — Work 열', marks: [{ target: page.locator('table.sheet thead th').nth(5), n: c14, label: 'Work = Type' }] })
 
   // admin Type list
-  await page.getByRole('link', { name: 'Projects' }).click()
+  // Projects is its own menu group since 2026-11-28 (Dock → 프로젝트)
+  await page.goto(BASE + '/projects' + new URL(page.url()).search)
   const table = page.getByRole('table', { name: 'Type list' })
   await table.waitFor()
   await page.getByLabel('New type').fill('개발-원가절감')

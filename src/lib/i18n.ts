@@ -17,6 +17,10 @@ const KO = {
   Admin: '관리',
   Settings: '설정',
   Help: '도움말',
+  // menu groups (Dock, phone tabs, page titles)
+  'My Work': '내 업무',
+  'Team (menu)': '팀',
+  More: '더보기',
   'Welcome back,': '다시 오셨네요,',
   // Timesheets tabs
   'Daily Log': '일일 기록',
@@ -75,8 +79,11 @@ const KO = {
 
 export type TextKey = keyof typeof KO
 
+/** English text where the key itself is not what English readers should see */
+const EN: Partial<Record<TextKey, string>> = { 'Team (menu)': 'Team' }
+
 export function translate(lang: Lang, text: TextKey): string {
-  return lang === 'ko' ? KO[text] : text
+  return lang === 'ko' ? KO[text] : (EN[text] ?? text)
 }
 
 /** The signed-in user's screen language (English when signed out). */

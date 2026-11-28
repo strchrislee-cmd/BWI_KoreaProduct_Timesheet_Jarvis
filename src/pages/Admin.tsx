@@ -9,6 +9,7 @@ import { useAsync } from '../lib/hooks'
 import { useT } from '../lib/i18n'
 import { ROLES, roleLabel } from '../domain/roles'
 import { AdminAi } from './AdminAi'
+import { AdminBackup } from './AdminBackup'
 
 export function Admin() {
   const tr = useT()
@@ -282,6 +283,10 @@ export function Admin() {
 
       <div className="mt-4">
         <AdminAi profiles={profiles.data ?? []} />
+      </div>
+
+      <div className="mt-4">
+        <AdminBackup />
       </div>
 
       {pwFor && (

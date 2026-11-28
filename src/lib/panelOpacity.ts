@@ -24,9 +24,15 @@ export function panelBackgrounds(style: UiStyle, opacity: number): { glass: stri
   return { glass: sheen(WHITE, [0.36, 0.1, 0.22]), sage: sheen(SAGE, [0.55, 0.2, 0.35]) }
 }
 
+/** Daily Log rows to type on: white, halfway between the panels' opacity and solid (e.g. 58% → 79%). */
+export function cellBackground(opacity: number): string {
+  return `rgba(${WHITE}, ${Math.round(((opacity / 100 + 1) / 2) * 1000) / 1000})`
+}
+
 export function applyPanelOpacity(style: UiStyle, opacity: number): void {
   const { glass, sage } = panelBackgrounds(style, opacity)
   const root = document.documentElement.style
   root.setProperty('--glass-bg', glass)
   root.setProperty('--glass-sage-bg', sage)
+  root.setProperty('--cell-bg', cellBackground(opacity))
 }

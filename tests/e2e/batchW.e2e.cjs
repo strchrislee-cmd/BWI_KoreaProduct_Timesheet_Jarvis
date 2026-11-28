@@ -222,13 +222,13 @@ const fakeNotification = () => {
   const after1100 = await slotsOf()
   report.check({
     name: '앱 어디서나 (Daily Log 화면에서도) · 브라우저 알림을 누르면 Daily Kanban으로 · 건너뛰기는 저장하지 않음',
-    expected: "/timesheets 에서 '10:30–11:00' 팝업, Doing '견적서 작성' · Daily Log 칸 19 도면검토, 20 견적서 작성 · 브라우저 알림 '10:30–11:00 … (Doing 업무로 기록하기)'을 누르면 /timesheets/kanban, 팝업 그대로 · 건너뛰기 후 21 비어 있음",
+    expected: "/work (Daily Log) 에서 '10:30–11:00' 팝업, Doing '견적서 작성' · Daily Log 칸 19 도면검토, 20 견적서 작성 · 브라우저 알림 '10:30–11:00 … (Doing 업무로 기록하기)'을 누르면 /timesheets/kanban, 팝업 그대로 · 건너뛰기 후 21 비어 있음",
     actual: `${at1100.url} '${at1100.title.split('\n')[1]}' · Doing '${at1100.doing.replace(/\s+/g, ' ')}' · 칸 19 '${grid.r19}', 20 '${grid.r20}' · 알림 '${clicked.note?.body}' 누른 뒤 ${clicked.url}, 팝업 ${clicked.popup}개 · 건너뛴 뒤 [${after1100}]`,
     how: 'Daily Log 페이지에서 clock.runFor → dialog, grid 칸 글자, 마지막 알림의 onclick → 주소·dialog 수, 저장된 칸',
     pass:
-      at1100.url === '/timesheets' &&
+      at1100.url === '/work' &&
       clicked.note?.body.includes('10:30–11:00') &&
-      clicked.url === '/timesheets/kanban' &&
+      clicked.url === '/work/kanban' &&
       clicked.popup === 1 &&
       at1100.title.includes('10:30–11:00') &&
       at1100.doing.includes('견적서 작성') &&

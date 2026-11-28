@@ -53,7 +53,7 @@ export function OrgChart() {
     const q = new URLSearchParams(search)
     q.set('eng', p.id)
     q.set('date', date)
-    return { pathname: '/timesheets', search: `?${q}` }
+    return { pathname: '/work', search: `?${q}` }
   }
 
   function requestCell(p: Profile) {

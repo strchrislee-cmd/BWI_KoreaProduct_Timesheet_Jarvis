@@ -22,7 +22,7 @@ import type {
 } from '../domain/types'
 import { aliasConflict, projectNameKey } from '../domain/projects'
 import { WORK_TYPE_GRAY, workTypeNameProblem } from '../domain/workTypes'
-import type { DataStore } from './store'
+import { BACKUP_TABLES, type Backup, type DataStore } from './store'
 import type { ProjectImportPlan } from '../domain/projectFile'
 
 type Result<T> = { data: T | null; error: { message: string } | null }
@@ -80,6 +80,22 @@ export class SupabaseStore implements DataStore {
   onAuthChange(cb: () => void) {
     const { data } = this.sb.auth.onAuthStateChange(() => cb())
     return () => data.subscription.unsubscribe()
+  }
+
+  async exportBackup(): Promise<Backup> {
+    const tables: Record<string, unknown[]> = {}
+    for (const table of BACKUP_TABLES) {
+      const rows: unknown[] = []
+      // 1000 rows per request (the API's limit)
+      for (let at = 0; ; at += 1000) {
+        const { data, error } = await this.sb.from(table).select('*').range(at, at + 999)
+        if (error) throw new Error(`${table}: ${error.message}`)
+        rows.push(...(data ?? []))
+        if (!data || data.length < 1000) break
+      }
+      tables[table] = rows
+    }
+    return { app: 'TeamEmbedded', mode: this.mode, exported_at: new Date().toISOString(), tables }
   }
 
   async listProfiles() {

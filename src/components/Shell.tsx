@@ -1,6 +1,6 @@
-import { BookOpen, Clock, House, LogOut, Settings, Shield } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { BookOpen, Clock, FolderKanban, House, LogOut, MoreHorizontal, Settings, Shield, Users } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { useStore, useUser } from '../data/StoreContext'
 import { useT } from '../lib/i18n'
 import { BackgroundLayer } from './BackgroundLayer'
@@ -8,16 +8,26 @@ import { Dock } from './Dock'
 import { ReminderScheduler } from './ReminderScheduler'
 import { cx } from './ui'
 
-/** Phones: the navigation is a tab bar at the bottom of the screen. */
+const TAB = 'flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-control py-1.5 text-[11px] font-semibold transition-colors'
+
+/** Phones: a tab bar at the bottom — 홈 · 내 업무 · 팀 · 프로젝트 · 더보기 (설정 · 관리 · 도움말). */
 function MobileTabBar({ isAdmin }: { isAdmin: boolean }) {
   const tr = useT()
+  const { pathname } = useLocation()
+  const [more, setMore] = useState(false)
+  useEffect(() => setMore(false), [pathname])
   const items = [
     { to: '/', end: true, icon: <House size={20} />, label: tr('Home') },
-    { to: '/timesheets', icon: <Clock size={20} />, label: 'Timesheets' },
-    ...(isAdmin ? [{ to: '/admin', icon: <Shield size={20} />, label: tr('Admin') }] : []),
-    { to: '/settings', icon: <Settings size={20} />, label: tr('Settings') },
-    { to: '/help', icon: <BookOpen size={20} />, label: tr('Help') },
+    { to: '/work', icon: <Clock size={20} />, label: tr('My Work') },
+    { to: '/team', icon: <Users size={20} />, label: tr('Team (menu)') },
+    { to: '/projects', icon: <FolderKanban size={20} />, label: tr('Projects') },
   ]
+  const moreItems = [
+    { to: '/settings', icon: <Settings size={18} />, label: tr('Settings') },
+    ...(isAdmin ? [{ to: '/admin', icon: <Shield size={18} />, label: tr('Admin') }] : []),
+    { to: '/help', icon: <BookOpen size={18} />, label: tr('Help') },
+  ]
+  const inMore = moreItems.some((i) => pathname.startsWith(i.to))
   return (
     <nav
       aria-label="Mobile navigation"
@@ -29,17 +39,34 @@ function MobileTabBar({ isAdmin }: { isAdmin: boolean }) {
           key={i.to}
           to={i.to}
           end={i.end}
-          className={({ isActive }) =>
-            cx(
-              'flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-control py-1.5 text-[11px] font-semibold transition-colors',
-              isActive ? 'bg-primary text-white' : 'text-ink',
-            )
-          }
+          className={({ isActive }) => cx(TAB, isActive ? 'bg-primary text-white' : 'text-ink')}
         >
           {i.icon}
           {i.label}
         </NavLink>
       ))}
+      <button type="button" aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((m) => !m)} className={cx(TAB, inMore || more ? 'bg-primary text-white' : 'text-ink')}>
+        <MoreHorizontal size={20} />
+        {tr('More')}
+      </button>
+      {more && (
+        <>
+          <div aria-hidden className="fixed inset-0 -z-10" onClick={() => setMore(false)} />
+          <div role="menu" aria-label="More" className="glass-strong absolute bottom-full right-0 mb-2 w-44 rounded-menu p-1">
+            {moreItems.map((i) => (
+              <NavLink
+                key={i.to}
+                to={i.to}
+                role="menuitem"
+                className={({ isActive }) => cx('flex items-center gap-2 rounded-chip px-3 py-2 text-sm font-semibold', isActive ? 'bg-primary text-white' : 'text-ink hover:bg-black/5')}
+              >
+                {i.icon}
+                {i.label}
+              </NavLink>
+            ))}
+          </div>
+        </>
+      )}
     </nav>
   )
 }

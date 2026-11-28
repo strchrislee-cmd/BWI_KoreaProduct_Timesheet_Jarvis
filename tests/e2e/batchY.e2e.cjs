@@ -349,10 +349,10 @@ const report = createReport({
   help.closeY = Math.round(closeBox.y)
   const c7 = report.check({
     name: '도움말(사용 설명서): 보드의 도움말 링크 → Daily Kanban 부분, 용어집, 닫기로 보던 화면으로',
-    expected: "/help#daily-kanban 으로 열리고 그 제목이 화면 위쪽, 용어집에 'Doing 영역', '칸반리스트 영역', '기간 영역', 'Hold', '카드 상세', Dock에도 도움말, 스크롤된 상태에서도 닫기가 화면 위쪽 → 누르면 /timesheets/kanban",
+    expected: "/help#daily-kanban 으로 열리고 그 제목이 화면 위쪽, 용어집에 'Doing 영역', '칸반리스트 영역', '기간 영역', 'Hold', '카드 상세', Dock에도 도움말, 스크롤된 상태에서도 닫기가 화면 위쪽 → 누르면 /work/kanban",
     actual: `${help.url}, 제목 '${help.section}' y ${help.atTop}px, 용어집 ${['Doing 영역', '칸반리스트 영역', '기간 영역', 'Hold', '카드 상세'].filter((t) => help.glossary.includes(t)).join(' · ')}, 도움말 링크 ${help.dock}개, 닫기 y ${help.closeY}px → ${help.closed}`,
     how: 'Daily Kanban 머리글의 도움말 링크, #daily-kanban 위치, #glossary 표 글자, Close help 버튼 위치와 누른 뒤 주소',
-    pass: help.url === '/help#daily-kanban' && help.section === 'Daily Kanban' && help.atTop < 300 && ['Doing 영역', '칸반리스트 영역', '기간 영역', 'Hold', '카드 상세'].every((t) => help.glossary.includes(t)) && help.dock >= 1 && help.closeY >= 0 && help.closeY < 120 && help.closed === '/timesheets/kanban',
+    pass: help.url === '/help#daily-kanban' && help.section === 'Daily Kanban' && help.atTop < 300 && ['Doing 영역', '칸반리스트 영역', '기간 영역', 'Hold', '카드 상세'].every((t) => help.glossary.includes(t)) && help.dock >= 1 && help.closeY >= 0 && help.closeY < 120 && help.closed === '/work/kanban',
   })
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건${errors.length ? ': ' + errors.join(' | ') : ''}`, how: 'pageerror 수 === 0', pass: errors.length === 0 })

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Navigate, Route, Routes, useNavigate } from 'react-router'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { Shell } from './components/Shell'
 import { Loading } from './components/ui'
 import { useStore } from './data/StoreContext'
@@ -17,6 +17,13 @@ import { ProjectsPage } from './pages/timesheets/Projects'
 import { TimesheetsLayout } from './pages/timesheets/TimesheetsLayout'
 import { WeeklyPlanPage } from './pages/timesheets/WeeklyPlan'
 import { takeLinkSignIn } from './lib/authLink'
+import { legacyPath } from './lib/menuPaths'
+
+/** old /timesheets/… addresses → the same screen in its menu group (date and other settings kept) */
+function LegacyTimesheets() {
+  const { pathname, search, hash } = useLocation()
+  return <Navigate to={{ pathname: legacyPath(pathname), search, hash }} replace />
+}
 
 /** After signing in with an e-mail link (invite, forgotten password): go to Settings to set a password. */
 function AfterLinkSignIn() {
@@ -50,15 +57,21 @@ export function App() {
         }
       >
         <Route index element={<Home />} />
-        <Route path="timesheets" element={<TimesheetsLayout />}>
+        {/* menu groups: 내 업무 · 팀 · 프로젝트 */}
+        <Route path="work" element={<TimesheetsLayout group="work" />}>
           <Route index element={<DailyLog />} />
           <Route path="kanban" element={<DailyKanban />} />
           <Route path="weekly" element={<WeeklyPlanPage />} />
-          <Route path="group" element={<GroupTimesheetPage />} />
-          <Route path="projects" element={<ProjectsPage />} />
-          <Route path="leave" element={<LeavePage />} />
-          <Route path="org" element={<OrgChart />} />
         </Route>
+        <Route path="team" element={<TimesheetsLayout group="team" />}>
+          <Route index element={<OrgChart />} />
+          <Route path="group" element={<GroupTimesheetPage />} />
+          <Route path="leave" element={<LeavePage />} />
+        </Route>
+        <Route path="projects" element={<TimesheetsLayout group="projects" />}>
+          <Route index element={<ProjectsPage />} />
+        </Route>
+        <Route path="timesheets/*" element={<LegacyTimesheets />} />
         <Route path="settings" element={<Settings />} />
         <Route path="help" element={<Help />} />
         <Route path="admin" element={user.role === 'admin' ? <Admin /> : <Navigate to="/" replace />} />

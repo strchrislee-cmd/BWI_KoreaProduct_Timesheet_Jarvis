@@ -139,4 +139,32 @@ export interface DataStore {
   deleteUser(userId: string): Promise<void>
   /** remove an invitation row (revoked / accepted ones; the account itself stays) */
   deleteInvitation(id: string): Promise<void>
+  /** Admins: every record they can read, table by table, for a JSON backup (no keys or invite tokens) */
+  exportBackup(): Promise<Backup>
+}
+
+/** the tables a backup holds (invitations and background images are left out; the AI key is never readable) */
+export const BACKUP_TABLES = [
+  'profiles',
+  'org_settings',
+  'group_projects',
+  'project_aliases',
+  'master_imports',
+  'work_types',
+  'task_templates',
+  'work_days',
+  'time_slots',
+  'kanban_cards',
+  'kanban_moves',
+  'leave_requests',
+  'access_requests',
+  'correction_proposals',
+  'ai_usage',
+] as const
+
+export interface Backup {
+  app: 'TeamEmbedded'
+  mode: 'demo' | 'supabase'
+  exported_at: string
+  tables: Record<string, unknown[]>
 }

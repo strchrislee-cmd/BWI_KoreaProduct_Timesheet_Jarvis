@@ -636,9 +636,9 @@ export function DailyGrid({
               key={i}
               data-slot={i}
               role="row"
-              // white rows to type on; the colour is only on the Project and Type chips
-              className={cx('group/row relative grid border-t border-dashed border-black/15 bg-white', lunchDefault && 'text-muted')}
-              style={{ gridTemplateColumns: gridColumns }}
+              // white rows to type on (a little see-through, Settings → panel opacity); colour only on the Project and Type chips
+              className={cx('group/row relative grid border-t border-dashed border-black/15', lunchDefault && 'text-muted')}
+              style={{ gridTemplateColumns: gridColumns, backgroundColor: 'var(--cell-bg, #fff)' }}
             >
               <div className="flex items-center justify-center border-r border-dashed border-black/10" style={rowStyle} data-row-add>
                 {onRowToTemplate && !readOnly && s && !lunchDefault && (s.label || s.group_project_id || s.description) && (

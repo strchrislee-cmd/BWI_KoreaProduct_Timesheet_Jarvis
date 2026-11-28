@@ -20,7 +20,7 @@ import type {
   WorkDay,
   WorkType,
 } from '../domain/types'
-import type { DataStore } from './store'
+import type { Backup, DataStore } from './store'
 import type { ProjectImportPlan } from '../domain/projectFile'
 
 // Demo mode: same behaviour as the Supabase schema, persisted in localStorage.
@@ -188,6 +188,12 @@ export class LocalStore implements DataStore {
   async signOut() {}
   onAuthChange() {
     return () => {}
+  }
+
+  async exportBackup(): Promise<Backup> {
+    // demo mode: everything saved in this browser
+    const tables = JSON.parse(JSON.stringify(this.state)) as Record<string, unknown[]>
+    return { app: 'TeamEmbedded', mode: this.mode, exported_at: new Date().toISOString(), tables }
   }
 
   async listProfiles() {

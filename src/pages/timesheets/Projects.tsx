@@ -9,7 +9,8 @@ import type { GroupProject, MasterImportResult, MasterRow, ProjectKind } from '.
 import { todayLocal } from '../../domain/time'
 import { downloadBlob, loadExcel, sha256Hex } from '../../lib/files'
 import { useT } from '../../lib/i18n'
-import { categoryColor } from './colors'
+import { NONWORK_KEY, categoryColor } from './colors'
+import { NONWORK_CHOICES } from './grid/DailyGrid'
 import { GroupColorControl } from './GroupColor'
 import { KIND_LABEL } from './projectUi'
 import { useTimesheets } from './TimesheetsLayout'
@@ -42,6 +43,8 @@ export function ProjectsPage() {
   const [note, setNote] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<GroupProject | null>(null)
   const [colorOf, setColorOf] = useState<{ project: GroupProject; anchor: DOMRect } | null>(null)
+  /** the NON-WORK colour menu (점심 · 휴식 · 퇴근 share one colour) */
+  const [nonworkAnchor, setNonworkAnchor] = useState<DOMRect | null>(null)
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
   const [editingNo, setEditingNo] = useState<{ id: string; value: string } | null>(null)
   const [listImport, setListImport] = useState<{ fileName: string; count: number; plan: ProjectImportPlan } | null>(null)
@@ -582,6 +585,31 @@ export function ProjectsPage() {
                   </Fragment>
                 )
               })}
+              {filter === 'all' && (
+                <>
+                  {/* NON-WORK: the Daily Log's 점심 · 휴식 · 퇴근 — fixed names, one colour they share */}
+                  <tr data-testid="group-nonwork" className="bg-black/[0.03]">
+                    <td colSpan={isAdmin ? 6 : 5} className="!py-1.5">
+                      <span className="text-xs font-bold tracking-wide">NON-WORK</span>
+                      <span className="ml-2 text-xs text-muted">{NONWORK_CHOICES.length}개 · Daily Log 고정 항목, 색 하나를 같이 씀</span>
+                    </td>
+                  </tr>
+                  {NONWORK_CHOICES.map((name) => (
+                    <tr key={name} data-testid="nonwork-row">
+                      <td>
+                        <span className="inline-flex" onClick={(e) => setNonworkAnchor(e.currentTarget.getBoundingClientRect())}>
+                          <Swatch color={categoryColor('nonwork', undefined, colors.prefs)} label={`Color of ${name}`} />
+                        </span>
+                      </td>
+                      <td className="num font-mono text-xs text-muted">–</td>
+                      <td className="font-semibold">{name}</td>
+                      <td className="text-xs text-muted">—</td>
+                      <td className="text-xs text-muted">고정</td>
+                      {isAdmin && <td />}
+                    </tr>
+                  ))}
+                </>
+              )}
             </tbody>
           </table>
         </div>
@@ -604,6 +632,22 @@ export function ProjectsPage() {
           onSave={(hex) => void colors.savePreset(hex)}
           onRemoveSaved={(hex) => void colors.removePreset(hex)}
           onClose={() => setColorOf(null)}
+        />
+      )}
+
+      {nonworkAnchor && (
+        <ColorMenu
+          key="nonwork"
+          anchor={nonworkAnchor}
+          title="NON-WORK (점심 · 휴식 · 퇴근)"
+          note="내 색상입니다. 점심 · 휴식 · 퇴근이 같이 쓰고, Daily Log의 색과 함께 바뀝니다."
+          value={categoryColor('nonwork', undefined, colors.prefs)}
+          isCustom={colors.isCustom(NONWORK_KEY)}
+          saved={colors.prefs.palette}
+          onPick={(hex) => void colors.setCategoryColor(NONWORK_KEY, hex)}
+          onSave={(hex) => void colors.savePreset(hex)}
+          onRemoveSaved={(hex) => void colors.removePreset(hex)}
+          onClose={() => setNonworkAnchor(null)}
         />
       )}
 

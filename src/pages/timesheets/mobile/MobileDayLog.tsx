@@ -69,10 +69,11 @@ export function MobileDayLog({
               aria-label={`${slotToTime(i)} ${category || '비어 있음'}`}
               onClick={() => setOpen(i)}
               className={cx(
-                // white rows; the colour is only on the Project chip
-                'relative flex w-full items-center gap-3 rounded-control border border-black/10 bg-white px-3 py-2 text-left disabled:opacity-100',
+                // white rows (a little see-through, Settings → panel opacity); the colour is only on the Project chip
+                'relative flex w-full items-center gap-3 rounded-control border border-black/10 px-3 py-2 text-left disabled:opacity-100',
                 isNow && 'ring-2 ring-now',
               )}
+              style={{ backgroundColor: 'var(--cell-bg, #fff)' }}
             >
               <span className={cx('w-12 shrink-0 font-mono text-[13px] font-semibold', isNow && 'text-now')}>{slotToTime(i)}</span>
               <span className="min-w-0 flex-1">

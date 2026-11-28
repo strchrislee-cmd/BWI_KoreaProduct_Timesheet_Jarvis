@@ -1,4 +1,4 @@
-import { BookOpen, Clock, House, LogOut, Settings, Shield } from 'lucide-react'
+import { BookOpen, Clock, FolderKanban, House, LogOut, Settings, Shield, Users } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { useStore, useUser } from '../data/StoreContext'
@@ -34,10 +34,13 @@ export function Dock() {
   const { shown, bind } = useAutoHide('bottom', { initiallyShown: true, onLeaveWindow: () => setHovered(null) })
 
   const items: DockItem[] = [
+    // 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말 (menu groups, 2026-11-28)
     { to: '/', end: true, icon: <House size={24} />, label: tr('Home'), sub: 'Olympus' },
-    { to: '/timesheets', icon: <Clock size={24} />, label: 'Timesheets', sub: 'Chronos' },
-    ...(user.role === 'admin' ? [{ to: '/admin', icon: <Shield size={24} />, label: tr('Admin'), sub: 'Zeus' }] : []),
+    { to: '/work', icon: <Clock size={24} />, label: tr('My Work'), sub: 'Chronos' },
+    { to: '/team', icon: <Users size={24} />, label: tr('Team (menu)'), sub: 'Hermes' },
+    { to: '/projects', icon: <FolderKanban size={24} />, label: tr('Projects'), sub: 'Prometheus' },
     { to: '/settings', icon: <Settings size={24} />, label: tr('Settings'), sub: 'Hephaestus' },
+    ...(user.role === 'admin' ? [{ to: '/admin', icon: <Shield size={24} />, label: tr('Admin'), sub: 'Zeus' }] : []),
     { to: '/help', icon: <BookOpen size={24} />, label: tr('Help'), sub: 'Athena' },
   ]
 

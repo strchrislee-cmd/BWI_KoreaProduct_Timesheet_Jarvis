@@ -40,7 +40,7 @@ const expect = (c, m) => { if (!c) throw new Error('FAILED: ' + m); ok(m) }
   expect(await page.getByLabel('Date', { exact: true }).inputValue() === today && await todayBtn.isDisabled(), 'Today jumps to today and then turns off')
   await page.goto(BASE + '/timesheets/weekly?date=2026-11-16')
   await page.getByRole('button', { name: 'Go to today' }).click()
-  await page.waitForURL((u) => new URL(u).pathname === '/timesheets/weekly' && new URL(u).searchParams.get('date') === today)
+  await page.waitForURL((u) => new URL(u).pathname === '/work/weekly' && new URL(u).searchParams.get('date') === today)
   ok('Today works on the other tabs too (stays on Weekly Result)')
 
   // 3) Weekly Result: name, Local Project text = Daily Log category, colors

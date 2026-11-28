@@ -12,8 +12,8 @@ import { Markdown } from '../lib/markdown'
 export function Help() {
   const { hash, key } = useLocation()
   const navigate = useNavigate()
-  // 닫기: back to the screen it was opened from (or Timesheets when opened directly)
-  const close = () => (key !== 'default' ? navigate(-1) : navigate('/timesheets'))
+  // 닫기: back to the screen it was opened from (or 내 업무 when opened directly)
+  const close = () => (key !== 'default' ? navigate(-1) : navigate('/work'))
   // a link like /help#daily-kanban opens at that section
   useEffect(() => {
     if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' })

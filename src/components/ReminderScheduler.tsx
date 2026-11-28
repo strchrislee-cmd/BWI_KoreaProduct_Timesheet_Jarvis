@@ -49,7 +49,7 @@ export function ReminderScheduler() {
           })
           n.onclick = () => {
             window.focus()
-            navigate(kanbanLog ? `/timesheets/kanban?date=${date}` : `/timesheets?date=${date}`)
+            navigate(kanbanLog ? `/work/kanban?date=${date}` : `/work?date=${date}`)
             n.close()
           }
         }

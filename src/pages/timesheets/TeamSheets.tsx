@@ -188,7 +188,7 @@ function PersonSheet({ person, sheet, onHide }: { person: Profile; sheet: SheetB
           )}
           {user.role === 'admin' && (
             // admins can open anyone's Daily Log (Timesheets person picker)
-            <Link to={{ pathname: '/timesheets', search: `?${open}` }} className="rounded-chip px-2 py-1 text-xs font-semibold text-primary hover:bg-white">
+            <Link to={{ pathname: '/work', search: `?${open}` }} className="rounded-chip px-2 py-1 text-xs font-semibold text-primary hover:bg-white">
               크게 보기
             </Link>
           )}

@@ -28,7 +28,7 @@ const expect = (cond, msg) => {
   await page.evaluate(() => document.fonts.ready)
 
   // ── 1 + 6: one header line, equal control heights ─────────────────────────
-  const title = page.getByRole('heading', { name: 'Timesheets' })
+  const title = page.getByRole('heading', { name: 'My Work' })
   const dateChip = page.getByLabel('Date').locator('..')
   const tab = page.getByRole('link', { name: 'Daily Log' })
   const other = page.getByRole('link', { name: 'Weekly Result' })
