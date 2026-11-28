@@ -547,3 +547,31 @@ select pg_temp.expect_error($$select get_ai_key()$$, 'anon cannot read the AI ke
 select pg_temp.expect_error($$select count(*) from ai_usage$$, 'anon cannot read AI use');
 select set_config('request.jwt.claims', '', false);
 reset role;
+
+-- ── 0016 project hub: owner (admins choose) and links (anyone adds; adder, owner or admin removes) ──
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check(pg_temp.affected($$update group_projects set owner_id = '00000000-0000-0000-0000-00000000000e' where kind = 'project' and name_key = (select min(name_key) from group_projects where kind = 'project')$$) = 1, 'admin sets a project owner');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check(pg_temp.affected($$update group_projects set owner_id = '00000000-0000-0000-0000-00000000000c'$$) = 0, 'members cannot set owners');
+insert into project_links (project_id, url, title) select id, 'https://example.sharepoint.com/sites/demo/Shared%20Documents/spec', '사양서' from group_projects where owner_id is not null;
+select pg_temp.check((select created_by from project_links limit 1) = '00000000-0000-0000-0000-00000000000c', 'a member adds a link (as themselves)');
+select pg_temp.expect_error($$insert into project_links (project_id, url) select id, 'javascript:alert(1)' from group_projects limit 1$$, 'links must be web addresses');
+select pg_temp.expect_error($$insert into project_links (project_id, url, created_by) select id, 'https://example.com', '00000000-0000-0000-0000-00000000000a' from group_projects limit 1$$, 'links cannot be added in someone else''s name');
+insert into project_links (project_id, url, title) select id, 'https://example.sharepoint.com/sites/demo/folder', '폴더' from group_projects where owner_id is not null;
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check((select count(*) from project_links) = 2, 'everyone sees the links');
+select pg_temp.check(pg_temp.affected($$delete from project_links$$) = 0, 'others cannot remove links');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000e');
+select pg_temp.check(pg_temp.affected($$delete from project_links where title = '폴더'$$) = 1, 'the project owner removes a link');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check(pg_temp.affected($$delete from project_links$$) = 1, 'the person who added a link removes it');
+reset role;

@@ -14,6 +14,7 @@ import type {
   Profile,
   ProjectAlias,
   ProjectKind,
+  ProjectLink,
   Role,
   TaskTemplate,
   TimeSlot,
@@ -89,6 +90,8 @@ export class SupabaseStore implements DataStore {
       // 1000 rows per request (the API's limit)
       for (let at = 0; ; at += 1000) {
         const { data, error } = await this.sb.from(table).select('*').range(at, at + 999)
+        // a table a later DB change adds (not run yet) is left out
+        if (error && /does not exist|could not find the table/i.test(error.message)) break
         if (error) throw new Error(`${table}: ${error.message}`)
         rows.push(...(data ?? []))
         if (!data || data.length < 1000) break
@@ -114,7 +117,10 @@ export class SupabaseStore implements DataStore {
   }
 
   async listProjects() {
-    return must<GroupProject[]>(await this.sb.from('group_projects').select(PROJECT_COLUMNS))
+    // owner_id comes with 0016; before it is run, read without it
+    const res = await this.sb.from('group_projects').select(`${PROJECT_COLUMNS}, owner_id`)
+    if (res.error && /owner_id/.test(res.error.message)) return must<GroupProject[]>(await this.sb.from('group_projects').select(PROJECT_COLUMNS))
+    return must<GroupProject[]>(res as unknown as Result<GroupProject[]>)
   }
   async listAliases() {
     return must<ProjectAlias[]>(await this.sb.from('project_aliases').select('id, group_project_id, alias, created_by, user_id'))
@@ -259,6 +265,40 @@ export class SupabaseStore implements DataStore {
   }
   async deleteTemplate(id: string) {
     must(await this.sb.from('task_templates').delete().eq('id', id))
+  }
+
+  async setProjectOwner(projectId: string, ownerId: string | null) {
+    must(await this.sb.from('group_projects').update({ owner_id: ownerId }).eq('id', projectId))
+  }
+  async listProjectLinks() {
+    const res = await this.sb.from('project_links').select('id, project_id, url, title, created_by, created_at').order('created_at')
+    // before 0016 is run there are no links yet
+    if (res.error && /project_links/.test(res.error.message)) return []
+    return must<ProjectLink[]>(res)
+  }
+  async addProjectLink(link: { project_id: string; url: string; title: string }) {
+    must(await this.sb.from('project_links').insert({ project_id: link.project_id, url: link.url.trim(), title: link.title.trim() }))
+  }
+  async deleteProjectLink(id: string) {
+    must(await this.sb.from('project_links').delete().eq('id', id))
+  }
+  async listProjectSlots(from: string, to: string, projectId?: string) {
+    const out: TimeSlot[] = []
+    for (let at = 0; ; at += 1000) {
+      let q = this.sb.from('time_slots').select(SLOT_COLUMNS).eq('kind', 'work').gte('work_date', from).lte('work_date', to)
+      if (projectId) q = q.eq('group_project_id', projectId)
+      const page = must<TimeSlot[]>(await q.order('work_date').order('user_id').order('slot_index').range(at, at + 999))
+      out.push(...page)
+      if (page.length < 1000) return out
+    }
+  }
+  async listProjectKanban(projectId: string) {
+    return must<KanbanCard[]>(
+      await this.sb
+        .from('kanban_cards')
+        .select('id, user_id, group_project_id, label, work_type_id, description, status, sort_order, created_at, updated_at, done_at')
+        .eq('group_project_id', projectId),
+    )
   }
 
   async listKanban(userId: string) {

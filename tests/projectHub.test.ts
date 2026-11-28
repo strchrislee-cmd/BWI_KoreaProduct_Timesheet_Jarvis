@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+import type { KanbanCard } from '../src/domain/kanban'
+import { doingNow, hoursByPerson, hoursByWeek, projectTotals, stuckCards } from '../src/domain/projectHub'
+import type { TimeSlot } from '../src/domain/types'
+
+const slot = (user_id: string, work_date: string, slot_index: number, p: Partial<TimeSlot> = {}): TimeSlot => ({
+  user_id,
+  work_date,
+  slot_index,
+  kind: 'work',
+  group_project_id: 'p1',
+  label: '',
+  description: '설계',
+  details: '',
+  focus: null,
+  work_type_id: null,
+  ...p,
+})
+
+const card = (id: string, p: Partial<KanbanCard> = {}): KanbanCard => ({
+  id,
+  user_id: 'u1',
+  group_project_id: 'p1',
+  label: '',
+  work_type_id: null,
+  description: 'Task',
+  status: 'wait',
+  sort_order: 0,
+  created_at: '2026-11-01T09:00:00Z',
+  updated_at: '2026-11-20T09:00:00Z',
+  done_at: null,
+  ...p,
+})
+
+describe('project hub sums', () => {
+  const slots = [slot('u1', '2026-11-16', 18), slot('u1', '2026-11-16', 19), slot('u2', '2026-11-24', 18), slot('u2', '2026-11-24', 20, { group_project_id: 'p2' }), slot('u1', '2026-11-16', 24, { kind: 'nonwork', group_project_id: null })]
+  it('hours per person, most first (non-work left out)', () => {
+    expect(hoursByPerson(slots)).toEqual([
+      { userId: 'u1', hours: 1 },
+      { userId: 'u2', hours: 1 },
+    ])
+    expect(hoursByPerson(slots.filter((s) => s.group_project_id === 'p1'))).toEqual([
+      { userId: 'u1', hours: 1 },
+      { userId: 'u2', hours: 0.5 },
+    ])
+  })
+  it('hours per week (by its Monday)', () => {
+    expect(hoursByWeek(slots)).toEqual([
+      { week: '2026-11-16', hours: 1 },
+      { week: '2026-11-23', hours: 1 },
+    ])
+  })
+  it('per project: hours and people', () => {
+    const t = projectTotals(slots)
+    expect(t.get('p1')).toEqual({ hours: 1.5, people: 2 })
+    expect(t.get('p2')).toEqual({ hours: 0.5, people: 1 })
+  })
+})
+
+describe('stuckCards: more than 7 days without DoneCheck / Done', () => {
+  it('counts from the first task row of the Project · Type, longest first', () => {
+    const rows = [
+      card('a', { created_at: '2026-11-01T09:00:00Z' }),
+      card('b', { description: 'Task 2', created_at: '2026-11-20T09:00:00Z' }),
+      card('c', { group_project_id: 'p2', created_at: '2026-11-25T09:00:00Z' }),
+      card('d', { group_project_id: 'p3', status: 'done', created_at: '2026-10-01T09:00:00Z' }),
+    ]
+    const out = stuckCards(rows, '2026-11-28')
+    expect(out.map((x) => [x.card.group_project_id, x.days])).toEqual([['p1', 28]])
+  })
+})
+
+describe('doingNow: the latest task half hour up to now', () => {
+  const day = [slot('u1', '2026-11-28', 18), slot('u1', '2026-11-28', 19), slot('u1', '2026-11-28', 20, { description: '회의' }), slot('u1', '2026-11-28', 21, { description: '회의' }), slot('u1', '2026-11-28', 30)]
+  it('since when, and the last half hour logged', () => {
+    expect(doingNow(day, 21)).toMatchObject({ since: 20, lastEnd: 22, slot: { description: '회의' } })
+    expect(doingNow(day, 19)).toMatchObject({ since: 18, lastEnd: 20 })
+    expect(doingNow(day, 10)).toBeNull()
+  })
+})

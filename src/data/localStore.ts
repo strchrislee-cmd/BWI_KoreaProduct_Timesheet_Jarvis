@@ -14,6 +14,7 @@ import type {
   Profile,
   ProjectAlias,
   ProjectKind,
+  ProjectLink,
   Role,
   TaskTemplate,
   TimeSlot,
@@ -49,6 +50,7 @@ interface DemoState {
   aiKeyHint: string | null
   aiUsage: AiUsage[]
   proposals: CorrectionProposal[]
+  projectLinks: ProjectLink[]
 }
 
 const uid = () => crypto.randomUUID()
@@ -113,6 +115,7 @@ function seed(): DemoState {
     aiKeyHint: null,
     aiUsage: [],
     proposals: [],
+    projectLinks: [],
   }
 }
 
@@ -128,7 +131,7 @@ export class LocalStore implements DataStore {
     const legacy = localStorage.getItem(LEGACY_KEY)
     const raw = localStorage.getItem(KEY) ?? legacy
     if (raw) {
-      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals'>
+      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'projectLinks'>
       // demo data saved by older versions lacks these collections / fields
       const epoch = '2026-01-01T00:00:00.000Z'
       this.state = {
@@ -146,6 +149,7 @@ export class LocalStore implements DataStore {
         aiKeyHint: saved.aiKeyHint ?? null,
         aiUsage: saved.aiUsage ?? [],
         proposals: saved.proposals ?? [],
+        projectLinks: saved.projectLinks ?? [],
         profiles: saved.profiles.map((p) => ({
           ...p,
           email: ['demo@jarvis.local', 'demo@timecrumbs.local'].includes(p.email) ? DEMO_EMAIL : p.email,
@@ -641,6 +645,36 @@ export class LocalStore implements DataStore {
     if (!this.canRead(userId)) return []
     return this.state.kanbanMoves.filter((m) => m.user_id === userId && m.moved_at >= since).map((m) => ({ ...m, note: m.note ?? '' }))
   }
+  async setProjectOwner(projectId: string, ownerId: string | null) {
+    if (this.me().role !== 'admin') throw new Error('only admins choose a project owner')
+    this.mutate((s) => (s.projects.find((p) => p.id === projectId)!.owner_id = ownerId))
+  }
+  async listProjectLinks() {
+    return this.state.projectLinks.map((l) => ({ ...l }))
+  }
+  async addProjectLink(link: { project_id: string; url: string; title: string }) {
+    const url = link.url.trim()
+    if (!/^https?:\/\//i.test(url) || url.length > 2000) throw new Error('링크는 https:// 로 시작하는 웹 주소여야 합니다')
+    if (link.title.trim().length > 200) throw new Error('제목은 200자까지')
+    this.mutate((s) => s.projectLinks.push({ id: uid(), project_id: link.project_id, url, title: link.title.trim(), created_by: DEMO_USER_ID, created_at: new Date().toISOString() }))
+  }
+  async deleteProjectLink(id: string) {
+    const link = this.state.projectLinks.find((l) => l.id === id)
+    if (!link) return
+    const owner = this.state.projects.find((p) => p.id === link.project_id)?.owner_id
+    // as in the database: the person who added it, the project's owner or an admin
+    if (link.created_by !== DEMO_USER_ID && owner !== DEMO_USER_ID && this.me().role !== 'admin') return
+    this.mutate((s) => (s.projectLinks = s.projectLinks.filter((l) => l.id !== id)))
+  }
+  async listProjectSlots(from: string, to: string, projectId?: string) {
+    return this.state.slots
+      .filter((s) => s.kind === 'work' && s.work_date >= from && s.work_date <= to && (!projectId || s.group_project_id === projectId) && this.canRead(s.user_id))
+      .map((s) => ({ ...s }))
+  }
+  async listProjectKanban(projectId: string) {
+    return this.state.kanbanCards.filter((c) => c.group_project_id === projectId && this.canRead(c.user_id)).map((c) => ({ ...c }))
+  }
+
   async listKanban(userId: string) {
     if (!this.canRead(userId)) return []
     return this.state.kanbanCards.filter((c) => c.user_id === userId).map((c) => ({ ...c }))

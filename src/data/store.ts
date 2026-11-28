@@ -13,6 +13,7 @@ import type {
   Profile,
   ProjectAlias,
   ProjectKind,
+  ProjectLink,
   Role,
   TaskTemplate,
   TimeSlot,
@@ -139,6 +140,15 @@ export interface DataStore {
   deleteUser(userId: string): Promise<void>
   /** remove an invitation row (revoked / accepted ones; the account itself stays) */
   deleteInvitation(id: string): Promise<void>
+  // 1단계 프로젝트 허브 (0016): owner chosen by admins; links anyone adds (the adder, owner or an admin removes)
+  setProjectOwner(projectId: string, ownerId: string | null): Promise<void>
+  listProjectLinks(): Promise<ProjectLink[]>
+  addProjectLink(link: { project_id: string; url: string; title: string }): Promise<void>
+  deleteProjectLink(id: string): Promise<void>
+  /** the half hours logged on projects by everyone you can see, in a period (or on one project) */
+  listProjectSlots(from: string, to: string, projectId?: string): Promise<TimeSlot[]>
+  /** the Kanban cards of one project, of everyone you can see */
+  listProjectKanban(projectId: string): Promise<KanbanCard[]>
   /** Admins: every record they can read, table by table, for a JSON backup (no keys or invite tokens) */
   exportBackup(): Promise<Backup>
 }
@@ -160,6 +170,7 @@ export const BACKUP_TABLES = [
   'access_requests',
   'correction_proposals',
   'ai_usage',
+  'project_links',
 ] as const
 
 export interface Backup {

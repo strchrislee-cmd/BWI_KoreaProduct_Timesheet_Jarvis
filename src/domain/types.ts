@@ -67,6 +67,18 @@ export interface GroupProject {
   first_seen_import_id: string | null
   last_seen_import_id: string | null
   created_at: string
+  /** 담당자 (PM), chosen by admins (0016; null: none) */
+  owner_id?: string | null
+}
+
+/** a web link (SharePoint document or folder …) on a project page (0016) */
+export interface ProjectLink {
+  id: string
+  project_id: string
+  url: string
+  title: string
+  created_by: string
+  created_at: string
 }
 
 export interface ProjectAlias {
