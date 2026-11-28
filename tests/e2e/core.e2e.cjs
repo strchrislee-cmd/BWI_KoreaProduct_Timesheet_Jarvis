@@ -26,8 +26,12 @@ function expect(cond, msg) {
 
   // Home
   await page.goto(BASE + '/')
-  await page.getByText('Dashboard widgets will be defined in a later phase').waitFor()
-  expect(await page.getByText('Demo mode').isVisible(), 'home renders with demo banner and empty widget slots')
+  // since 2026-11-28 (1단계) Home has widgets: 오늘 내 업무 · 팀 Doing · 오래 머문 카드
+  await page.getByTestId('widget-today').waitFor()
+  expect(
+    (await page.getByText('Demo mode').isVisible()) && (await page.getByTestId('widget-team').count()) === 1 && (await page.getByTestId('widget-stuck').count()) === 1,
+    'home renders with demo banner and its three widgets',
+  )
   await shot('02_home')
 
   // Projects: baseline import
