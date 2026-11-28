@@ -11,7 +11,7 @@ import { QUICK_TASKS, quickTaskName } from '../../../domain/quickTasks'
 import { useT } from '../../../lib/i18n'
 import { SORT_LABELS, moveItem, sortItems, type SortMode } from '../../../lib/ordering'
 import { useDragReorder } from '../../../lib/useDragReorder'
-import { NONWORK_KEY, chipBg, rowBg } from '../colors'
+import { NONWORK_KEY, chipBg } from '../colors'
 import { KIND_LABEL, displayName } from '../projectUi'
 import {
   COLS,
@@ -588,10 +588,12 @@ export function DailyGrid({
     const text = cellText(s, 'category', ctx.byId)
     if (s.kind === 'work' && !s.group_project_id) return <span className="font-semibold text-[#9a3a0e]">{text ? `⚠ ${text}` : '⚠ 카테고리 없음'}</span>
     return (
-      <span className="font-medium">
-        {text}
+      <>
+        <span className="rounded-chip px-1.5 py-0.5 text-[12.5px] font-medium [box-decoration-break:clone]" style={{ backgroundColor: chipBg(ctx.color(s.kind, s.group_project_id)) }} data-testid="project-chip">
+          {text}
+        </span>
         {lunchDefault && <span className="ml-1 text-xs text-muted">(기본)</span>}
-      </span>
+      </>
     )
   }
 
@@ -634,8 +636,9 @@ export function DailyGrid({
               key={i}
               data-slot={i}
               role="row"
-              className={cx('group/row relative grid border-t border-dashed border-black/15', lunchDefault && 'text-muted')}
-              style={{ gridTemplateColumns: gridColumns, backgroundColor: s ? rowBg(ctx.color(s.kind, s.group_project_id)) : undefined }}
+              // white rows to type on; the colour is only on the Project and Type chips
+              className={cx('group/row relative grid border-t border-dashed border-black/15 bg-white', lunchDefault && 'text-muted')}
+              style={{ gridTemplateColumns: gridColumns }}
             >
               <div className="flex items-center justify-center border-r border-dashed border-black/10" style={rowStyle} data-row-add>
                 {onRowToTemplate && !readOnly && s && !lunchDefault && (s.label || s.group_project_id || s.description) && (

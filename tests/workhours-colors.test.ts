@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultEndTime, minutesToTime, timeOptions, timeToMinutes } from '../src/domain/time'
+import { defaultEndTime, minutesToTime, shownWorkSlots, slotToTime, timeOptions, timeToMinutes } from '../src/domain/time'
 import {
   addToPalette,
   categoryColor,
@@ -71,5 +71,20 @@ describe('colors', () => {
     const prefs = { categoryColors: { wl: '#112233' }, palette: [] }
     expect(templateColor(t, wl, prefs)).toBe('#112233')
     expect(templateColor({ ...t, color: '#ABCDEF' }, wl, prefs)).toBe('#ABCDEF')
+  })
+})
+
+describe('shownWorkSlots: the day sheet shows 30 minutes either side of work', () => {
+  const span = (start: string, end: string) => {
+    const { first, last } = shownWorkSlots(start, end)
+    return `${slotToTime(first)}–${slotToTime(last + 1)}`
+  }
+  it('starts 30 minutes before work and ends 30 minutes after', () => {
+    expect(span('08:00', '17:30')).toBe('07:30–18:00')
+    expect(span('07:30', '16:30')).toBe('07:00–17:00')
+  })
+  it('stays inside the day', () => {
+    expect(span('00:00', '23:30')).toBe('00:00–24:00')
+    expect(span('09:00', '09:00')).toBe('08:30–09:30')
   })
 })

@@ -19,7 +19,8 @@ async function setup(page) {
   await page.getByRole('status').filter({ hasText: 'baseline' }).waitFor()
 }
 
-const rowBg = (hex) => `color-mix(in srgb, ${hex} 28%, white)`
+// rows are white since 2026-11-28: the category colour is on the Project chip
+const projectChip = (r) => r.getByTestId('project-chip')
 const chipBg = (hex) => `color-mix(in srgb, ${hex} 42%, white)`
 const sameBg = (locator, cssExpr) =>
   locator.evaluate((el, expr) => {
@@ -128,10 +129,10 @@ async function drag(page, from, to) {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'batch_02_option_menu.png') })
   await menu.getByRole('button', { name: '보라색' }).click()
   await page.waitForTimeout(150)
-  expect(await sameBg(row(15), rowBg('#9065B0')), 'A2 named color "보라색" applied to the category')
+  expect(await sameBg(projectChip(row(15)), chipBg('#9065B0')), 'A2 named color "보라색" applied to the category')
   await menu.getByRole('button', { name: '랜덤 (파스텔)' }).click()
   await page.waitForTimeout(150)
-  expect(!(await sameBg(row(15), rowBg('#9065B0'))), 'A2 "랜덤 (파스텔)" picks a new random color')
+  expect(!(await sameBg(projectChip(row(15)), chipBg('#9065B0'))), 'A2 "랜덤 (파스텔)" picks a new random color')
   await page.keyboard.press('Escape')
   await page.mouse.click(5, 5)
 

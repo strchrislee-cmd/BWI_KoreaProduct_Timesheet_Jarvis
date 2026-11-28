@@ -62,6 +62,12 @@ export function timeToSlot(time: string): number {
   return Math.floor((h * 60 + m) / SLOT_MINUTES)
 }
 
+/** The half hours a day sheet shows by default: from 30 minutes before work starts to 30 minutes after it ends. */
+export function shownWorkSlots(start: string, end: string): { first: number; last: number } {
+  const first = Math.max(0, timeToSlot(start) - 1)
+  return { first, last: Math.min(SLOTS_PER_DAY - 1, Math.max(first, timeToSlot(end))) }
+}
+
 function toUtc(date: string): Date {
   const [y, m, d] = date.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d))

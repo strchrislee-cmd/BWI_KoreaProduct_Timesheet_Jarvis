@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router'
 import { Card, ErrorNote, Loading, Pill, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { roleLabel } from '../../domain/roles'
-import { SLOTS_PER_DAY, SLOT_HOURS, timeToSlot } from '../../domain/time'
+import { SLOT_HOURS, shownWorkSlots, timeToSlot } from '../../domain/time'
 import type { Profile } from '../../domain/types'
 import { useAsync } from '../../lib/hooks'
 import { moveItem } from '../../lib/ordering'
@@ -149,8 +149,7 @@ function PersonSheet({ person, sheet, onHide }: { person: Profile; sheet: SheetB
   )
   const day = q.data?.[1]
   const rows = useMemo(() => {
-    const first = timeToSlot(day?.start_time ?? person.work_start)
-    const last = Math.min(SLOTS_PER_DAY - 1, Math.max(first, timeToSlot(day?.end_time ?? person.work_end) - 1))
+    const { first, last } = shownWorkSlots(day?.start_time ?? person.work_start, day?.end_time ?? person.work_end)
     const set = new Set<number>(slots.keys())
     for (let i = first; i <= last; i++) set.add(i)
     return [...set].sort((a, b) => a - b)

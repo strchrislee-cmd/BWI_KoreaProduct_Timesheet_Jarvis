@@ -6,7 +6,7 @@ import { TimeRangePicker } from '../../components/TimeRangePicker'
 import { Button, Card, ErrorNote, Loading, Pill, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { isNewProject, isSelectable } from '../../domain/projects'
-import { SLOTS_PER_DAY, SLOT_HOURS, currentSlot, timeToSlot, todayLocal } from '../../domain/time'
+import { SLOTS_PER_DAY, SLOT_HOURS, currentSlot, shownWorkSlots, timeToSlot, todayLocal } from '../../domain/time'
 import type { TaskTemplate, TimeSlot } from '../../domain/types'
 import { useAsync, useFillToViewport, useIsMobile, useMinuteClock } from '../../lib/hooks'
 import { useT } from '../../lib/i18n'
@@ -140,8 +140,8 @@ export function DailyLog() {
 
   const rows = useMemo(() => {
     if (showAll) return Array.from({ length: SLOTS_PER_DAY }, (_, i) => i)
-    const first = timeToSlot(hours.start)
-    const last = Math.max(first, timeToSlot(hours.end) - 1)
+    // from 30 minutes before work starts to 30 minutes after it ends
+    const { first, last } = shownWorkSlots(hours.start, hours.end)
     const set = new Set<number>(slots.keys())
     for (let i = first; i <= last; i++) set.add(i)
     return [...set].sort((a, b) => a - b)

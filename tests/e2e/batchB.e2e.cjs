@@ -34,7 +34,8 @@ const expect = (cond, msg) => {
       probe.remove()
       return getComputedStyle(el).backgroundColor === want
     }, cssExpr)
-  const rowBg = (hex) => `color-mix(in srgb, ${hex} 28%, white)`
+  // rows are white since 2026-11-28: the category colour is on the Project chip
+  const chipBg = (hex) => `color-mix(in srgb, ${hex} 42%, white)`
   const demoPrefs = () => page.evaluate(() => JSON.parse(localStorage.getItem('timecrumbs-demo-v1')).profiles[0].preferences)
 
   // master sheet so there are group projects
@@ -79,7 +80,7 @@ const expect = (cond, msg) => {
   await page.keyboard.press('Enter')
   const row16 = page.locator('[role="row"][data-slot="16"]')
   await page.waitForTimeout(200)
-  expect(await sameBg(row16, rowBg('#448361')), 'B5 Daily Log uses the color chosen in Projects (초록색)')
+  expect(await sameBg(row16.getByTestId('project-chip'), chipBg('#448361')), 'B5 Daily Log uses the color chosen in Projects (초록색)')
   await cell(16, 'category').click()
   await page.keyboard.press('Enter')
   const opt = page.getByRole('listbox').getByRole('option', { name: /2045--Compact Work Lamp/ })

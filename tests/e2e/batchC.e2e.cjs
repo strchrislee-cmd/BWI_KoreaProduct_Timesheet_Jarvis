@@ -64,8 +64,14 @@ const expect = (cond, msg) => {
 
   // ── 6: row height 좁게 by default; a working day fits without scrolling ──
   expect((await cell(15, 'task').evaluate((el) => el.offsetHeight)) === 30, 'default row height is 좁게 (30px)')
-  const sc = await page.getByTestId('grid-scroll').evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight }))
-  expect(sc.sh <= sc.ch + 1, `the whole 07:30–16:30 day fits on one screen at 1440×900 (content ${sc.sh}px, box ${sc.ch}px)`)
+  // since 2026-11-28 the sheet also shows 30 minutes before and after work (07:00–17:00): the work hours
+  // 07:30–16:30 still fit without scrolling, the extra last row may need a short scroll
+  const sc = await page.getByTestId('grid-scroll').evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    const last = el.querySelector('[role="row"][data-slot="32"]').getBoundingClientRect()
+    return { first: el.querySelector('[role="row"][data-slot]').dataset.slot, lastBottom: Math.round(last.bottom - box.top), ch: el.clientHeight }
+  })
+  expect(sc.first === '14' && sc.lastBottom <= sc.ch + 1, `the work hours 07:30–16:30 fit on one screen at 1440×900, the sheet starts at 07:00 (first row ${sc.first}, 16:00 row ends at ${sc.lastBottom}px, box ${sc.ch}px)`)
 
   // ── 7: Daily Log ends 16px above the window bottom (the menu is a dock now, no left navigation) ──
   const bottom = (await page.evaluate(() => window.innerHeight)) - 16

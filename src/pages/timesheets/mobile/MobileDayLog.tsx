@@ -9,7 +9,7 @@ import { SLOTS_PER_DAY, slotToTime } from '../../../domain/time'
 import { selectableWorkTypes } from '../../../domain/workTypes'
 import type { TaskTemplate } from '../../../domain/types'
 import { quickTaskName } from '../../../domain/quickTasks'
-import { chipBg, rowBg } from '../colors'
+import { chipBg } from '../colors'
 import { NONWORK_CHOICES, templateCategory } from '../grid/DailyGrid'
 import { buildChanges, cellText, effectiveSlot, isLunchDefault, type CellChange, type CellOp, type GridContext } from '../grid/gridModel'
 import { KIND_LABEL, displayName } from '../projectUi'
@@ -69,16 +69,25 @@ export function MobileDayLog({
               aria-label={`${slotToTime(i)} ${category || '비어 있음'}`}
               onClick={() => setOpen(i)}
               className={cx(
-                'relative flex w-full items-center gap-3 rounded-control border border-white/60 px-3 py-2 text-left disabled:opacity-100',
-                !s && 'bg-white/35',
+                // white rows; the colour is only on the Project chip
+                'relative flex w-full items-center gap-3 rounded-control border border-black/10 bg-white px-3 py-2 text-left disabled:opacity-100',
                 isNow && 'ring-2 ring-now',
               )}
-              style={s ? { backgroundColor: rowBg(ctx.color(s.kind, s.group_project_id)) } : undefined}
             >
               <span className={cx('w-12 shrink-0 font-mono text-[13px] font-semibold', isNow && 'text-now')}>{slotToTime(i)}</span>
               <span className="min-w-0 flex-1">
                 <span className={cx('block truncate text-sm font-semibold', !s && 'font-normal text-muted/70', lunch && 'text-muted', unmapped && 'text-[#9a3a0e]')}>
-                  {s ? (unmapped ? `⚠ ${category || '카테고리 없음'}` : category) : '—'}
+                  {s ? (
+                    unmapped ? (
+                      `⚠ ${category || '카테고리 없음'}`
+                    ) : (
+                      <span className="rounded-chip px-1.5 py-0.5" style={{ backgroundColor: chipBg(ctx.color(s.kind, s.group_project_id)) }} data-testid="project-chip">
+                        {category}
+                      </span>
+                    )
+                  ) : (
+                    '—'
+                  )}
                   {lunch && <span className="ml-1 text-xs font-normal">(기본)</span>}
                 </span>
                 {s?.work_type_id && <span className="block truncate text-xs font-semibold text-ink/70">{cellText(s, 'mid', ctx.byId, ctx.workTypeById)}</span>}
