@@ -1,16 +1,17 @@
 {
   "id": "kanban-board",
-  "title": "Daily Kanban 개편: Doing 세로 칸, Project·Type 카드와 기록, 기간 보기",
+  "title": "Daily Kanban 개편: Doing 영역 · 칸반리스트 영역, Project·Type 카드와 기록, 이동 기록, 기간 영역",
   "suite": "tests/e2e/batchY.e2e.cjs",
-  "request": "Doing 하나만 세로로 길게, 나머지는 가로로(또는 크기 조절). 가로 칸은 아주 간략한 카드, 마우스를 올리면 … → 누르면 그 업무의 가장 최근 Content. Content가 히스토리처럼 쌓이게. 모든 카드 기록 보기와 날짜별 Kanban 보기(1달 안에 DoneCheck·Done으로 가지 않고 쌓이는 일 확인). (결정) Project·Type이 같으면 한 카드, 제목은 최근 Task, 기간 버튼 그날·1주·1달·전체, 팀원은 지금 Doing과 시작·마지막 기록.",
+  "request": "(2차) Doing 하나만 세로로 길게, 나머지는 가로로. 가로 칸은 아주 간략한 카드, 누르면 그 업무의 가장 최근 Content, Content가 히스토리처럼 쌓이게. 모든 카드 기록 보기와 날짜별 Kanban 보기. Project·Type이 같으면 한 카드, 제목은 최근 Task, 팀원은 지금 Doing과 시작·마지막 기록. (3차) 왼쪽 Doing 영역 · 오른쪽 칸반리스트 영역으로 부르기. 칸반리스트 카드는 Project · Type 두 줄(카드 색은 Project 색, 아랫줄은 Type 색), 누르면 Task 목록. 끌어서 옮기기(놓일 칸에 흐린 미리보기)와 … → 이동, 옮길 때 \"이동 기록을 남기시겠습니까?\"(예: 이유 / 아니오: 시간과 전 → 후만). 기록에 Task · Content 둘 다. Wait → Hold. 지난 카드도 보기를 기간 버튼 쪽 켜고 끄는 버튼으로, 1일 · 1주 · 1달 · 달력선택(시작일을 누르면 1달 · 2달 · 3달) · 전체. 용어를 정리한 사용 설명서(도움말).",
   "criteria": [
-    "보드: 왼쪽에 Doing 세로 칸, 오른쪽에 Backlog · ToDo · Wait · DoneCheck · Done 가로 줄(작은 카드). 가운데 경계를 끌거나 화살표 키로 Doing 폭 조절, 사용자마다 저장.",
-    "카드 하나 = Project · Type 하나, 제목은 가장 최근 Task. … 를 누르면 가장 최근 Content와 날짜·시간별 Task · Content 기록, 투입 시간.",
-    "기간: 1주·1달은 그 기간에 기록되거나 옮겨진 카드(n일째), DoneCheck·Done으로 가지 않고 7일 넘으면 주황. 전체는 모든 카드. 되감기는 그날에서만.",
-    "팀원 Doing에 시작 시각과 마지막 기록, 2시간 넘게 기록이 없으면 흐리게. 카드를 옮기면 그 Project · Type의 업무 줄이 모두 옮겨짐."
+    "보드: 왼쪽 Doing 영역(세로 칸), 오른쪽 칸반리스트 영역(Backlog · ToDo · Hold · DoneCheck · Done 가로 줄). 칸반리스트 카드는 Project / Type 두 줄, 카드 색은 Project 색.",
+    "카드 하나 = Project · Type 하나. … → 이동 메뉴, 카드를 누르면 가장 최근 Task · Content와 날짜·시간별 Task · Content 기록, 투입 시간.",
+    "기간 영역: 1일 · 1주 · 1달 · 달력선택 · 전체, 지난 카드도 보기는 1일에서만. 달력선택은 시작일을 누르면 1달 · 2달 · 3달. 기간 보기는 n일째, 7일 넘게 DoneCheck · Done으로 가지 않으면 주황.",
+    "끄는 동안 놓일 칸에 흐린 미리보기, 놓으면 \"이동 기록을 남기시겠습니까?\" → 이유가 이동 기록에 남고 그 Project · Type의 업무 줄이 모두 옮겨짐.",
+    "팀원 Doing에 시작 시각과 마지막 기록, 2시간 넘게 기록이 없으면 흐리게. 도움말에 용어집과 Daily Kanban 설명."
   ],
   "date": "2026-11-28",
-  "commit": "8521463",
+  "commit": "db0ecaf",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900, 가짜 시계(10/15 · 11/17 · 2026-11-27 10:40, 팀원은 16:30), 데모 모드"
@@ -18,28 +19,28 @@
   "checks": [
     {
       "n": 1,
-      "name": "왼쪽에 Doing 세로 칸, 오른쪽에 나머지 가로 줄(작은 카드)",
-      "expected": "Doing이 왼쪽(다른 줄보다 x 작음)이고 줄들보다 키가 큼, Backlog → ToDo → Wait → Done 위에서 아래로, 줄 안의 카드 높이 ≤ 40px · Doing [8D 보고], Wait [3D 모델링]",
-      "actual": "Doing x 37 높이 382 / 줄 x 387, y 404 < 482 < 560 < 716, 작은 카드 높이 28px · Doing [8D 보고], Wait [3D 모델링]",
-      "how": "data-column 상자 위치, 작은 카드 boundingBox, 칸별 제목",
+      "name": "왼쪽 Doing 영역, 오른쪽 칸반리스트 영역(Project / Type 두 줄 카드, Project 색)",
+      "expected": "Doing 영역이 왼쪽이고 더 김, Backlog → ToDo → Hold → Done 위에서 아래로, 칸반리스트 카드: 첫 줄 Project '⚠ 설계', 둘째 줄 'Type 없음', 왼쪽 띠에 Project 색, Task(3D 모델링)는 카드에 안 보이고 data-title에 · Doing [8D 보고], Hold [3D 모델링] · 칸 이름 Hold",
+      "actual": "Doing x 37 높이 503 / 줄 x 387, y 404 < 506 < 608 < 813, 카드 높이 53px, '⚠ 설계 Type 없음', 띠 rgb(242, 107, 42) · Doing [8D 보고], Hold [3D 모델링] · 칸 이름 'Hold'",
+      "how": "data-column 상자 위치, card-project / card-type 글자, border-left 색, data-title, 칸 제목",
       "pass": true,
       "shot": 1
     },
     {
       "n": 2,
-      "name": "카드 하나 = Project·Type 하나, 제목은 최근 Task, … 에 가장 최근 Content와 기록",
-      "expected": "저장된 업무 줄 [3D 모델링, 도면검토] → 카드 하나 '3D 모델링', 마우스를 올리면 … 보임 → 가장 최근 Content '형상 수정', 기록 [11/27 09:00–10:00 3D 모델링 형상 수정, 11/17 09:00–09:30 도면검토 1차 검토], 1.5시간",
-      "actual": "업무 줄 [3D 모델링,도면검토] · … 불투명도 1 · 제목 '3D 모델링', 최근 '형상 수정', 1.5시간, 기록 [11/27 09:00–10:00 3D 모델링 형상 수정 / 11/17 09:00–09:30 도면검토 1차 검토]",
-      "how": "kanbanCards(설계) description, hover 후 Options 버튼 opacity, card-detail 의 제목·최근 Content·history-entry",
+      "name": "카드 하나 = Project·Type 하나, … → 이동 메뉴, 카드를 누르면 Task 목록(가장 최근 Task · Content와 기록)",
+      "expected": "저장된 업무 줄 [3D 모델링, 도면검토] → 카드 하나, 마우스를 올리면 … 보임, … 메뉴 [→ Backlog, → ToDo, → DoneCheck, → Done, → Doing, 기록 보기, 카드 삭제] → 카드를 누르면 제목 '3D 모델링', 가장 최근 '3D 모델링 · 형상 수정', 기록 [11/27 09:00–10:00 3D 모델링 형상 수정, 11/17 09:00–09:30 도면검토 1차 검토], 1.5시간",
+      "actual": "업무 줄 [3D 모델링,도면검토] · … 불투명도 1, 메뉴 [→ Backlog,→ ToDo,→ DoneCheck,→ Done,→ Doing,기록 보기,카드 삭제] · 제목 '3D 모델링', 최근 '3D 모델링 · 형상 수정', 1.5시간, 기록 [11/27 09:00–10:00 3D 모델링 형상 수정 / 11/17 09:00–09:30 도면검토 1차 검토]",
+      "how": "kanbanCards(설계) description, hover 후 Options 버튼 opacity, … 메뉴 항목, card-detail 의 제목·최근 Task · Content·history-entry",
       "pass": true,
-      "shot": 2
+      "shot": 3
     },
     {
       "n": 3,
-      "name": "기간 보기: 1주 · 1달 · 전체, n일째와 오래 머문 카드 주황",
-      "expected": "1주: Doing [8D 보고:1일째], Wait [3D 모델링:1일째], 되감기 없음 / 1달: Wait [3D 모델링:11일째!(주황)] / 전체: Wait [3D 모델링:11일째!(처음 만든 11/17부터), 견적 요청:44일째!]",
-      "actual": "1주: Doing [8D 보고:1일째], Wait [3D 모델링:1일째], 되감기 0개 / 1달: Doing [8D 보고:1일째], Wait [3D 모델링:11일째!] / 전체: Wait [3D 모델링:11일째!,견적 요청:44일째!]",
-      "how": "Board period 버튼, 카드 제목:age(data-testid=age) + data-stale(!), Replay time 수",
+      "name": "기간 영역: 1일 · 1주 · 1달 · 달력선택 · 전체, n일째와 오래 머문 카드 주황",
+      "expected": "1주: Doing [8D 보고:1일째], Hold [3D 모델링:1일째], 되감기 없음 / 1달: Hold [3D 모델링:11일째!(주황)] / 전체: Hold [3D 모델링:11일째!(처음 만든 11/17부터), 견적 요청:44일째!] / 달력선택 → 시작일 누르고 2달: 2026-09-27 ~ 2026-11-27, Hold에 견적 요청:44일째! 포함, 지난 카드도 보기는 꺼짐(1일에서만)",
+      "actual": "1주: Doing [8D 보고:1일째], Hold [3D 모델링:1일째], 되감기 0개 / 1달: Doing [8D 보고:1일째], Hold [3D 모델링:11일째!] / 전체: Hold [3D 모델링:11일째!,견적 요청:44일째!] / 달력선택 2026-09-27 ~ 2026-11-27, Hold [3D 모델링:11일째!,견적 요청:44일째!], 지난 카드도 보기 비활성 true",
+      "how": "Board period 버튼, 카드 제목:age(data-testid=age) + data-stale(!), Replay time 수, Period start/end, Quick start 2달",
       "pass": true,
       "shot": null
     },
@@ -54,10 +55,10 @@
     },
     {
       "n": 5,
-      "name": "카드를 끌어 옮기면 그 Project·Type의 업무 줄이 모두 옮겨짐",
-      "expected": "Wait의 '3D 모델링'을 Done으로 → Done [3D 모델링], 저장된 줄 [3D 모델링:done, 도면검토:done]",
-      "actual": "Done [3D 모델링], 줄 [3D 모델링:done,도면검토:done]",
-      "how": "dragTo(done), 칸 제목, kanbanCards(설계) status",
+      "name": "끌어 옮기기: 흐린 미리보기 → 놓으면 이동 이유를 묻고, 이유가 이동 기록에 남음 (그 Project·Type 줄 모두)",
+      "expected": "Done 칸에 미리보기 1개 → 'Hold → Done' 묻는 창 → 이유 '고객 확인 완료' → Done [3D 모델링], 줄 [3D 모델링:done, 도면검토:done], 이동 기록 2건 모두 이유, 기록 창 맨 위 'Hold → Done 이유: 고객 확인 완료'",
+      "actual": "미리보기 1개 · 창 '이동 기록을 남기시겠습니까? ⚠ 설계 · 3D 모델링 Hold → Done · 10:40 아니오: 이유 없이…' · Done [3D 모델링], 줄 [3D 모델링:done,도면검토:done], 이동 [wait→done:고객 확인 완료,wait→done:고객 확인 완료] · 기록 창 '11/27 10:40 Hold → Done 이유: 고객 확인 완료'",
+      "how": "mouse down/move/up 으로 끌기, drop-preview, 이동 이유 창, kanbanCards status, kanbanMoves note, move-entry",
       "pass": true,
       "shot": null
     },
@@ -68,10 +69,19 @@
       "actual": "[나 10:00부터 [stale] / 서지아 13:00부터 · 마지막 기록 30분 전 / 한서윤 10:30부터 · 마지막 기록 2시간 30분 전 (2시간 넘게 기록 없음) [stale]] · 흐린 카드 [일정 검토]",
       "how": "Doing 칸 presence 줄, data-stale, opacity-60 카드",
       "pass": true,
-      "shot": 5
+      "shot": 10
     },
     {
       "n": 7,
+      "name": "도움말(사용 설명서): 보드의 도움말 링크 → Daily Kanban 부분, 용어집에 Doing 영역 · 칸반리스트 영역 · 기간 영역 · Hold",
+      "expected": "/help#daily-kanban 으로 열리고 그 제목이 화면 위쪽, 용어집에 'Doing 영역', '칸반리스트 영역', '기간 영역', 'Hold', Dock에도 도움말",
+      "actual": "/help#daily-kanban, 제목 'Daily Kanban' y 96px, 용어집 Doing 영역 · 칸반리스트 영역 · 기간 영역 · Hold, 도움말 링크 1개",
+      "how": "Daily Kanban 머리글의 도움말 링크, #daily-kanban 위치, #glossary 표 글자",
+      "pass": true,
+      "shot": 11
+    },
+    {
+      "n": 8,
       "name": "페이지 오류 없음",
       "expected": "0건",
       "actual": "0건",
@@ -86,15 +96,15 @@
       "file": "shot-01.jpg",
       "width": 1440,
       "height": 900,
-      "caption": "왼쪽 Doing 세로 칸, 오른쪽 가로 줄의 작은 카드 (Project·Type 하나에 카드 하나)",
+      "caption": "왼쪽 Doing 영역, 오른쪽 칸반리스트 영역: 카드는 Project / Type 두 줄, Project 색",
       "marks": [
         {
           "n": 1,
-          "label": "Doing"
+          "label": "Doing 영역"
         },
         {
-          "n": 2,
-          "label": "설계 카드 하나"
+          "n": 1,
+          "label": "칸반리스트 영역 (Hold)"
         }
       ]
     },
@@ -103,11 +113,24 @@
       "file": "shot-02.jpg",
       "width": 1440,
       "height": 900,
-      "caption": "… 를 누르면: 가장 최근 Content와 날짜·시간별 Task·Content 기록 (같은 Project·Type의 다른 Task도 한 카드에)",
+      "caption": "… → 이동 메뉴 (Backlog · ToDo · DoneCheck · Done · Doing), 기록 보기, 카드 삭제",
       "marks": [
         {
           "n": 2,
-          "label": "최근 Content"
+          "label": "… → 이동"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "file": "shot-03.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "카드를 누르면: 가장 최근 기록(Task · Content)과 날짜·시간별 Task · Content 기록 (같은 Project·Type의 다른 Task도 한 카드에)",
+      "marks": [
+        {
+          "n": 2,
+          "label": "최근 Task · Content"
         },
         {
           "n": 2,
@@ -116,8 +139,8 @@
       ]
     },
     {
-      "id": 3,
-      "file": "shot-03.jpg",
+      "id": 4,
+      "file": "shot-04.jpg",
       "width": 1440,
       "height": 900,
       "caption": "1달: 그 기간에 움직인 카드, n일째 · 7일 넘게 DoneCheck·Done으로 가지 않은 카드는 주황",
@@ -129,8 +152,8 @@
       ]
     },
     {
-      "id": 4,
-      "file": "shot-04.jpg",
+      "id": 5,
+      "file": "shot-05.jpg",
       "width": 1440,
       "height": 900,
       "caption": "전체: 모든 카드 기록 (10/15에 만든 견적 요청도)",
@@ -142,8 +165,64 @@
       ]
     },
     {
-      "id": 5,
-      "file": "shot-05.jpg",
+      "id": 6,
+      "file": "shot-06.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "달력선택: 시작일을 누르면 1달 · 2달 · 3달, 그 기간에 움직인 카드",
+      "marks": [
+        {
+          "n": 3,
+          "label": "달력선택"
+        },
+        {
+          "n": 3,
+          "label": "기간 영역"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "file": "shot-07.jpg",
+      "width": 1440,
+      "height": 1400,
+      "caption": "끄는 동안 놓일 칸(Done)에 흐린 미리보기",
+      "marks": [
+        {
+          "n": 5,
+          "label": "미리보기"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "file": "shot-08.jpg",
+      "width": 1440,
+      "height": 1400,
+      "caption": "놓으면: 이동 기록을 남기시겠습니까? (예: 이유와 함께 / 아니오: 시간과 전 → 후만)",
+      "marks": [
+        {
+          "n": 5,
+          "label": "이동 이유"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "file": "shot-09.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "카드 기록 창의 이동 기록: 시간 · 전 → 후 · 이유",
+      "marks": [
+        {
+          "n": 5,
+          "label": "이동 기록"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "file": "shot-10.jpg",
       "width": 1440,
       "height": 900,
       "caption": "팀원 Doing: 언제부터·마지막 기록, 2시간 넘게 기록이 없으면 흐리게",
@@ -153,8 +232,21 @@
           "label": "시작·마지막 기록"
         }
       ]
+    },
+    {
+      "id": 11,
+      "file": "shot-11.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "도움말: 사용 설명서의 Daily Kanban 부분 (용어는 화면과 같이 고침)",
+      "marks": [
+        {
+          "n": 7,
+          "label": "설명서"
+        }
+      ]
     }
   ],
-  "passed": 7,
-  "total": 7
+  "passed": 8,
+  "total": 8
 }

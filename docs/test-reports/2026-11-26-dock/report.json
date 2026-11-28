@@ -11,7 +11,7 @@
     "휴대폰은 하단 탭 바를 쓰고 Dock이 없다."
   ],
   "date": "2026-11-26",
-  "commit": "873f7ac",
+  "commit": "db0ecaf",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900 (휴대폰 390×844)"
@@ -64,10 +64,10 @@
     },
     {
       "n": 6,
-      "name": "Home · Timesheets · Admin · Settings, 앱 이름과 사용자",
-      "expected": "아이콘 4개 + TeamEmbedded",
-      "actual": "아이콘 4개 + TeamEmbedded",
-      "how": "links === 4 && text 에 'TeamEmbedded'",
+      "name": "Home · Timesheets · Admin · Settings · 도움말, 앱 이름과 사용자",
+      "expected": "아이콘 5개 + TeamEmbedded",
+      "actual": "아이콘 5개 + TeamEmbedded",
+      "how": "links === 5 && text 에 'TeamEmbedded'",
       "pass": true,
       "shot": null
     },
