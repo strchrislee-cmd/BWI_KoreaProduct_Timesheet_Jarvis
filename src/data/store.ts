@@ -166,5 +166,6 @@ export interface Backup {
   app: 'TeamEmbedded'
   mode: 'demo' | 'supabase'
   exported_at: string
-  tables: Record<string, unknown[]>
+  /** table → its records (demo backups also hold the browser's single saved values) */
+  tables: Record<string, unknown>
 }

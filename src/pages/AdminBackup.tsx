@@ -22,7 +22,8 @@ export function AdminBackup() {
       const backup = await store.exportBackup()
       const name = `teamembedded-backup-${todayLocal()}.json`
       downloadBlob(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }), name)
-      const rows = Object.values(backup.tables).reduce((n, t) => n + t.length, 0)
+      // demo backups also hold single values (settings, empty ones as null): count only lists of records
+      const rows = Object.values(backup.tables).reduce((n: number, t) => n + (Array.isArray(t) ? t.length : 0), 0)
       setDone(`${name} · 표 ${Object.keys(backup.tables).length}개 · ${rows}줄`)
     } catch (e) {
       setError(e as Error)

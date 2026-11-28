@@ -104,7 +104,9 @@ const expect = (cond, msg) => {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'm_01_daily.png') })
 
   // ── other pages via the tab bar ──────────────────────────────────────────
-  await tabbar.getByRole('link', { name: 'Settings' }).tap()
+  // Settings is under 더보기 on the phone tab bar since 2026-11-28
+  await tabbar.getByRole('button', { name: 'More' }).tap()
+  await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: 'Settings' }).tap()
   await page.getByRole('heading', { name: 'Settings' }).waitFor()
   expect(await noHScroll(), 'Settings fits the phone width')
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'm_03_settings.png') })

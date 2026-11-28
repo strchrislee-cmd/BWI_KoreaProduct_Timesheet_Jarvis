@@ -66,7 +66,7 @@ const expect = (cond, msg) => {
   expect((await start.inputValue()) === '08:00' && (await end.inputValue()) === '18:30', 'day hours persist after reload')
 
   await page.getByLabel('Next day').click()
-  await page.waitForFunction(() => document.querySelector('[aria-label="Start time"]').value === '07:30')
+  await page.waitForFunction(() => document.querySelector('[aria-label="Start time"]')?.value === '07:30')
   expect((await end.inputValue()) === '16:30', 'other days keep the default hours')
 
   // Settings default
@@ -76,10 +76,11 @@ const expect = (cond, msg) => {
   await page.getByRole('button', { name: 'Save profile' }).click()
   await page.getByRole('status').filter({ hasText: 'Profile saved' }).waitFor()
   await page.goto(BASE + '/timesheets?date=2026-11-20')
-  await page.waitForFunction(() => document.querySelector('[aria-label="Start time"]').value === '09:00')
+  // the old address redirects first (2026-11-28), so wait for the field to appear
+  await page.waitForFunction(() => document.querySelector('[aria-label="Start time"]')?.value === '09:00')
   expect((await end.inputValue()) === '18:00', 'new days use the saved default 09:00 → 18:00')
   await page.goto(BASE + '/timesheets?date=2026-11-16')
-  await page.waitForFunction(() => document.querySelector('[aria-label="Start time"]').value === '08:00')
+  await page.waitForFunction(() => document.querySelector('[aria-label="Start time"]')?.value === '08:00')
   ok('a day with its own hours keeps them after the default changes')
 
   // ── category colors ──────────────────────────────────────────────────────

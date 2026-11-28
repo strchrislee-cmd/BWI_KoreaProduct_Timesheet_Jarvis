@@ -192,7 +192,7 @@ export class LocalStore implements DataStore {
 
   async exportBackup(): Promise<Backup> {
     // demo mode: everything saved in this browser
-    const tables = JSON.parse(JSON.stringify(this.state)) as Record<string, unknown[]>
+    const tables = JSON.parse(JSON.stringify(this.state)) as Record<string, unknown>
     return { app: 'TeamEmbedded', mode: this.mode, exported_at: new Date().toISOString(), tables }
   }
 

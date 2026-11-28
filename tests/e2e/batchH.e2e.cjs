@@ -54,7 +54,8 @@ async function master(file, names) {
   await page.getByRole('status').filter({ hasText: 'baseline' }).waitFor()
 
   // ── Daily Log: English labels + No in the dropdown ─────────────────────────
-  await page.getByRole('link', { name: 'Daily Log' }).click()
+  // Daily Log is in another menu group than Projects since 2026-11-28 (Dock → 내 업무)
+  await page.goto(BASE + '/work' + new URL(page.url()).search)
   const heads = (await page.locator('[role="grid"] > div').first().innerText()).replace(/\s+/g, ' ').trim()
   expect(heads === 'Time Project Type Task Content', `English headers: ${heads}`)
   await cell(17, 'category').click()
@@ -83,7 +84,7 @@ async function master(file, names) {
   expect((await rows()).find((x) => x.name === firstCo.name).no === firstCo.no, `a CO-WORK row cannot jump into RND (stays No ${firstCo.no}, with a note)`)
 
   // the dropdown's 번호순 follows
-  await page.getByRole('link', { name: 'Daily Log' }).click()
+  await page.goto(BASE + '/work' + new URL(page.url()).search) // Daily Log is in another menu group than Projects
   await cell(17, 'category').click()
   await page.keyboard.press('Enter')
   await page.getByLabel('Sort options').click()

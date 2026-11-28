@@ -40,7 +40,8 @@ const PURPLE = 'rgb(144, 101, 176)'
   await page.getByTestId('group-project').waitFor()
   const heads = await page.locator('thead th').allInnerTexts()
   const groups = await page.locator('tbody tr[data-testid^="group-"]').allInnerTexts()
-  expect(!heads.includes('Kind') && groups.length === 3, `Project mapping is grouped by 대분류 (no Kind column): ${groups.map((g) => g.replace(/\s+/g, ' ')).join(' | ')}`)
+  // since 2026-11-28 the Daily Log's NON-WORK items (점심 · 휴식 · 퇴근) are the last group
+  expect(!heads.includes('Kind') && groups.length === 4 && groups[3].includes('NON-WORK'), `Project mapping is grouped by 대분류 (no Kind column), NON-WORK last: ${groups.map((g) => g.replace(/\s+/g, ' ')).join(' | ')}`)
   expect(['PROJECT RND', 'PROJECT CO-WORK', 'PROJECT NON-RND'].every((n, i) => groups[i].includes(n)), '대분류 names: PROJECT RND / PROJECT CO-WORK / PROJECT NON-RND')
   const filters = await page.getByRole('button', { name: /^PROJECT / }).allInnerTexts()
   expect(filters.length === 3, `filter buttons use the 대분류 names (${filters.join(', ')})`)

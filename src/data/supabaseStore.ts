@@ -83,7 +83,7 @@ export class SupabaseStore implements DataStore {
   }
 
   async exportBackup(): Promise<Backup> {
-    const tables: Record<string, unknown[]> = {}
+    const tables: Record<string, unknown> = {}
     for (const table of BACKUP_TABLES) {
       const rows: unknown[] = []
       // 1000 rows per request (the API's limit)

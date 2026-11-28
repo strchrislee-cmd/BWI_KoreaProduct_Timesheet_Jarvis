@@ -133,7 +133,7 @@ const report = createReport({
   const at58 = await rowBg()
   await page.goto(BASE + '/settings')
   await page.getByLabel('Panel opacity').fill('90')
-  await page.waitForTimeout(300)
+  await page.waitForTimeout(800) // the slider saves 400 ms after the last change
   await page.goto(BASE + `/work?date=${DAY}`)
   await page.locator('[role="row"][data-slot="16"]').waitFor()
   const at90 = await rowBg()
@@ -146,7 +146,7 @@ const report = createReport({
   })
   await page.goto(BASE + '/settings')
   await page.getByLabel('Panel opacity').fill('58')
-  await page.waitForTimeout(300)
+  await page.waitForTimeout(800)
   await page.goto(BASE + `/work?date=${DAY}`)
   await page.locator('[role="row"][data-slot="24"]').waitFor()
   await page.mouse.move(700, 10)
