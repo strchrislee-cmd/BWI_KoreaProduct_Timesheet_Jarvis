@@ -28,11 +28,12 @@ import { WORK_TYPE_GRAY, workTypeNameProblem } from '../domain/workTypes'
 import { BACKUP_TABLES, type Backup, type DataStore } from './store'
 import type { ProjectImportPlan } from '../domain/projectFile'
 import { defaultNonworkItems, nonworkNameProblem, sortNonwork, type NonworkItem } from '../domain/nonwork'
+import { idCodeProblem } from '../domain/taskIds'
 
 type Result<T> = { data: T | null; error: { message: string } | null }
 
 /** manager / team arrive with migration 0013; until then a profile has neither */
-const withOrg = (p: Profile): Profile => ({ ...p, manager_id: p.manager_id ?? null, team: p.team ?? '' })
+const withOrg = (p: Profile): Profile => ({ ...p, manager_id: p.manager_id ?? null, team: p.team ?? '', job_title: p.job_title ?? '' })
 
 function must<T>(res: Result<T>): T {
   if (res.error) throw new Error(res.error.message)
@@ -120,10 +121,18 @@ export class SupabaseStore implements DataStore {
   }
 
   async listProjects() {
-    // owner_id comes with 0016; before it is run, read without it
-    const res = await this.sb.from('group_projects').select(`${PROJECT_COLUMNS}, owner_id`)
-    if (res.error && /owner_id/.test(res.error.message)) return must<GroupProject[]>(await this.sb.from('group_projects').select(PROJECT_COLUMNS))
-    return must<GroupProject[]>(res as unknown as Result<GroupProject[]>)
+    // owner_id comes with 0016 and id_code with 0019; before they are run, read without them
+    const read = async (extra: string) => (await this.sb.from('group_projects').select(`${PROJECT_COLUMNS}${extra}`)) as unknown as Result<GroupProject[]>
+    let res = await read(', owner_id, id_code')
+    if (res.error && /id_code/.test(res.error.message)) res = await read(', owner_id')
+    if (res.error && /owner_id/.test(res.error.message)) res = await read('')
+    return must<GroupProject[]>(res)
+  }
+  async setProjectIdCode(projectId: string, code: string) {
+    const c = code.trim().toUpperCase()
+    const problem = idCodeProblem(c, await this.listProjects(), projectId)
+    if (problem) throw new Error(problem)
+    must(await this.sb.from('group_projects').update({ id_code: c }).eq('id', projectId))
   }
   async listAliases() {
     return must<ProjectAlias[]>(await this.sb.from('project_aliases').select('id, group_project_id, alias, created_by, user_id'))
@@ -316,7 +325,8 @@ export class SupabaseStore implements DataStore {
   private async kanbanBy(column: 'user_id' | 'group_project_id', value: string) {
     const cols = 'id, user_id, group_project_id, label, work_type_id, description, status, sort_order, created_at, updated_at, done_at'
     const read = async (select: string) => (await this.sb.from('kanban_cards').select(select).eq(column, value).order('sort_order')) as unknown as Result<KanbanCard[]>
-    const res = await read(`${cols}, task_no`)
+    let res = await read(`${cols}, task_no, project_no`)
+    if (res.error && /project_no/.test(res.error.message)) res = await read(`${cols}, task_no`)
     if (res.error && /task_no/.test(res.error.message)) return must(await read(cols))
     return must(res)
   }
@@ -326,6 +336,11 @@ export class SupabaseStore implements DataStore {
 
   async listKanban(userId: string) {
     return this.kanbanBy('user_id', userId)
+  }
+  async renameTask(cardId: string, description: string) {
+    const res = await this.sb.rpc('rename_task', { p_card: cardId, p_description: description })
+    if (res.error && /rename_task/.test(res.error.message)) throw new Error('Task 이름 바꾸기는 DB 변경 0019를 실행한 뒤에 쓸 수 있습니다.')
+    return must<string>(res)
   }
   async addKanbanCard(card: KanbanTask & { user_id: string; status: KanbanStatus; sort_order: number }, reason: MoveReason) {
     const done_at = card.status === 'done' ? new Date().toISOString() : null

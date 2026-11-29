@@ -722,3 +722,16 @@ select set_config('request.jwt.claims', '{"role":"anon"}', false);
 select pg_temp.expect_error($$select rename_task('00000000-0000-0000-0000-0000000000a2', 'x')$$, 'anon cannot rename tasks');
 select set_config('request.jwt.claims', '', false);
 reset role;
+
+-- ── 0019 직책 (job title): admins write it, everyone reads it ──
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check(pg_temp.affected($$update profiles set job_title = 'PM' where id = '00000000-0000-0000-0000-00000000000c'$$) = 1, 'admins write a job title');
+select pg_temp.expect_error($$update profiles set job_title = repeat('가', 61) where id = '00000000-0000-0000-0000-00000000000c'$$, 'a job title is 60 characters at most');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+select pg_temp.expect_error($$update profiles set job_title = '팀장' where id = '00000000-0000-0000-0000-00000000000c'$$, 'members cannot change their own job title');
+select pg_temp.check((select job_title from profiles where id = '00000000-0000-0000-0000-00000000000c') = 'PM', 'everyone reads the job title');
+select pg_temp.check(pg_temp.affected($$update profiles set name = name where id = '00000000-0000-0000-0000-00000000000c'$$) = 1, 'members still edit their own profile otherwise');
+reset role;

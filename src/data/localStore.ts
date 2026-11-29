@@ -26,6 +26,7 @@ import type {
 import type { Backup, DataStore } from './store'
 import type { ProjectImportPlan } from '../domain/projectFile'
 import { defaultNonworkItems, nonworkNameProblem, sortNonwork, type NonworkItem } from '../domain/nonwork'
+import { defaultIdCode, idCodeProblem, uniqueIdCode } from '../domain/taskIds'
 
 // Demo mode: same behaviour as the Supabase schema, persisted in localStorage.
 const KEY = 'timecrumbs-demo-v1'
@@ -133,6 +134,24 @@ function seed(): DemoState {
   }
 }
 
+/** as the 0019 triggers: every project gets an ID code, every task row a number within its project */
+function giveIds(s: DemoState) {
+  const taken = new Set(s.projects.flatMap((p) => (p.id_code ? [p.id_code] : [])))
+  for (const p of [...s.projects].sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at))) {
+    if (p.id_code) continue
+    p.id_code = uniqueIdCode(defaultIdCode(p), taken)
+    taken.add(p.id_code)
+  }
+  const last = new Map<string, number>()
+  for (const c of s.kanbanCards) if (c.project_no) last.set(c.group_project_id ?? '', Math.max(last.get(c.group_project_id ?? '') ?? 0, c.project_no))
+  for (const c of [...s.kanbanCards].sort((a, b) => (a.task_no ?? 0) - (b.task_no ?? 0) || a.created_at.localeCompare(b.created_at))) {
+    if (c.project_no) continue
+    const k = c.group_project_id ?? ''
+    c.project_no = (last.get(k) ?? 0) + 1
+    last.set(k, c.project_no)
+  }
+}
+
 function seedWorkTypes(): WorkType[] {
   return DEFAULT_WORK_TYPES.map((w, i) => ({ id: uid(), name: w.name, sort_order: i + 1, color: w.color, hidden: false, created_at: new Date().toISOString() }))
 }
@@ -183,6 +202,8 @@ export class LocalStore implements DataStore {
     }
     // Task IDs (0017) for task rows saved before them, in the order they were made
     for (const c of [...this.state.kanbanCards].sort((a, b) => a.created_at.localeCompare(b.created_at))) if (!c.task_no) c.task_no = this.state.nextTaskNo++
+    // project ID codes and numbers within each project (0019)
+    giveIds(this.state)
     this.persist()
     if (legacy !== null) localStorage.removeItem(LEGACY_KEY) // moved to the new key above
   }
@@ -193,6 +214,7 @@ export class LocalStore implements DataStore {
 
   private mutate(fn: (s: DemoState) => void) {
     fn(this.state)
+    giveIds(this.state)
     this.persist()
   }
 
@@ -679,6 +701,36 @@ export class LocalStore implements DataStore {
   async listKanbanMoves(userId: string, since: string) {
     if (!this.canRead(userId)) return []
     return this.state.kanbanMoves.filter((m) => m.user_id === userId && m.moved_at >= since).map((m) => ({ ...m, note: m.note ?? '' }))
+  }
+  async setProjectIdCode(projectId: string, code: string) {
+    if (this.me().role !== 'admin') throw new Error('관리자만 ID 코드를 바꿉니다')
+    const c = code.trim().toUpperCase()
+    const problem = idCodeProblem(c, this.state.projects, projectId)
+    if (problem) throw new Error(problem)
+    this.mutate((s) => (s.projects.find((p) => p.id === projectId)!.id_code = c))
+  }
+  async renameTask(cardId: string, description: string) {
+    // the same steps as rename_task() in 0019
+    const v = description.trim()
+    if (!v) throw new Error('Task 이름을 입력하세요')
+    if (v.length > 500) throw new Error('Task 이름은 500자까지입니다')
+    const r = this.state.kanbanCards.find((c) => c.id === cardId)
+    if (!r || r.user_id !== DEMO_USER_ID) throw new Error('only your own tasks are renamed')
+    if (r.description.trim() === v) return r.id
+    const sameCard = (x: { group_project_id: string | null; label: string; work_type_id?: string | null }) =>
+      x.group_project_id === r.group_project_id && (r.group_project_id !== null || x.label.trim() === r.label.trim()) && (x.work_type_id ?? null) === (r.work_type_id ?? null)
+    const target = this.state.kanbanCards.find((c) => c.user_id === r.user_id && c.id !== r.id && sameCard(c) && c.description.trim() === v)
+    this.mutate((s) => {
+      for (const sl of s.slots) if (sl.user_id === r.user_id && sl.kind === 'work' && sameCard(sl) && sl.description.trim() === r.description.trim()) sl.description = v
+      const now = new Date().toISOString()
+      if (!target) return void Object.assign(s.kanbanCards.find((c) => c.id === r.id)!, { description: v, updated_at: now })
+      for (const m of s.kanbanMoves) if (m.card_id === r.id) m.card_id = target.id
+      for (const q of s.workRequests) if (q.card_id === r.id) q.card_id = target.id
+      const t = s.kanbanCards.find((c) => c.id === target.id)!
+      Object.assign(t, { status: r.status === 'doing' ? 'doing' : t.status, updated_at: now })
+      s.kanbanCards = s.kanbanCards.filter((c) => c.id !== r.id)
+    })
+    return target?.id ?? r.id
   }
   async setProjectOwner(projectId: string, ownerId: string | null) {
     if (this.me().role !== 'admin') throw new Error('only admins choose a project owner')

@@ -8,6 +8,7 @@ import { downloadBlob } from '../../lib/files'
 import { useAsync } from '../../lib/hooks'
 import { displayName } from './projectUi'
 import { useTimesheets } from './TimesheetsLayout'
+import { taskIdText } from '../../domain/taskIds'
 
 /**
  * 주간 보고 초안 (2단계): the week of the date at the top, for you or everyone you can see — written by
@@ -44,6 +45,7 @@ export function WeeklyReportPage() {
       people: people.map((p) => ({ id: p.id, name: p.name })),
       ...data.data,
       projectName: (id, label) => (id && byId.get(id) ? displayName(byId.get(id)!) : label ? `⚠ ${label}` : ''),
+      taskId: (c) => taskIdText(c, byId),
       localDay: (iso) => todayLocal(new Date(iso)),
     })
   }, [data.data, monday, date, projects, ids])

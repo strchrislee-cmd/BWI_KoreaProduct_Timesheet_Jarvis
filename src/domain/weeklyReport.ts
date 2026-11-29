@@ -18,6 +18,8 @@ export interface ReportInput {
   moves: KanbanMove[]
   requests: WorkRequest[]
   projectName: (id: string | null, label: string) => string
+  /** a task row's Task ID (CODE-0003); default: the old T-0012 */
+  taskId?: (card: KanbanCard) => string
   localDay?: (iso: string) => string
 }
 
@@ -25,6 +27,7 @@ const h = (n: number) => `${Math.round(n * 10) / 10}h`
 const mmdd = (d: string) => d.slice(5).replace('-', '/')
 
 export function weeklyReport(i: ReportInput): string {
+  const idOf = i.taskId ?? ((c: KanbanCard) => taskIdLabel(c.task_no))
   const sunday = addDays(i.monday, 6)
   const day = i.localDay ?? ((iso: string) => iso.slice(0, 10))
   const inWeek = (d: string) => d >= i.monday && d <= sunday
@@ -53,7 +56,7 @@ export function weeklyReport(i: ReportInput): string {
     const done = i.moves.filter((m) => m.user_id === p.id && m.to_status === 'done' && inWeek(day(m.moved_at)))
     const doneTasks = [...new Map(done.map((m) => [m.card_id, m])).values()].map((m) => {
       const c = cardById.get(m.card_id)
-      return c ? `- ${c.description.trim() || '(내용 없음)'}${c.task_no ? ` (${taskIdLabel(c.task_no)})` : ''} · ${mmdd(day(m.moved_at))}` : null
+      return c ? `- ${c.description.trim() || '(내용 없음)'}${idOf(c) ? ` (${idOf(c)})` : ''} · ${mmdd(day(m.moved_at))}` : null
     })
     if (doneTasks.some(Boolean)) out.push('### 끝낸 일', ...(doneTasks.filter(Boolean) as string[]))
     // requests the person got, still going or finished this week
@@ -63,7 +66,7 @@ export function weeklyReport(i: ReportInput): string {
       for (const r of reqs) {
         const card = r.card_id ? cardById.get(r.card_id) : undefined
         const budget = r.budget_hours ? `예산 ${h(r.budget_hours)} · 실제 ${h(actualHours(r, i.slots, day))}` : `실제 ${h(actualHours(r, i.slots, day))}`
-        out.push(`- [${PRIORITY_LABEL[r.priority]}] ${card?.task_no ? `${taskIdLabel(card.task_no)} ` : ''}${r.task} · ${budget} · ${STATUS_LABEL[r.status]}`)
+        out.push(`- [${PRIORITY_LABEL[r.priority]}] ${card && idOf(card) ? `${idOf(card)} ` : ''}${r.task} · ${budget} · ${STATUS_LABEL[r.status]}`)
       }
     }
     const stuck = stuckCards(i.cards.filter((c) => c.user_id === p.id), i.today, day)

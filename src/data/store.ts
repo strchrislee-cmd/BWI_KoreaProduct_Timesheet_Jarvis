@@ -151,6 +151,13 @@ export interface DataStore {
   deleteInvitation(id: string): Promise<void>
   // 1단계 프로젝트 허브 (0016): owner chosen by admins; links anyone adds (the adder, owner or an admin removes)
   setProjectOwner(projectId: string, ownerId: string | null): Promise<void>
+  /** admins (0019): the project's Task ID code, 2–6 capital letters or digits, unique */
+  setProjectIdCode(projectId: string, code: string): Promise<void>
+  /**
+   * (0019) rename my task row and my Daily Log half hours with the same Project · Type · Task; when
+   * the new name is already a task of the same Project · Type, the two become one. Returns the row kept.
+   */
+  renameTask(cardId: string, description: string): Promise<string>
   listProjectLinks(): Promise<ProjectLink[]>
   addProjectLink(link: { project_id: string; url: string; title: string }): Promise<void>
   deleteProjectLink(id: string): Promise<void>

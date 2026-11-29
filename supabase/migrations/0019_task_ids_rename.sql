@@ -1,6 +1,6 @@
--- 2026-11-29 · Task ID = project code + number within the project (ANDO-0003), and renaming a task
--- (also in the Daily Log; merged into a task of the same name). Run once in the Supabase SQL Editor;
--- safe to run again.
+-- 2026-11-29 · Task ID = project code + number within the project (ANDO-0003), renaming a task
+-- (also in the Daily Log; merged into a task of the same name), and 직책 (job title) in the Org Chart.
+-- Run once in the Supabase SQL Editor; safe to run again.
 
 -- ── 1) each project's ID code: 2–6 capital letters or digits, unique; admins change it in Mapping ──
 alter table public.group_projects add column if not exists id_code text;
@@ -147,3 +147,46 @@ end $$;
 revoke all on function public.rename_task(uuid, text) from public, anon;
 grant execute on function public.rename_task(uuid, text) to authenticated;
 revoke all on function public.unique_id_code(text, uuid) from public, anon;
+
+-- ── 4) 직책 (job title) in the Org Chart: free text next to the team; admins write it, everyone sees it ──
+alter table public.profiles add column if not exists job_title text not null default '';
+do $$ begin
+  alter table public.profiles add constraint profiles_job_title_length check (char_length(job_title) <= 60);
+exception when duplicate_object then null; end $$;
+
+-- 0013 + the job title is admins' too
+create or replace function public.guard_profile_update()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not public.is_admin()
+     and (new.role is distinct from old.role
+          or new.can_export is distinct from old.can_export
+          or new.email is distinct from old.email
+          or new.manager_id is distinct from old.manager_id
+          or new.team is distinct from old.team
+          or new.job_title is distinct from old.job_title) then
+    raise exception 'only admins can change role, export permission, e-mail, manager, team or job title' using errcode = '42501';
+  end if;
+
+  if old.role = 'admin' and new.role <> 'admin'
+     and not exists (select 1 from public.profiles where role = 'admin' and id <> old.id) then
+    raise exception 'cannot remove the last admin' using errcode = '42501';
+  end if;
+
+  if new.manager_id is not null and new.manager_id is distinct from old.manager_id then
+    if new.manager_id = new.id
+       or exists (
+         with recursive up (id) as (
+           select new.manager_id
+           union
+           select p.manager_id from public.profiles p join up on p.id = up.id where p.manager_id is not null
+         )
+         select 1 from up where id = new.id
+       ) then
+      raise exception 'the reporting line cannot loop back to this person' using errcode = '22023';
+    end if;
+  end if;
+
+  new.updated_at := now();
+  return new;
+end $$;

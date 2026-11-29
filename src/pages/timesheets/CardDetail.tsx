@@ -1,0 +1,219 @@
+import { useMemo, useState } from 'react'
+import { ErrorNote, Modal, cx } from '../../components/ui'
+import { useStore } from '../../data/StoreContext'
+import { KANBAN_LABEL, KANBAN_STATUSES, cardHistory, cardKey, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
+import { EMPTY_TASK_LABEL } from '../../domain/quickTasks'
+import { slotToTime } from '../../domain/time'
+import { useAsync } from '../../lib/hooks'
+
+/** where a card can be moved to: the list columns, then Doing */
+export const MOVE_ORDER: KanbanStatus[] = [...KANBAN_STATUSES.filter((s) => s !== 'doing'), 'doing']
+
+/**
+ * … on a card: what it is — its Project · Type, the latest Content and its history from the Daily Log
+ * (Task and Content per stretch of half hours, latest first), the time spent — and, on your own
+ * cards, moving it, deleting it and (2026-11-29) changing a Task's name. Used by Daily Kanban and
+ * the Home 업무 기록 widget.
+ */
+export function CardDetail({
+  card,
+  from,
+  to,
+  title,
+  chips,
+  taskIds,
+  owner,
+  age,
+  canMove,
+  onMove,
+  onDelete,
+  onClose,
+  onRename,
+}: {
+  card: KanbanGroup
+  from: string
+  to: string
+  title: string
+  chips: React.ReactNode
+  /** the tasks (rows) in this card with their Task ID (CODE-0003; T-0012 before 0019) */
+  taskIds: { id: string; label: string; title: string }[]
+  owner: string
+  age: { n: number; stale: boolean } | null
+  canMove: boolean
+  onMove: (s: KanbanStatus) => void
+  onDelete: () => void
+  onClose: () => void
+  /** your own card: double-click a Task name to change it (the Daily Log too; a name that exists merges) */
+  onRename?: (rowId: string, name: string) => Promise<void>
+}) {
+  const { store } = useStore()
+  const slots = useAsync(() => store.listSlots(card.user_id, from, to), [store, card.user_id, from, to])
+  const moves = useAsync(() => store.listKanbanMoves(card.user_id, new Date(`${from}T00:00:00`).toISOString()), [store, card.user_id, from])
+  const history = useMemo(() => cardHistory(slots.data ?? [], cardKey(card)), [slots.data, card])
+  const latest = history[0]
+  const hours = history.reduce((n, h) => n + (h.to - h.from) * 0.5, 0)
+  /** the card's moves (all its task rows), latest first */
+  const journey = useMemo(() => (moves.data ?? []).filter((m) => card.memberIds.includes(m.card_id)).reverse(), [moves.data, card.memberIds])
+  /** the task row whose name is being changed, where (the title or its Task ID chip — the title's row has a chip too), and the text */
+  const [editing, setEditing] = useState<{ id: string; where: 'title' | 'chip'; text: string } | null>(null)
+  const [renameError, setRenameError] = useState<Error | null>(null)
+  const startEdit = (id: string, where: 'title' | 'chip', current: string) => onRename && setEditing({ id, where, text: current === EMPTY_TASK_LABEL ? '' : current })
+  async function saveEdit() {
+    if (!editing || !onRename) return
+    const { id, text } = editing
+    setEditing(null)
+    try {
+      await onRename(id, text)
+      setRenameError(null)
+      slots.reload()
+      moves.reload()
+    } catch (e) {
+      setRenameError(e as Error)
+    }
+  }
+  const editBox = (label: string) => (
+    <input
+      autoFocus
+      aria-label={label}
+      className="field !py-1 text-sm"
+      maxLength={500}
+      placeholder="Task 이름"
+      value={editing?.text ?? ''}
+      onChange={(e) => setEditing((x) => (x ? { ...x, text: e.target.value } : x))}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') void saveEdit()
+        if (e.key === 'Escape') {
+          e.stopPropagation()
+          setEditing(null)
+        }
+      }}
+      onBlur={() => void saveEdit()}
+    />
+  )
+  return (
+    <Modal title="카드 상세" onClose={onClose}>
+      <div className="space-y-3 text-sm" data-testid="card-detail">
+        <div>
+          {editing?.where === 'title' ? (
+            editBox('Rename task')
+          ) : (
+            <div
+              className={cx('text-lg font-bold [overflow-wrap:anywhere]', onRename && 'cursor-text')}
+              data-testid="detail-title"
+              title={onRename ? '더블클릭해서 Task 이름 고치기 (Daily Log 기록도 같이)' : undefined}
+              onDoubleClick={() => startEdit(card.id, 'title', title)}
+            >
+              {title}
+            </div>
+          )}
+          <div className="mt-1 flex flex-wrap items-center gap-1">
+            {chips}
+            <span className="rounded-chip bg-black/[0.06] px-1.5 py-0.5 text-[11px] font-semibold">{KANBAN_LABEL[card.status]}</span>
+            {age && <span className={cx('text-[11px] font-semibold', age.stale ? 'text-[#c2410c]' : 'text-muted')}>{age.n}일째</span>}
+            {card.status === 'done' && card.done_at && (
+              <span className="text-[11px] font-semibold text-muted" data-testid="detail-done">
+                완료 {new Date(card.done_at).toLocaleDateString()}
+              </span>
+            )}
+            <span className="text-[11px] text-muted">· {owner}</span>
+          </div>
+          {taskIds.length > 0 && (
+            <div className="mt-1 flex flex-wrap gap-1 text-[11px]" data-testid="detail-task-ids">
+              {taskIds.map((t) =>
+                editing?.where === 'chip' && editing.id === t.id ? (
+                  <span key={t.id} className="flex items-center gap-1">
+                    <b className="font-mono">{t.label}</b>
+                    {editBox(`Rename ${t.label}`)}
+                  </span>
+                ) : (
+                  <span
+                    key={t.id}
+                    className={cx('rounded-chip bg-black/[0.05] px-1.5 py-0.5', onRename && 'cursor-text hover:bg-black/10')}
+                    title={onRename ? `${t.title} · 더블클릭해서 이름 고치기` : t.title}
+                    data-testid="detail-task-id"
+                    onDoubleClick={() => startEdit(t.id, 'chip', t.title)}
+                  >
+                    <b className="font-mono">{t.label}</b> {t.title}
+                  </span>
+                ),
+              )}
+            </div>
+          )}
+        </div>
+        {onRename && <p className="text-[11px] text-muted">Task 이름(제목이나 Task ID 옆)을 더블클릭하면 고칠 수 있습니다. Daily Log 기록도 같이 바뀌고, 같은 이름이 있으면 하나로 합쳐집니다.</p>}
+        <ErrorNote error={renameError} />
+        <div className="rounded-control bg-white/70 px-3 py-2">
+          <div className="text-[11px] font-semibold text-muted">가장 최근 기록 (Task · Content)</div>
+          <div className="[overflow-wrap:anywhere]" data-testid="detail-latest">
+            {!slots.data ? (
+              '불러오는 중…'
+            ) : latest ? (
+              <>
+                <b data-testid="detail-latest-task">{latest.task || EMPTY_TASK_LABEL}</b>
+                <span className="text-muted"> · </span>
+                <span data-testid="detail-latest-content">{latest.content || '(Content 없음)'}</span>
+              </>
+            ) : (
+              '(이 기간 기록 없음)'
+            )}
+          </div>
+        </div>
+        <div>
+          <div className="mb-1 flex items-baseline justify-between text-[11px] font-semibold text-muted">
+            <span>
+              기록 ({from} ~ {to})
+            </span>
+            <span data-testid="detail-hours">{hours}시간</span>
+          </div>
+          <ErrorNote error={slots.error} />
+          <ol className="max-h-64 space-y-1 overflow-y-auto" data-testid="detail-history">
+            {history.map((h) => (
+              <li key={`${h.date}-${h.from}`} className="rounded-control bg-white/60 px-2.5 py-1.5" data-testid="history-entry">
+                <div className="flex flex-wrap items-baseline gap-x-2 text-[11px] text-muted">
+                  <span className="font-mono">{h.date.slice(5).replace('-', '/')}</span>
+                  <span className="font-mono">
+                    {slotToTime(h.from)}–{slotToTime(h.to)}
+                  </span>
+                </div>
+                <div className="font-semibold [overflow-wrap:anywhere]">{h.task || EMPTY_TASK_LABEL}</div>
+                {h.content && <div className="text-xs text-muted [overflow-wrap:anywhere]">{h.content}</div>}
+              </li>
+            ))}
+            {slots.data && !history.length && <li className="text-xs text-muted">이 기간 Daily Log에 이 Project·Type 기록이 없습니다.</li>}
+          </ol>
+        </div>
+        <div>
+          <div className="mb-1 text-[11px] font-semibold text-muted">이동 기록</div>
+          <ol className="max-h-40 space-y-1 overflow-y-auto" data-testid="move-history">
+            {journey.map((m) => (
+              <li key={m.id} className="rounded-control bg-white/60 px-2.5 py-1 text-xs" data-testid="move-entry">
+                <span className="font-mono text-muted">
+                  {new Date(m.moved_at).toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })} {new Date(m.moved_at).toTimeString().slice(0, 5)}
+                </span>{' '}
+                <b>
+                  {m.from_status ? KANBAN_LABEL[m.from_status] : '만듦'} → {KANBAN_LABEL[m.to_status]}
+                </b>
+                {m.reason === 'log' && <span className="text-muted"> (Daily Log)</span>}
+                {m.note && <span className="block text-ink [overflow-wrap:anywhere]">이유: {m.note}</span>}
+              </li>
+            ))}
+            {moves.data && !journey.length && <li className="text-xs text-muted">이 기간 이동 기록이 없습니다.</li>}
+          </ol>
+        </div>
+        {canMove && (
+          <div role="menu" aria-label="Card menu" className="flex flex-wrap gap-1 border-t border-black/10 pt-3">
+            <span className="self-center px-1 text-[11px] font-semibold text-muted">이동</span>
+            {MOVE_ORDER.filter((s) => s !== card.status).map((s) => (
+              <button key={s} type="button" role="menuitem" className="rounded-chip bg-white/80 px-2 py-1 text-xs font-semibold shadow-sm hover:bg-white" onClick={() => onMove(s)}>
+                → {KANBAN_LABEL[s]}
+              </button>
+            ))}
+            <button type="button" role="menuitem" className="ml-auto rounded-chip px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50" onClick={onDelete}>
+              카드 삭제
+            </button>
+          </div>
+        )}
+      </div>
+    </Modal>
+  )
+}

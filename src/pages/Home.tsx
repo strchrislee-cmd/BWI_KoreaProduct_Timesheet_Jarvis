@@ -1,4 +1,4 @@
-import { ArrowRight, GripVertical, Info, LayoutDashboard, Plus, X } from 'lucide-react'
+import { ArrowRight, GripVertical, Info, LayoutDashboard, MoreHorizontal, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
@@ -7,15 +7,18 @@ import { Button, Card, ErrorNote, Loading, cx } from '../components/ui'
 import { useStore, useUser } from '../data/StoreContext'
 import { readPrefs } from '../data/preferences'
 import { DEFAULT_HOME, HOME_COLS, WIDGETS, addWidget, missingWidgets, moveWidget, removeWidget, resizeWidget, type WidgetPlace, type WidgetType } from '../domain/homeLayout'
-import { KANBAN_LABEL, type KanbanCard } from '../domain/kanban'
+import { KANBAN_LABEL, cardKey, collapseCards, dayCount, type KanbanCard, type KanbanGroup } from '../domain/kanban'
 import { visibleIds, withoutTestAccounts, type AccessRequest } from '../domain/org'
 import { doingNow, periodStart, projectTotals, workRecords, type WorkPeriod } from '../domain/projectHub'
 import { EMPTY_TASK_LABEL } from '../domain/quickTasks'
 import { SLOT_HOURS, addDays, currentSlot, slotToTime, todayLocal } from '../domain/time'
-import type { GroupProject, Profile, TimeSlot } from '../domain/types'
+import type { GroupProject, Profile, TimeSlot, WorkType } from '../domain/types'
+import { taskIdText } from '../domain/taskIds'
+import { WORK_TYPE_GRAY, withPersonalColors } from '../domain/workTypes'
 import { useAsync, useMinuteClock } from '../lib/hooks'
 import { useT } from '../lib/i18n'
 import { categoryColor, chipBg } from './timesheets/colors'
+import { CardDetail } from './timesheets/CardDetail'
 import { LEAVE_LABEL } from './timesheets/Leave'
 import { displayName } from './timesheets/projectUi'
 import { useColorPrefs } from './timesheets/useColorPrefs'
@@ -34,6 +37,7 @@ interface HomeData {
   mySlots: TimeSlot[]
   myCards: KanbanCard[]
   teamSlots: TimeSlot[][]
+  workTypes: WorkType[]
 }
 
 /**
@@ -63,12 +67,13 @@ export function Home() {
     const profiles = withoutTestAccounts(everyone, user, readPrefs(user.preferences).showTestData)
     const me = profiles.find((p) => p.id === user.id) ?? user
     const team = profiles.filter((p) => p.id !== user.id && visibleIds(me, profiles, requests, new Date()).has(p.id))
-    const [mySlots, myCards, teamSlots] = await Promise.all([
+    const [mySlots, myCards, teamSlots, workTypes] = await Promise.all([
       store.listSlots(user.id, today, today),
       store.listKanban(user.id),
       Promise.all(team.map((p) => store.listSlots(p.id, today, today))),
+      store.listWorkTypes(),
     ])
-    return { projects, profiles, team, mySlots, myCards, teamSlots }
+    return { projects, profiles, team, mySlots, myCards, teamSlots, workTypes }
   }, [store, user, today])
 
   /** drag a widget's title: it takes the place of the widget under the pointer */
@@ -124,7 +129,7 @@ export function Home() {
   }
 
   const content = (type: WidgetType, d: HomeData) =>
-    type === 'today' ? <TodayWidget d={d} clock={clock} /> : type === 'team' ? <TeamWidget d={d} clock={clock} /> : type === 'worklog' ? <WorkLogWidget d={d} today={today} /> : <LeaveWidget d={d} today={today} />
+    type === 'today' ? <TodayWidget d={d} clock={clock} /> : type === 'team' ? <TeamWidget d={d} clock={clock} /> : type === 'worklog' ? <WorkLogWidget d={d} today={today} onChanged={data.reload} /> : <LeaveWidget d={d} today={today} />
   const linkOf: Record<WidgetType, { to: string; label: string }> = {
     today: { to: `/work?date=${today}`, label: 'Daily Log' },
     team: { to: `/work/kanban?date=${today}`, label: 'Daily Kanban' },
@@ -362,19 +367,67 @@ const PERIODS: { value: WorkPeriod; label: string }[] = [
   { value: 'all', label: '전체' },
 ]
 
-/** 업무 기록: my cards open in the period, the ones that took the most days first, with the hours logged in it */
-function WorkLogWidget({ d, today }: { d: HomeData; today: string }) {
+/**
+ * 업무 기록: my cards open in the period, the ones that took the most days first, with the hours logged
+ * in it. … opens the card detail (as on the Daily Kanban), where a Task's name can be changed.
+ */
+function WorkLogWidget({ d, today, onChanged }: { d: HomeData; today: string; onChanged: () => void }) {
   const { store } = useStore()
   const user = useUser()
+  const { prefs } = useColorPrefs()
   const projectChip = useProjectChip()
   const [period, setPeriod] = useState<WorkPeriod>('week')
+  /** the card whose detail is open (found again by its Project · Type after a rename) */
+  const [openKey, setOpenKey] = useState<string | null>(null)
   const local = (iso: string) => todayLocal(new Date(iso))
   const first = d.myCards.map((c) => local(c.created_at)).sort()[0] ?? today
   const from = period === 'all' ? first : periodStart(period, today)
   const slots = useAsync(() => store.listSlots(user.id, from, today), [store, user.id, from, today])
   const rows = slots.data ? workRecords(d.myCards, slots.data, period, today, local) : null
+  const projectsById = new Map(d.projects.map((p) => [p.id, p]))
+  const types = withPersonalColors(d.workTypes, prefs.categoryColors)
+  const open = openKey ? collapseCards(d.myCards).find((g) => cardKey(g) === openKey) : undefined
+  const rowById = new Map(d.myCards.map((c) => [c.id, c]))
+  const titleOf = (c: KanbanCard) => c.description.trim() || EMPTY_TASK_LABEL
+  const firstDay = (g: KanbanGroup) => g.memberIds.map((id) => local(rowById.get(id)?.created_at ?? g.created_at)).sort()[0] ?? today
+  const typeChip = (c: KanbanCard) => {
+    const w = c.work_type_id ? types.find((x) => x.id === c.work_type_id) : undefined
+    return w ? (
+      <span className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(w.color ?? WORK_TYPE_GRAY) }} title={w.name}>
+        {w.name}
+      </span>
+    ) : null
+  }
   return (
     <>
+      {open && (
+        <CardDetail
+          card={open}
+          from={firstDay(open)}
+          to={today}
+          title={titleOf(open)}
+          chips={
+            <>
+              {projectChip(d.projects, open.group_project_id, open.label)}
+              {typeChip(open)}
+            </>
+          }
+          taskIds={open.memberIds
+            .map((id) => rowById.get(id))
+            .filter((r): r is KanbanCard => !!r?.task_no)
+            .map((r) => ({ id: r.id, label: taskIdText(r, projectsById), title: titleOf(r) }))}
+          owner="나"
+          age={{ n: dayCount(firstDay(open), today), stale: dayCount(firstDay(open), today) > 7 && open.status !== 'done' && open.status !== 'donecheck' }}
+          canMove={false}
+          onMove={() => {}}
+          onDelete={() => {}}
+          onClose={() => setOpenKey(null)}
+          onRename={async (rowId, name) => {
+            await store.renameTask(rowId, name)
+            onChanged()
+          }}
+        />
+      )}
       <div role="group" aria-label="Work period" className="mb-2 inline-flex rounded-control bg-black/[0.05] p-0.5 text-xs">
         {PERIODS.map((p) => (
           <button key={p.value} type="button" aria-pressed={period === p.value} className={cx('rounded-[8px] px-2 py-0.5 font-semibold', period === p.value ? 'bg-white text-primary shadow-sm' : 'text-muted')} onClick={() => setPeriod(p.value)}>
@@ -393,6 +446,15 @@ function WorkLogWidget({ d, today }: { d: HomeData; today: string }) {
               <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate font-semibold">{card.description || EMPTY_TASK_LABEL}</span>
                 <b className={cx('shrink-0 text-xs', done ? 'text-muted' : days > 7 && 'text-[#c2410c]')}>{done ? `${days}일 걸림` : `${days}일째`}</b>
+                <button
+                  type="button"
+                  aria-label={`More for ${card.description || EMPTY_TASK_LABEL}`}
+                  title="카드 상세 (Task 이름 고치기)"
+                  className="shrink-0 rounded-control px-1 text-muted hover:bg-black/5"
+                  onClick={() => setOpenKey(cardKey(card))}
+                >
+                  <MoreHorizontal size={14} />
+                </button>
               </div>
               <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted">
                 {projectChip(d.projects, card.group_project_id, card.label)}

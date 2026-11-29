@@ -49,6 +49,8 @@ export function ProjectsPage() {
   const [nonworkDraft, setNonworkDraft] = useState('')
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
   const [editingNo, setEditingNo] = useState<{ id: string; value: string } | null>(null)
+  /** admins: the project whose Task ID code is being changed */
+  const [editingCode, setEditingCode] = useState<{ id: string; value: string } | null>(null)
   const [listImport, setListImport] = useState<{ fileName: string; count: number; plan: ProjectImportPlan } | null>(null)
   const colors = useColorPrefs()
 
@@ -118,6 +120,20 @@ export function ProjectsPage() {
       await store.addProject({ ...row, kind: draft.kind })
       setDraft({ ...draft, name: '' })
       setNote(`‘${row.name}’ 추가됨 · Daily Log 드롭다운에서 바로 쓸 수 있습니다.`)
+      reloadMaster()
+    } catch (e) {
+      setError(e as Error)
+    }
+  }
+
+  async function changeCode(p: GroupProject) {
+    const value = editingCode?.value.trim().toUpperCase() ?? ''
+    setEditingCode(null)
+    if (!value || value === p.id_code) return
+    setError(null)
+    try {
+      await store.setProjectIdCode(p.id, value)
+      setNote(`‘${p.name}’ ID 코드 → ${value} · Task ID가 ${value}-0001처럼 바뀝니다.`)
       reloadMaster()
     } catch (e) {
       setError(e as Error)
@@ -419,6 +435,7 @@ export function ProjectsPage() {
                 </th>
                 <th>{tr('Local aliases')}</th>
                 <th>{tr('Status')}</th>
+                <th className="w-20" title="Task ID 앞부분 (예: ANDO-0003). 관리자가 더블클릭해서 바꿈">ID 코드</th>
                 {isAdmin && <th className="w-28" />}
               </tr>
             </thead>
@@ -431,7 +448,7 @@ export function ProjectsPage() {
                   <Fragment key={kind}>
                     {/* 대분류 header: common colour / random colours for every 소분류 below */}
                     <tr data-testid={`group-${kind}`} className="bg-black/[0.03]">
-                      <td colSpan={isAdmin ? 6 : 5} className="!py-1.5">
+                      <td colSpan={isAdmin ? 7 : 6} className="!py-1.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <GroupColorControl
                             label={KIND_LABEL[kind]}
@@ -587,6 +604,30 @@ export function ProjectsPage() {
                             {p.manual && <Pill tone="blue">직접 추가</Pill>}
                           </span>
                         </td>
+                        <td
+                          className={cx('font-mono text-xs', isAdmin && 'cursor-text')}
+                          title={isAdmin ? '더블클릭해서 ID 코드 바꾸기 (Task ID 앞부분)' : 'Task ID 앞부분 · 관리자 설정'}
+                          onDoubleClick={() => isAdmin && setEditingCode({ id: p.id, value: p.id_code ?? '' })}
+                        >
+                          {editingCode?.id === p.id ? (
+                            <input
+                              aria-label={`ID code of ${p.name}`}
+                              autoFocus
+                              maxLength={6}
+                              className="field !w-20 !px-1.5 !py-0.5 font-mono text-xs uppercase"
+                              value={editingCode.value}
+                              onChange={(e) => setEditingCode({ id: p.id, value: e.target.value.toUpperCase() })}
+                              onFocus={(e) => e.target.select()}
+                              onBlur={() => void changeCode(p)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') e.currentTarget.blur()
+                                if (e.key === 'Escape') setEditingCode(null)
+                              }}
+                            />
+                          ) : (
+                            <span data-testid="id-code">{p.id_code ?? '—'}</span>
+                          )}
+                        </td>
                         {isAdmin && (
                           <td className="text-right">
                             {p.hidden ? (
@@ -616,7 +657,7 @@ export function ProjectsPage() {
                 <>
                   {/* NON-WORK: the Daily Log's 점심 · 휴식 · 퇴근 …, a list admins add to (0018); each item its own colour */}
                   <tr data-testid="group-nonwork" className="bg-black/[0.03]">
-                    <td colSpan={isAdmin ? 6 : 5} className="!py-1.5">
+                    <td colSpan={isAdmin ? 7 : 6} className="!py-1.5">
                       <span className="text-xs font-bold tracking-wide">NON-WORK</span>
                       <span className="ml-2 text-xs text-muted">{nonwork.length}개 · 색은 항목마다 내 색</span>
                     </td>
@@ -632,6 +673,7 @@ export function ProjectsPage() {
                       <td className="font-semibold">{item.name}</td>
                       <td className="text-xs text-muted">—</td>
                       <td className="text-xs text-muted">Non-Work</td>
+                      <td className="text-xs text-muted">—</td>
                       {isAdmin && (
                         <td className="text-right">
                           <button
@@ -648,7 +690,7 @@ export function ProjectsPage() {
                   ))}
                   {isAdmin && (
                     <tr data-testid="nonwork-add">
-                      <td colSpan={6}>
+                      <td colSpan={7}>
                         <form
                           className="flex items-center gap-2"
                           onSubmit={(e) => {

@@ -31,8 +31,10 @@ export interface KanbanCard {
   created_at: string
   updated_at: string
   done_at: string | null
-  /** the Task ID number (0017; shown as T-0001) */
+  /** the Task ID number (0017; shown as T-0001 until 0019) */
   task_no?: number | null
+  /** the number within its project (0019): the Task ID is the project code + this, e.g. ANDO-0003 */
+  project_no?: number | null
 }
 
 export type KanbanTask = Pick<KanbanCard, 'group_project_id' | 'label' | 'work_type_id' | 'description'>

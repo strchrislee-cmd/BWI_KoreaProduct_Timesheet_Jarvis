@@ -128,12 +128,15 @@ const report = createReport({
   const hoursText = await recv.getByTestId('request-hours').innerText()
   const recvText = (await recv.innerText()).replace(/\s+/g, ' ')
   await page.mouse.move(700, 10)
+  // since 2026-11-29 (0019) the Task ID is the project code + the number within the project
+  const sReq = await state()
+  const reqId = `${sReq.projects.find((p) => p.id === newCard.group_project_id).id_code}-${String(sReq.kanbanCards.find((c) => c.id === newCard.id).project_no).padStart(4, '0')}`
   const c3 = report.check({
     name: '받은 요청: 진행 중 · Task ID · 예산 대비 실제(Daily Log)',
-    expected: `'긴급 고객 대응' 진행 중, T-${String(newCard.task_no).padStart(4, '0')}, '예산 2h · 실제 0.5h'`,
+    expected: `'긴급 고객 대응' 진행 중, ${reqId}, '예산 2h · 실제 0.5h'`,
     actual: `'${recvText.slice(0, 100)}', '${hoursText}'`,
     how: 'received-request 줄, request-hours (Daily Log 10:30 칸에 같은 Project · Task 기록 뒤)',
-    pass: recvText.includes('진행 중') && recvText.includes(`T-${String(newCard.task_no).padStart(4, '0')}`) && hoursText === '예산 2h · 실제 0.5h',
+    pass: recvText.includes('진행 중') && recvText.includes(reqId) && hoursText === '예산 2h · 실제 0.5h',
   })
   await report.shot(page, { caption: '받은 요청: 진행 중 · Task ID · 예산 2h · 실제 0.5h (Daily Log 기준)', marks: [{ target: recv, n: c3, label: '받은 요청' }] })
   await recv.getByRole('button', { name: '완료' }).click()
@@ -148,7 +151,10 @@ const report = createReport({
   await page.locator('[data-testid="kanban-card"][data-title="긴급 고객 대응"]').first().getByRole('button', { name: /^Options for/ }).click()
   await page.getByRole('menu', { name: 'Card menu' }).getByRole('menuitem', { name: '상세 보기' }).click()
   const ids = await page.getByTestId('detail-task-ids').innerText()
-  report.check({ name: '칸반 카드 상세에 Task ID', expected: `T-${String(newCard.task_no).padStart(4, '0')} 긴급 고객 대응`, actual: ids.replace(/\s+/g, ' '), how: 'detail-task-ids', pass: ids.includes(`T-${String(newCard.task_no).padStart(4, '0')}`) && ids.includes('긴급 고객 대응') })
+  // since 2026-11-29 (0019) the Task ID is the project code + the number within the project
+  const sId = await state()
+  const wantId = `${sId.projects.find((p) => p.id === newCard.group_project_id).id_code}-${String(sId.kanbanCards.find((c) => c.id === newCard.id).project_no).padStart(4, '0')}`
+  report.check({ name: '칸반 카드 상세에 Task ID (프로젝트 코드 + 번호)', expected: `${wantId} 긴급 고객 대응`, actual: ids.replace(/\s+/g, ' '), how: 'detail-task-ids', pass: ids.includes(wantId) && ids.includes('긴급 고객 대응') && /^[A-Z0-9]{2,6}-\d{4}$/.test(wantId) })
   await page.getByRole('dialog', { name: '카드 상세' }).getByRole('button', { name: 'Close' }).click()
 
   // ── PM view ──
@@ -185,13 +191,13 @@ const report = createReport({
   await page.mouse.move(700, 10)
   const c5 = report.check({
     name: '주간 보고 초안: 한 일(프로젝트 · 업무) · 요청 받은 일(Task ID · 예산 · 실제), 나 / 볼 수 있는 사람',
-    expected: `나: '# 주간 보고 초안 · 2026-11-23 ~ 2026-11-29', '## Demo User · 2h', '### 요청 받은 일' 에 'T-${String(newCard.task_no).padStart(4, '0')} 긴급 고객 대응 · 예산 2h · 실제 0.5h · 완료' · 볼 수 있는 사람: 서지아의 요청 받은 일 '고객 회의 자료 · 예산 3h · 실제 0h · 답 기다림' · AI로 다듬기는 AI가 꺼져 있어 누를 수 없음`,
+    expected: `나: '# 주간 보고 초안 · 2026-11-23 ~ 2026-11-29', '## Demo User · 2h', '### 요청 받은 일' 에 '${reqId} 긴급 고객 대응 · 예산 2h · 실제 0.5h · 완료' · 볼 수 있는 사람: 서지아의 요청 받은 일 '고객 회의 자료 · 예산 3h · 실제 0h · 답 기다림' · AI로 다듬기는 AI가 꺼져 있어 누를 수 없음`,
     actual: `나 [${mine.split('\n').slice(0, 3).join(' / ')} …], 요청 줄 '${mine.split('\n').find((l) => l.includes('긴급 고객 대응')) ?? ''}' · 서지아 '${team.split('\n').find((l) => l.includes('고객 회의 자료')) ?? ''}' · AI 버튼 비활성 ${aiOff}`,
     how: 'weekly-report 글자, Report scope, AI로 다듬기 disabled',
     pass:
       mine.startsWith('# 주간 보고 초안 · 2026-11-23 ~ 2026-11-29') &&
       mine.includes('## Demo User · 2h') &&
-      mine.includes(`T-${String(newCard.task_no).padStart(4, '0')} 긴급 고객 대응 · 예산 2h · 실제 0.5h · 완료`) &&
+      mine.includes(`${reqId} 긴급 고객 대응 · 예산 2h · 실제 0.5h · 완료`) &&
       team.includes('고객 회의 자료 · 예산 3h · 실제 0h · 답 기다림') &&
       aiOff,
   })

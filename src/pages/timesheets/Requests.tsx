@@ -4,13 +4,14 @@ import { useSearchParams } from 'react-router'
 import { Button, Card, ErrorNote, Field, Loading, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { isSelectable } from '../../domain/projects'
-import { PRIORITY_LABEL, STATUS_LABEL, actualHours, isOpenRequest, requestProblem, taskIdLabel, type NewRequest, type RequestPriority, type WorkRequest } from '../../domain/requests'
+import { PRIORITY_LABEL, STATUS_LABEL, actualHours, isOpenRequest, requestProblem, type NewRequest, type RequestPriority, type WorkRequest } from '../../domain/requests'
 import { todayLocal } from '../../domain/time'
 import { selectableWorkTypes } from '../../domain/workTypes'
 import { useAsync } from '../../lib/hooks'
 import { displayName } from './projectUi'
 import { answerRequest, tellTeams, type Answer } from './requestFlow'
 import { useTimesheets } from './TimesheetsLayout'
+import { taskIdText } from '../../domain/taskIds'
 
 const EMPTY = (to = ''): NewRequest => ({ to_id: to, group_project_id: null, label: '', work_type_id: null, task: '', reason: '', priority: 'urgent', due_date: null, budget_hours: null })
 
@@ -59,7 +60,11 @@ export function RequestsPage() {
   const { requests, slots, cards } = data.data
   const received = requests.filter((r) => r.to_id === user.id)
   const sent = requests.filter((r) => r.from_id === user.id)
-  const taskNo = (r: WorkRequest) => cards.find((c) => c.id === r.card_id)?.task_no
+  const byId = new Map(projects.map((p) => [p.id, p]))
+  const taskId = (r: WorkRequest) => {
+    const c = cards.find((x) => x.id === r.card_id)
+    return c ? taskIdText(c, byId) : ''
+  }
 
   const row = (r: WorkRequest, mine: boolean) => {
     const actual = actualHours(r, slots, (iso) => todayLocal(new Date(iso)))
@@ -68,7 +73,7 @@ export function RequestsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <span className={cx('rounded-chip px-1.5 text-[11px] font-bold', r.priority === 'urgent' ? 'bg-red-100 text-red-700' : r.priority === 'high' ? 'bg-amber-100 text-amber-800' : 'bg-black/5 text-muted')}>{PRIORITY_LABEL[r.priority]}</span>
           <b className="min-w-0 flex-1 truncate">{r.task}</b>
-          {r.card_id && taskNo(r) && <span className="font-mono text-[11px] text-muted">{taskIdLabel(taskNo(r))}</span>}
+          {r.card_id && taskId(r) && <span className="font-mono text-[11px] text-muted">{taskId(r)}</span>}
           <span className="rounded-chip bg-black/[0.06] px-1.5 text-[11px]" data-testid="request-status">
             {STATUS_LABEL[r.status]}
           </span>

@@ -9,7 +9,6 @@ import {
   KANBAN_LABEL,
   KANBAN_STATUSES,
   boardColumns,
-  cardHistory,
   cardKey,
   collapseCards,
   dayBoard,
@@ -41,7 +40,8 @@ import { displayName } from './projectUi'
 import { useTimesheets } from './TimesheetsLayout'
 import { useColorPrefs } from './useColorPrefs'
 import { KanbanFlow } from './KanbanFlow'
-import { taskIdLabel } from '../../domain/requests'
+import { taskIdText } from '../../domain/taskIds'
+import { CardDetail, MOVE_ORDER } from './CardDetail'
 
 /** what a column is for (tooltip on its title) */
 const COLUMN_HINT: Record<KanbanStatus, string> = {
@@ -55,7 +55,6 @@ const COLUMN_HINT: Record<KanbanStatus, string> = {
 /** the columns of the 칸반리스트 영역 (to the right of the Doing 영역) */
 const LANES = KANBAN_STATUSES.filter((s) => s !== 'doing')
 /** … → 이동: the 칸반리스트 columns first, then Doing */
-const MOVE_ORDER: KanbanStatus[] = [...LANES, 'doing']
 
 type Period = 'day' | 'week' | 'month' | 'range' | 'all'
 /** the period area (기간 영역) */
@@ -296,6 +295,20 @@ export function DailyKanban() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per board
   }, [store, user.id, canEdit])
+
+  /** change a task's name (my Daily Log too; a name that exists merges); the card detail stays open */
+  async function renameTask(rowId: string, name: string) {
+    await store.renameTask(rowId, name)
+    q.reload()
+  }
+  // after a rename the open card detail follows its card (same person and Project · Type)
+  useEffect(() => {
+    setDetail((d) => {
+      if (!d || d.user_id !== engineer.id) return d
+      const fresh = groups.find((g) => g.user_id === d.user_id && cardKey(g) === cardKey(d))
+      return fresh && (fresh.id !== d.id || fresh.description !== d.description || fresh.memberIds.join() !== d.memberIds.join()) ? { ...d, ...fresh } : d
+    })
+  }, [groups, engineer.id])
 
   async function run(fn: () => Promise<unknown>) {
     try {
@@ -875,7 +888,11 @@ export function DailyKanban() {
               to={date}
               title={titleOf(detail)}
               chips={chips(detail)}
-              taskIds={detail.memberIds.map((id) => rowById.get(id)).filter((r): r is KanbanCard => !!r?.task_no).map((r) => ({ no: r.task_no!, title: titleOf(r) }))}
+              taskIds={detail.memberIds
+                .map((id) => rowById.get(id))
+                .filter((r): r is KanbanCard => !!r?.task_no)
+                .map((r) => ({ id: r.id, label: taskIdText(r, byId), title: titleOf(r) }))}
+              onRename={own(detail) ? (rowId, name) => renameTask(rowId, name) : undefined}
               owner={nameOf(detail.user_id) || engineer.name}
               age={age(detail)}
               canMove={own(detail)}
@@ -957,151 +974,6 @@ function RangePicker({ from, to, onChange }: { from: string; to: string; onChang
         onChange={(e) => e.target.value && onChange({ from: e.target.value < from ? e.target.value : from, to: e.target.value })}
       />
     </div>
-  )
-}
-
-/**
- * … on a card: what it is — its Project · Type, the latest Content and its history from the Daily Log
- * (Task and Content per stretch of half hours, latest first), the time spent — and, on your own
- * cards, moving it or deleting it.
- */
-function CardDetail({
-  card,
-  from,
-  to,
-  title,
-  chips,
-  taskIds,
-  owner,
-  age,
-  canMove,
-  onMove,
-  onDelete,
-  onClose,
-}: {
-  card: KanbanGroup
-  from: string
-  to: string
-  title: string
-  chips: React.ReactNode
-  /** the Task IDs (0017) of the tasks in this card */
-  taskIds: { no: number; title: string }[]
-  owner: string
-  age: { n: number; stale: boolean } | null
-  canMove: boolean
-  onMove: (s: KanbanStatus) => void
-  onDelete: () => void
-  onClose: () => void
-}) {
-  const { store } = useStore()
-  const slots = useAsync(() => store.listSlots(card.user_id, from, to), [store, card.user_id, from, to])
-  const moves = useAsync(() => store.listKanbanMoves(card.user_id, new Date(`${from}T00:00:00`).toISOString()), [store, card.user_id, from])
-  const history = useMemo(() => cardHistory(slots.data ?? [], cardKey(card)), [slots.data, card])
-  const latest = history[0]
-  const hours = history.reduce((n, h) => n + (h.to - h.from) * 0.5, 0)
-  /** the card's moves (all its task rows), latest first */
-  const journey = useMemo(() => (moves.data ?? []).filter((m) => card.memberIds.includes(m.card_id)).reverse(), [moves.data, card.memberIds])
-  return (
-    <Modal title="카드 상세" onClose={onClose}>
-      <div className="space-y-3 text-sm" data-testid="card-detail">
-        <div>
-          <div className="text-lg font-bold [overflow-wrap:anywhere]" data-testid="detail-title">
-            {title}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-1">
-            {chips}
-            <span className="rounded-chip bg-black/[0.06] px-1.5 py-0.5 text-[11px] font-semibold">{KANBAN_LABEL[card.status]}</span>
-            {age && <span className={cx('text-[11px] font-semibold', age.stale ? 'text-[#c2410c]' : 'text-muted')}>{age.n}일째</span>}
-            {card.status === 'done' && card.done_at && (
-              <span className="text-[11px] font-semibold text-muted" data-testid="detail-done">
-                완료 {new Date(card.done_at).toLocaleDateString()}
-              </span>
-            )}
-            <span className="text-[11px] text-muted">· {owner}</span>
-          </div>
-          {taskIds.length > 0 && (
-            <div className="mt-1 flex flex-wrap gap-1 text-[11px]" data-testid="detail-task-ids">
-              {taskIds.map((t) => (
-                <span key={t.no} className="rounded-chip bg-black/[0.05] px-1.5 py-0.5" title={t.title}>
-                  <b className="font-mono">{taskIdLabel(t.no)}</b> {t.title}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="rounded-control bg-white/70 px-3 py-2">
-          <div className="text-[11px] font-semibold text-muted">가장 최근 기록 (Task · Content)</div>
-          <div className="[overflow-wrap:anywhere]" data-testid="detail-latest">
-            {!slots.data ? (
-              '불러오는 중…'
-            ) : latest ? (
-              <>
-                <b data-testid="detail-latest-task">{latest.task || EMPTY_TASK_LABEL}</b>
-                <span className="text-muted"> · </span>
-                <span data-testid="detail-latest-content">{latest.content || '(Content 없음)'}</span>
-              </>
-            ) : (
-              '(이 기간 기록 없음)'
-            )}
-          </div>
-        </div>
-        <div>
-          <div className="mb-1 flex items-baseline justify-between text-[11px] font-semibold text-muted">
-            <span>
-              기록 ({from} ~ {to})
-            </span>
-            <span data-testid="detail-hours">{hours}시간</span>
-          </div>
-          <ErrorNote error={slots.error} />
-          <ol className="max-h-64 space-y-1 overflow-y-auto" data-testid="detail-history">
-            {history.map((h) => (
-              <li key={`${h.date}-${h.from}`} className="rounded-control bg-white/60 px-2.5 py-1.5" data-testid="history-entry">
-                <div className="flex flex-wrap items-baseline gap-x-2 text-[11px] text-muted">
-                  <span className="font-mono">{h.date.slice(5).replace('-', '/')}</span>
-                  <span className="font-mono">
-                    {slotToTime(h.from)}–{slotToTime(h.to)}
-                  </span>
-                </div>
-                <div className="font-semibold [overflow-wrap:anywhere]">{h.task || EMPTY_TASK_LABEL}</div>
-                {h.content && <div className="text-xs text-muted [overflow-wrap:anywhere]">{h.content}</div>}
-              </li>
-            ))}
-            {slots.data && !history.length && <li className="text-xs text-muted">이 기간 Daily Log에 이 Project·Type 기록이 없습니다.</li>}
-          </ol>
-        </div>
-        <div>
-          <div className="mb-1 text-[11px] font-semibold text-muted">이동 기록</div>
-          <ol className="max-h-40 space-y-1 overflow-y-auto" data-testid="move-history">
-            {journey.map((m) => (
-              <li key={m.id} className="rounded-control bg-white/60 px-2.5 py-1 text-xs" data-testid="move-entry">
-                <span className="font-mono text-muted">
-                  {new Date(m.moved_at).toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })} {new Date(m.moved_at).toTimeString().slice(0, 5)}
-                </span>{' '}
-                <b>
-                  {m.from_status ? KANBAN_LABEL[m.from_status] : '만듦'} → {KANBAN_LABEL[m.to_status]}
-                </b>
-                {m.reason === 'log' && <span className="text-muted"> (Daily Log)</span>}
-                {m.note && <span className="block text-ink [overflow-wrap:anywhere]">이유: {m.note}</span>}
-              </li>
-            ))}
-            {moves.data && !journey.length && <li className="text-xs text-muted">이 기간 이동 기록이 없습니다.</li>}
-          </ol>
-        </div>
-        {canMove && (
-          <div role="menu" aria-label="Card menu" className="flex flex-wrap gap-1 border-t border-black/10 pt-3">
-            <span className="self-center px-1 text-[11px] font-semibold text-muted">이동</span>
-            {MOVE_ORDER.filter((s) => s !== card.status).map((s) => (
-              <button key={s} type="button" role="menuitem" className="rounded-chip bg-white/80 px-2 py-1 text-xs font-semibold shadow-sm hover:bg-white" onClick={() => onMove(s)}>
-                → {KANBAN_LABEL[s]}
-              </button>
-            ))}
-            <button type="button" role="menuitem" className="ml-auto rounded-chip px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50" onClick={onDelete}>
-              카드 삭제
-            </button>
-          </div>
-        )}
-      </div>
-    </Modal>
   )
 }
 

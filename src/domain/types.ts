@@ -40,6 +40,8 @@ export interface Profile {
   manager_id: string | null
   /** team name shown on the Org Chart; set by admins only */
   team: string
+  /** 직책 (job title, free text) on the Org Chart (0019); set by admins only */
+  job_title?: string
 }
 
 export interface OrgSettings {
@@ -69,6 +71,8 @@ export interface GroupProject {
   created_at: string
   /** 담당자 (PM), chosen by admins (0016; null: none) */
   owner_id?: string | null
+  /** the Task ID code (0019), e.g. ANDO; admins change it in Mapping */
+  id_code?: string | null
 }
 
 /** a web link (SharePoint document or folder …) on a project page (0016) */

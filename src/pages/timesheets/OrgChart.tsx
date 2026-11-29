@@ -19,7 +19,7 @@ const untilText = (iso: string) =>
 
 /**
  * Org Chart: everyone sees the whole organisation (reporting line + team). Admins set each person's
- * manager and team. An L2 reads the L1s below them and an L3 the L2s and L1s below them; an L1 asks an
+ * manager, team and (2026-11-29) 직책 (job title). An L2 reads the L1s below them and an L3 the L2s and L1s below them; an L1 asks an
  * L2 to read their time, and that L2 approves for 1 hour, 1 day or 1 week (or declines).
  */
 export function OrgChart() {
@@ -37,6 +37,7 @@ export function OrgChart() {
   const now = new Date()
   const byId = new Map(profiles.map((p) => [p.id, p]))
   const teams = [...new Set(profiles.map((p) => p.team).filter(Boolean))].sort()
+  const titles = [...new Set(profiles.map((p) => p.job_title ?? '').filter(Boolean))].sort()
   const received = requests.filter((r) => r.owner_id === user.id && r.status === 'pending')
 
   async function run(fn: () => Promise<unknown>) {
@@ -86,7 +87,7 @@ export function OrgChart() {
             <Users size={18} /> 조직도
           </span>
         }
-        action={<span className="text-xs text-muted">L2는 아래 L1, L3는 아래 L2·L1의 기록을 볼 수 있습니다 (읽기 전용){isAdmin && ' · 관리자만 보고 라인과 팀을 바꿉니다'}</span>}
+        action={<span className="text-xs text-muted">L2는 아래 L1, L3는 아래 L2·L1의 기록을 볼 수 있습니다 (읽기 전용){isAdmin && ' · 관리자만 보고 라인 · 팀 · 직책을 바꿉니다'}</span>}
       >
         <ErrorNote error={error} />
         {store.mode === 'demo' && profiles.length === 1 && store instanceof LocalStore && (
@@ -113,6 +114,7 @@ export function OrgChart() {
                 <span className="font-semibold">{p.name}</span>
                 {p.engineer_code && <span className="font-mono text-xs text-muted">{p.engineer_code}</span>}
                 <Pill tone={LEVEL_TONE[p.role]}>{roleLabel(p.role)}</Pill>
+                {p.job_title && !isAdmin && <Pill tone="blue">{p.job_title}</Pill>}
                 {p.team && !isAdmin && <Pill tone="green">{p.team}</Pill>}
                 {me && <span className="text-xs font-bold text-primary">나</span>}
                 <span className="ml-auto flex flex-wrap items-center gap-2">
@@ -130,6 +132,20 @@ export function OrgChart() {
                   {requestCell(p)}
                   {isAdmin && (
                     <>
+                      <input
+                        key={`job-${p.job_title ?? ''}`}
+                        aria-label={`Job title of ${p.name}`}
+                        className="field !h-7 !w-28 !py-0 text-xs"
+                        placeholder="직책"
+                        maxLength={60}
+                        list="org-titles"
+                        defaultValue={p.job_title ?? ''}
+                        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                        onBlur={(e) => {
+                          const job_title = e.target.value.trim()
+                          if (job_title !== (p.job_title ?? '')) void run(() => store.updateProfile(p.id, { job_title }))
+                        }}
+                      />
                       <input
                         key={p.team}
                         aria-label={`Team of ${p.name}`}
@@ -164,6 +180,11 @@ export function OrgChart() {
             )
           })}
         </ul>
+        <datalist id="org-titles">
+          {titles.map((t) => (
+            <option key={t} value={t} />
+          ))}
+        </datalist>
         <datalist id="org-teams">
           {teams.map((t) => (
             <option key={t} value={t} />
