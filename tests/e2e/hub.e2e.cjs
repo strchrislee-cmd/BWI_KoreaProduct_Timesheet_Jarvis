@@ -121,7 +121,7 @@ const report = createReport({
     how: 'Link URL / Link title 입력 → 링크 추가, localStorage projectLinks, a 속성',
     pass: rejected.links === 0 && rejected.note && added.text === '사양서' && added.href.startsWith('https://example.sharepoint.com') && added.target === '_blank' && added.rel.includes('noopener') && added.saved === 1,
   })
-  await report.shot(page, { caption: '프로젝트 페이지: 담당자 · 참여자, 주별 시간, 진행 카드, SharePoint 링크', marks: [{ target: page.getByLabel('Project owner'), n: c2, label: '담당자' }, { target: link, n: c3, label: '링크' }] })
+  await report.shot(page, { caption: '프로젝트 페이지: 담당자 · 참여자, 주별 시간, 카드 이력, SharePoint 링크', marks: [{ target: page.getByLabel('Project owner'), n: c2, label: '담당자' }, { target: link, n: c3, label: '링크' }] })
   await link.getByRole('button', { name: /^Remove link/ }).click()
   await page.waitForTimeout(400)
   const afterDelete = (await state()).projectLinks.length

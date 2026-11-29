@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ErrorNote, Modal, cx } from '../../components/ui'
+import { Button, ErrorNote, Modal, cx } from '../../components/ui'
 import { useStore } from '../../data/StoreContext'
 import { KANBAN_LABEL, KANBAN_STATUSES, cardHistory, cardKey, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
 import { EMPTY_TASK_LABEL } from '../../domain/quickTasks'
@@ -214,6 +214,54 @@ export function CardDetail({
           </div>
         )}
       </div>
+    </Modal>
+  )
+}
+
+/** "이동 기록을 남기시겠습니까?" — 예: the reason is kept with the move; 아니오: only the time and from → to */
+export function MoveNoteDialog({ title, project, from, to, onConfirm, onCancel }: { title: string; project: string; from: KanbanStatus; to: KanbanStatus; onConfirm: (note: string) => void; onCancel: () => void }) {
+  const [note, setNote] = useState('')
+  return (
+    <Modal title="이동 기록을 남기시겠습니까?" onClose={onCancel}>
+      <form
+        className="space-y-3 text-sm"
+        data-testid="move-note"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (note.trim()) onConfirm(note.trim())
+        }}
+      >
+        <p>
+          <b className="[overflow-wrap:anywhere]">{project || title}</b>
+          {project && <span className="text-muted"> · {title}</span>}
+          <br />
+          <span className="font-semibold">
+            {KANBAN_LABEL[from]} → {KANBAN_LABEL[to]}
+          </span>
+          <span className="text-muted"> · {new Date().toTimeString().slice(0, 5)}</span>
+        </p>
+        <textarea
+          autoFocus
+          aria-label="Move reason"
+          className="field min-h-20"
+          maxLength={500}
+          placeholder="이유를 적으면 이동 기록에 함께 남습니다 (예: 긴급 업무로 보류)"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+        <p className="text-xs text-muted">아니오: 이유 없이 시간과 이동 전 → 후만 남깁니다.</p>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            취소
+          </Button>
+          <Button type="button" variant="outline" onClick={() => onConfirm('')}>
+            아니오
+          </Button>
+          <Button type="submit" disabled={!note.trim()}>
+            예, 기록 남기기
+          </Button>
+        </div>
+      </form>
     </Modal>
   )
 }

@@ -1,9 +1,9 @@
-import { ArrowLeft, ExternalLink, Trash2 } from 'lucide-react'
+import { ArrowLeft, ExternalLink, MoreHorizontal, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { Button, Card, ErrorNote, Loading, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
-import { KANBAN_LABEL, collapseCards, dayCount } from '../../domain/kanban'
+import { KANBAN_LABEL, cardKey, collapseCards, dayCount, nextSortOrder, type KanbanCard, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
 import { STUCK_DAYS, hoursByPerson, hoursByWeek } from '../../domain/projectHub'
 import { EMPTY_TASK_LABEL } from '../../domain/quickTasks'
 import { addDays, mondayOf, todayLocal } from '../../domain/time'
@@ -12,6 +12,9 @@ import { categoryColor, chipBg } from './colors'
 import { HUB_DAYS } from './ProjectHub'
 import { KIND_LABEL, displayName } from './projectUi'
 import { useTimesheets } from './TimesheetsLayout'
+import { CardDetail, MoveNoteDialog } from './CardDetail'
+import { taskIdText } from '../../domain/taskIds'
+import { WORK_TYPE_GRAY, withPersonalColors } from '../../domain/workTypes'
 import { useColorPrefs } from './useColorPrefs'
 
 /** weeks in the hours chart */
@@ -19,13 +22,14 @@ const WEEKS = 12
 
 /**
  * One project's page (1단계 프로젝트 허브): its owner (admins choose) and the people who logged on it,
- * its Kanban cards, hours per week and links (SharePoint documents and folders).
+ * its Kanban cards (카드 이력: … opens the card detail; on your own cards move — e.g. to Done —,
+ * delete or rename, as on the Daily Kanban), hours per week and links (SharePoint documents and folders).
  */
 export function ProjectPage() {
   const { projectId = '' } = useParams()
   const { store } = useStore()
   const user = useUser()
-  const { date, projects, profiles, reloadMaster } = useTimesheets()
+  const { date, projects, profiles, workTypes, reloadMaster } = useTimesheets()
   const { prefs } = useColorPrefs()
   const { search } = useLocation()
   const project = projects.find((p) => p.id === projectId)
@@ -34,6 +38,10 @@ export function ProjectPage() {
     [store, date, projectId],
   )
   const [link, setLink] = useState({ url: '', title: '' })
+  /** the card whose detail is open (person + Project · Type, so it is found again after a change) */
+  const [openKey, setOpenKey] = useState<string | null>(null)
+  /** a move waiting for "이동 기록을 남기시겠습니까?" */
+  const [pending, setPending] = useState<{ card: KanbanGroup; to: KanbanStatus } | null>(null)
   const [error, setError] = useState<Error | null>(null)
   const nameOf = (id: string | null | undefined) => profiles.find((p) => p.id === id)?.name ?? '(알 수 없음)'
   const isAdmin = user.role === 'admin'
@@ -72,6 +80,29 @@ export function ProjectPage() {
       return { g, days: dayCount(todayLocal(new Date(start)), date) }
     })
     .sort((a, b) => Number(a.g.status === 'done') - Number(b.g.status === 'done') || b.days - a.days)
+  const keyOf = (g: KanbanCard) => `${g.user_id}#${cardKey(g)}`
+  const open = openKey ? cards.find(({ g }) => keyOf(g) === openKey) : undefined
+  const projectsById = new Map(projects.map((p) => [p.id, p]))
+  const types = withPersonalColors(workTypes, prefs.categoryColors)
+  const titleOf = (c: KanbanCard) => c.description.trim() || EMPTY_TASK_LABEL
+  const firstDay = (g: KanbanGroup) => todayLocal(new Date(g.memberIds.map((id) => byId.get(id)?.created_at ?? g.created_at).sort()[0]))
+  const typeChip = (c: KanbanCard) => {
+    const w = c.work_type_id ? types.find((x) => x.id === c.work_type_id) : undefined
+    return w ? (
+      <span className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(w.color ?? WORK_TYPE_GRAY) }} title={w.name}>
+        {w.name}
+      </span>
+    ) : null
+  }
+  /** move my card: every task row of its Project · Type goes, each move recorded (as on the Daily Kanban) */
+  const moveCard = (g: KanbanGroup, to: KanbanStatus, note: string) =>
+    run(async () => {
+      const mine = await store.listKanban(user.id)
+      for (const id of g.memberIds) {
+        const row = byId.get(id)
+        if (row && row.status !== to) await store.moveKanbanCard(row, to, nextSortOrder(mine, to), 'manual', note)
+      }
+    })
   const links = allLinks.filter((l) => l.project_id === project.id)
   const canRemove = (createdBy: string) => createdBy === user.id || project.owner_id === user.id || isAdmin
   const color = categoryColor('work', project, prefs)
@@ -155,7 +186,61 @@ export function ProjectPage() {
         </Card>
       </div>
 
-      <Card title="진행 카드 (Daily Kanban)">
+      {open && (
+        <CardDetail
+          card={open.g}
+          from={firstDay(open.g)}
+          to={date}
+          title={titleOf(open.g)}
+          chips={
+            <>
+              <span className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(color) }} title={displayName(project)}>
+                {displayName(project)}
+              </span>
+              {typeChip(open.g)}
+            </>
+          }
+          taskIds={open.g.memberIds
+            .map((id) => byId.get(id))
+            .filter((r): r is KanbanCard => !!r?.task_no)
+            .map((r) => ({ id: r.id, label: taskIdText(r, projectsById), title: titleOf(r) }))}
+          owner={open.g.user_id === user.id ? '나' : nameOf(open.g.user_id)}
+          age={{ n: open.days, stale: open.days > STUCK_DAYS && open.g.status !== 'done' && open.g.status !== 'donecheck' }}
+          canMove={open.g.user_id === user.id}
+          onMove={(to) => {
+            setOpenKey(null)
+            if (open.g.status !== to) setPending({ card: open.g, to })
+          }}
+          onDelete={() => {
+            setOpenKey(null)
+            void run(async () => void (await Promise.all(open.g.memberIds.map((id) => store.deleteKanbanCard(id)))))
+          }}
+          onClose={() => setOpenKey(null)}
+          onRename={
+            open.g.user_id === user.id
+              ? async (rowId, name) => {
+                  await store.renameTask(rowId, name)
+                  data.reload()
+                }
+              : undefined
+          }
+        />
+      )}
+      {pending && (
+        <MoveNoteDialog
+          title={titleOf(pending.card)}
+          project={displayName(project)}
+          from={pending.card.status}
+          to={pending.to}
+          onCancel={() => setPending(null)}
+          onConfirm={(note) => {
+            const { card, to } = pending
+            setPending(null)
+            void moveCard(card, to, note)
+          }}
+        />
+      )}
+      <Card title="카드 이력">
         {cards.length ? (
           <ul className="flex flex-wrap gap-2" aria-label="Project cards">
             {cards.map(({ g, days }) => {
@@ -168,7 +253,18 @@ export function ProjectPage() {
                   data-status={g.status}
                   className={cx('w-[14rem] rounded-control bg-white/95 px-2.5 py-1.5 text-[12px] shadow-sm ring-1 ring-black/10', stuck && 'ring-2 ring-[#fb923c]', g.status === 'done' && 'opacity-60')}
                 >
-                  <div className="truncate font-semibold">{g.description || EMPTY_TASK_LABEL}</div>
+                  <div className="flex items-center gap-1">
+                    <span className="min-w-0 flex-1 truncate font-semibold">{g.description || EMPTY_TASK_LABEL}</span>
+                    <button
+                      type="button"
+                      aria-label={`Options for ${g.description || EMPTY_TASK_LABEL}`}
+                      title={g.user_id === user.id ? '카드 상세 (옮기기 · 이름 고치기)' : '카드 상세'}
+                      className="shrink-0 rounded-control px-0.5 text-muted hover:bg-black/5"
+                      onClick={() => setOpenKey(keyOf(g))}
+                    >
+                      <MoreHorizontal size={14} />
+                    </button>
+                  </div>
                   <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted">
                     <span className="truncate">{nameOf(g.user_id)}</span>
                     <span className="rounded-chip bg-black/[0.06] px-1">{KANBAN_LABEL[g.status]}</span>

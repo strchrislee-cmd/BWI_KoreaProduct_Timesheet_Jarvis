@@ -12,13 +12,14 @@ const report = createReport({
   title: 'Task 이름 고치기 · 합치기 · Task ID(프로젝트 코드 + 번호) · 조직도 직책',
   suite: 'tests/e2e/taskid.e2e.cjs',
   request:
-    'Home 업무 기록 오른쪽에 … 을 만들거나 클릭했을 때 내용을 고칠 수 있게. Task 없이 적었더니 (내용 없음)으로 들어감. Daily Kanban에서도 … 을 눌렀을 때 (내용 없음)을 더블클릭해서 고치거나 글상자처럼. T-xxxx 대신 Project 앞글자를 따서 번호를 붙이면? (결정) Daily Log 기록도 같이 바꿈, 같은 이름이 있으면 합치기, Home은 … → 카드 상세, Task ID는 프로젝트 코드 + 프로젝트별 번호(관리자가 매핑에서 코드 변경). (추가) 조직도에 팀만 쓰게 되어 있는데 Role도 — 결정: 직책 · 역할(자유 글).',
+    'Home 업무 기록 오른쪽에 … 을 만들거나 클릭했을 때 내용을 고칠 수 있게. Task 없이 적었더니 (내용 없음)으로 들어감. Daily Kanban에서도 … 을 눌렀을 때 (내용 없음)을 더블클릭해서 고치거나 글상자처럼. T-xxxx 대신 Project 앞글자를 따서 번호를 붙이면? (결정) Daily Log 기록도 같이 바꿈, 같은 이름이 있으면 합치기, Home은 … → 카드 상세, Task ID는 프로젝트 코드 + 프로젝트별 번호(관리자가 매핑에서 코드 변경). (추가) 조직도에 팀만 쓰게 되어 있는데 Role도 — 결정: 직책 · 역할(자유 글). (추가) 프로젝트 허브의 진행 카드 → 카드 이력, 카드 옆 … → 카드 상세, 거기서 Done으로 완료 등.',
   criteria: [
     '카드 상세에서 Task 이름(제목 · Task ID 옆)을 더블클릭하면 글상자, Enter로 저장. 그 Task로 적은 내 Daily Log 칸도 같이 바뀜.',
     '같은 Project · Type에 이미 있는 이름으로 바꾸면 두 Task가 하나로(기록 · 이동 기록이 남은 Task로).',
     'Home 업무 기록 줄의 … → 같은 카드 상세, 거기서 고치면 위젯에도 반영.',
     'Task ID는 프로젝트 코드 + 프로젝트 안 번호(예: MTG-0002). 관리자가 매핑의 ID 코드를 더블클릭해서 바꾸면 Task ID도 바뀜, 겹치는 코드는 거절.',
     '조직도: 관리자가 팀 옆 직책 칸에 적으면 저장되고 새로 고쳐도 남음.',
+    '프로젝트 페이지: 제목 "카드 이력", 카드 옆 … → 카드 상세, 내 카드는 거기서 → Done 등으로 옮김(이동 기록 물음 그대로).',
   ],
 })
 
@@ -168,6 +169,25 @@ const report = createReport({
   await page.mouse.move(700, 10)
   const c7 = report.check({ name: '조직도: 팀 옆 직책 (관리자가 적음)', expected: "직책 칸에 'PM' → 저장, 새로 고쳐도 'PM'", actual: `저장 '${savedTitle}', 화면 '${shownTitle}'`, how: 'Job title of Demo User 입력 → Enter, 새로 고침, localStorage profiles.job_title', pass: savedTitle === 'PM' && shownTitle === 'PM' })
   await report.shot(page, { caption: '조직도: 팀 옆에 직책 칸 (관리자만 적음, 모두에게 보임)', marks: [{ target: page.getByLabel('Job title of Demo User'), n: c7, label: '직책' }] })
+
+  // ── 7. project page: 카드 이력, … → card detail, move to Done from there ──
+  await page.goto(BASE + `/projects/${meeting.id}?date=${DAY}`)
+  const projCard = page.locator('[data-testid="project-card"][data-title="안돈 발표자료"]')
+  await projCard.waitFor()
+  const heading = await page.getByRole('heading', { name: '카드 이력' }).count()
+  await projCard.getByRole('button', { name: /^Options for/ }).click()
+  await page.getByTestId('card-detail').waitFor()
+  await page.mouse.move(700, 10)
+  const c8 = report.check({ name: '프로젝트 페이지: 카드 이력, 카드 옆 … → 카드 상세', expected: "제목 '카드 이력', … → 카드 상세 '안돈 발표자료'(이동 버튼 있음)", actual: `제목 ${heading ? '카드 이력' : '없음'}, 상세 '${await page.getByTestId('detail-title').innerText()}', 이동 버튼 ${await page.getByRole('menu', { name: 'Card menu' }).getByRole('menuitem').count()}개`, how: "heading '카드 이력', Options for … → card-detail, Card menu", pass: heading === 1 && (await page.getByTestId('detail-title').innerText()) === '안돈 발표자료' && (await page.getByRole('menu', { name: 'Card menu' }).getByRole('menuitem', { name: '→ Done' }).count()) === 1 })
+  await report.shot(page, { caption: '프로젝트 페이지 카드 이력: … → 카드 상세 (내 카드는 옮기기 · 이름 고치기)', marks: [{ target: page.getByRole('menu', { name: 'Card menu' }), n: c8, label: '→ Done' }] })
+  await page.getByRole('menu', { name: 'Card menu' }).getByRole('menuitem', { name: '→ Done' }).click()
+  await page.getByTestId('move-note').waitFor()
+  await page.getByRole('button', { name: '아니오' }).click()
+  await page.waitForTimeout(600)
+  const s5 = await state()
+  const doneRow = mine(s5, meeting.id)[0]
+  const liStatus = await projCard.getAttribute('data-status')
+  report.check({ name: '프로젝트 페이지에서 Done으로 완료', expected: "→ Done → '아니오'(이유 없이): 카드 Done, 완료 시각, 이동 기록 1건 더, 카드 이력 줄도 Done", actual: `카드 ${doneRow?.status}, 완료 ${doneRow?.done_at ? '있음' : '없음'}, 이동 기록 ${s5.kanbanMoves.filter((m) => m.card_id === doneRow?.id && m.to_status === 'done').length}건, 줄 ${liStatus}`, how: 'Card menu → Done → move-note 아니오, localStorage kanbanCards · kanbanMoves, project-card data-status', pass: doneRow?.status === 'done' && !!doneRow?.done_at && s5.kanbanMoves.some((m) => m.card_id === doneRow?.id && m.to_status === 'done') && liStatus === 'done' })
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건${errors.length ? ': ' + errors.join(' | ') : ''}`, how: 'pageerror 수 === 0', pass: errors.length === 0 })
   report.save()
