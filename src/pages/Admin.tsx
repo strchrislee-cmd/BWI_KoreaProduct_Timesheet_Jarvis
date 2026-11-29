@@ -53,7 +53,7 @@ export function Admin() {
       setNotice(notices[sent])
     })
 
-  const update = (id: string, patch: { role?: Role; can_export?: boolean }) =>
+  const update = (id: string, patch: { role?: Role; can_export?: boolean; name?: string; engineer_code?: string }) =>
     run(async () => {
       await store.updateProfile(id, patch)
       profiles.reload()
@@ -121,7 +121,7 @@ export function Admin() {
           <table className="sheet">
             <thead>
               <tr>
-                <th>Name</th>
+                <th title="관리자가 이름과 Engineer code(괄호 안, 그룹 시트 · 이니셜에 쓰임)를 바로 고칩니다">Name · Engineer code</th>
                 <th>E-mail</th>
                 <th>Role</th>
                 <th>Can export</th>
@@ -131,8 +131,36 @@ export function Admin() {
             <tbody>
               {(profiles.data ?? []).map((p) => (
                 <tr key={p.id}>
-                  <td className="font-semibold">
-                    {p.name} {p.engineer_code && <span className="text-muted">({p.engineer_code})</span>}
+                  <td>
+                    {/* 2026-11-29: admins change a person's name and Engineer code here (Enter or leaving the box saves) */}
+                    <span className="flex items-center gap-1">
+                      <input
+                        key={`name-${p.name}`}
+                        aria-label={`Name of ${p.email}`}
+                        className="cell-input !w-36 font-semibold"
+                        maxLength={80}
+                        defaultValue={p.name}
+                        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                        onBlur={(e) => {
+                          const name = e.target.value.trim()
+                          if (!name) e.target.value = p.name
+                          else if (name !== p.name) void update(p.id, { name })
+                        }}
+                      />
+                      <input
+                        key={`code-${p.engineer_code}`}
+                        aria-label={`Engineer code of ${p.email}`}
+                        className="cell-input !w-20 font-mono text-xs text-muted"
+                        placeholder="코드"
+                        maxLength={20}
+                        defaultValue={p.engineer_code}
+                        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                        onBlur={(e) => {
+                          const engineer_code = e.target.value.trim()
+                          if (engineer_code !== p.engineer_code) void update(p.id, { engineer_code })
+                        }}
+                      />
+                    </span>
                   </td>
                   <td>{p.email}</td>
                   <td>

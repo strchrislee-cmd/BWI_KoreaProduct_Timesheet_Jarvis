@@ -12,7 +12,7 @@ const report = createReport({
   title: 'Task 이름 고치기 · 합치기 · Task ID(프로젝트 코드 + 번호) · 조직도 직책',
   suite: 'tests/e2e/taskid.e2e.cjs',
   request:
-    'Home 업무 기록 오른쪽에 … 을 만들거나 클릭했을 때 내용을 고칠 수 있게. Task 없이 적었더니 (내용 없음)으로 들어감. Daily Kanban에서도 … 을 눌렀을 때 (내용 없음)을 더블클릭해서 고치거나 글상자처럼. T-xxxx 대신 Project 앞글자를 따서 번호를 붙이면? (결정) Daily Log 기록도 같이 바꿈, 같은 이름이 있으면 합치기, Home은 … → 카드 상세, Task ID는 프로젝트 코드 + 프로젝트별 번호(관리자가 매핑에서 코드 변경). (추가) 조직도에 팀만 쓰게 되어 있는데 Role도 — 결정: 직책 · 역할(자유 글). (추가) 프로젝트 허브의 진행 카드 → 카드 이력, 카드 옆 … → 카드 상세, 거기서 Done으로 완료 등.',
+    'Home 업무 기록 오른쪽에 … 을 만들거나 클릭했을 때 내용을 고칠 수 있게. Task 없이 적었더니 (내용 없음)으로 들어감. Daily Kanban에서도 … 을 눌렀을 때 (내용 없음)을 더블클릭해서 고치거나 글상자처럼. T-xxxx 대신 Project 앞글자를 따서 번호를 붙이면? (결정) Daily Log 기록도 같이 바꿈, 같은 이름이 있으면 합치기, Home은 … → 카드 상세, Task ID는 프로젝트 코드 + 프로젝트별 번호(관리자가 매핑에서 코드 변경). (추가) 조직도에 팀만 쓰게 되어 있는데 Role도 — 결정: 직책 · 역할(자유 글). (추가) 프로젝트 허브의 진행 카드 → 카드 이력, 카드 옆 … → 카드 상세, 거기서 Done으로 완료 등. (추가) admin이 users의 이름과 id(Engineer code)를 바꿀 수 있게.',
   criteria: [
     '카드 상세에서 Task 이름(제목 · Task ID 옆)을 더블클릭하면 글상자, Enter로 저장. 그 Task로 적은 내 Daily Log 칸도 같이 바뀜.',
     '같은 Project · Type에 이미 있는 이름으로 바꾸면 두 Task가 하나로(기록 · 이동 기록이 남은 Task로).',
@@ -20,6 +20,7 @@ const report = createReport({
     'Task ID는 프로젝트 코드 + 프로젝트 안 번호(예: MTG-0002). 관리자가 매핑의 ID 코드를 더블클릭해서 바꾸면 Task ID도 바뀜, 겹치는 코드는 거절.',
     '조직도: 관리자가 팀 옆 직책 칸에 적으면 저장되고 새로 고쳐도 남음.',
     '프로젝트 페이지: 제목 "카드 이력", 카드 옆 … → 카드 상세, 내 카드는 거기서 → Done 등으로 옮김(이동 기록 물음 그대로).',
+    '관리 → Users: 관리자가 이름과 Engineer code를 칸에서 바로 고침(Enter · 칸을 떠나면 저장, 이름은 비울 수 없음).',
   ],
 })
 
@@ -188,6 +189,27 @@ const report = createReport({
   const doneRow = mine(s5, meeting.id)[0]
   const liStatus = await projCard.getAttribute('data-status')
   report.check({ name: '프로젝트 페이지에서 Done으로 완료', expected: "→ Done → '아니오'(이유 없이): 카드 Done, 완료 시각, 이동 기록 1건 더, 카드 이력 줄도 Done", actual: `카드 ${doneRow?.status}, 완료 ${doneRow?.done_at ? '있음' : '없음'}, 이동 기록 ${s5.kanbanMoves.filter((m) => m.card_id === doneRow?.id && m.to_status === 'done').length}건, 줄 ${liStatus}`, how: 'Card menu → Done → move-note 아니오, localStorage kanbanCards · kanbanMoves, project-card data-status', pass: doneRow?.status === 'done' && !!doneRow?.done_at && s5.kanbanMoves.some((m) => m.card_id === doneRow?.id && m.to_status === 'done') && liStatus === 'done' })
+
+  // ── 8. Admin → Users: name and Engineer code ──
+  await page.goto(BASE + '/admin')
+  const meEmail = (await state()).profiles.find((p) => p.id === 'demo-admin').email
+  const nameBox = page.getByLabel(`Name of ${meEmail}`)
+  await nameBox.fill('Demo Admin')
+  await nameBox.press('Enter')
+  await page.waitForTimeout(400)
+  const codeBox = page.getByLabel(`Engineer code of ${meEmail}`)
+  await codeBox.fill('DA')
+  await codeBox.press('Enter')
+  await page.waitForTimeout(400)
+  await page.getByLabel(`Name of ${meEmail}`).fill('  ')
+  await page.getByLabel(`Name of ${meEmail}`).press('Enter')
+  await page.waitForTimeout(400)
+  const s6 = await state()
+  const meNow = s6.profiles.find((p) => p.id === 'demo-admin')
+  const boxNow = await page.getByLabel(`Name of ${meEmail}`).inputValue()
+  await page.mouse.move(700, 10)
+  const c10 = report.check({ name: '관리 → Users: 이름 · Engineer code 고치기', expected: "이름 'Demo Admin', 코드 'DA'로 저장, 이름을 비우면 저장하지 않고 'Demo Admin'으로 돌아감", actual: `이름 '${meNow.name}', 코드 '${meNow.engineer_code}', 비운 뒤 칸 '${boxNow}'`, how: 'Name of / Engineer code of … 입력 → Enter, localStorage profiles', pass: meNow.name === 'Demo Admin' && meNow.engineer_code === 'DA' && boxNow === 'Demo Admin' })
+  await report.shot(page, { caption: '관리 → Users: 이름과 Engineer code를 칸에서 바로 고침', marks: [{ target: page.getByLabel(`Name of ${meEmail}`), n: c10, label: '이름' }, { target: page.getByLabel(`Engineer code of ${meEmail}`), n: c10, label: '코드' }] })
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건${errors.length ? ': ' + errors.join(' | ') : ''}`, how: 'pageerror 수 === 0', pass: errors.length === 0 })
   report.save()
