@@ -25,7 +25,7 @@
 - 새 주소 https://te.chris0102.com 연결 · 인증서 · 배포 완료(2026-11-29). bwiembedded.chris0102.com은 Vercel에 등록만 되어 있음(DNS 없음).
 
 ## Task 이름 고치기 · Task ID · 직책 — 2026-11-29 개발 ([작업 기록](./worklog/2026-11-29.md) 3)
-- 운영 반영 전: Supabase에서 `0019_task_ids_rename.sql` 실행.
+- `0019_task_ids_rename.sql` 실행 · 배포 완료(2026-11-29).
 
 ## 그 다음 (후보, 로드맵)
 - 위키와 설계 규칙 · 체크리스트, 위키 질문 창구, 해시태그, Obsidian 연동, Wrike 읽기 전용, FMEA 조치 추적, 활동 피드.
