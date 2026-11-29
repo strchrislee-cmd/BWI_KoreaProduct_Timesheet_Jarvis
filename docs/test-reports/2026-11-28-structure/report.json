@@ -12,7 +12,7 @@
     "관리자 백업: JSON 파일(앱 이름, 표별 기록), AI 키·초대 토큰 없음."
   ],
   "date": "2026-11-28",
-  "commit": "17ac4c5",
+  "commit": "bcd847a",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900과 휴대폰 390×844, 데모 모드(관리자)"
@@ -29,9 +29,9 @@
     },
     {
       "n": 2,
-      "name": "팀 = Org Chart · Group Timesheet · Leave, 프로젝트 = 프로젝트 허브 · 매핑",
-      "expected": "Dock의 Team → /team, 제목 'Team', 탭 [Org Chart, Group Timesheet, Leave] · /projects/mapping 제목 'Projects', 탭 [Project hub, Mapping]",
-      "actual": "/team, 제목 'Team', 탭 [Org Chart, Group Timesheet, Leave] · 제목 'Projects', 탭 [Project hub, Mapping]",
+      "name": "팀 = Org Chart · Group Timesheet · Leave · Requests · PM view · Weekly report, 프로젝트 = 프로젝트 허브 · 매핑",
+      "expected": "Dock의 Team → /team, 제목 'Team', 탭 [Org Chart, Group Timesheet, Leave, Requests, PM view, Weekly report] · /projects/mapping 제목 'Projects', 탭 [Project hub, Mapping]",
+      "actual": "/team, 제목 'Team', 탭 [Org Chart, Group Timesheet, Leave, Requests, PM view, Weekly report] · 제목 'Projects', 탭 [Project hub, Mapping]",
       "how": "Dock 링크 누르기, main h1, 묶음 탭",
       "pass": true,
       "shot": null
@@ -67,7 +67,7 @@
       "n": 6,
       "name": "관리자 백업: 전체 데이터 JSON (키·초대 토큰 없음)",
       "expected": "파일 이름 teamembedded-backup-날짜.json, app 'TeamEmbedded', 표에 profiles 등, 'api_key' 없음, 화면에 '내려받음'",
-      "actual": "teamembedded-backup-2026-11-28.json, app 'TeamEmbedded', mode 'demo', 표 19개(profiles 1명), api_key 없음, '내려받음: teamembedded-backup-2026-11-28.json · 표 19개 · 31줄'",
+      "actual": "teamembedded-backup-2026-11-29.json, app 'TeamEmbedded', mode 'demo', 표 22개(profiles 1명), api_key 없음, '내려받음: teamembedded-backup-2026-11-29.json · 표 22개 · 31줄'",
       "how": "download 이벤트, 파일 JSON.parse, backup-done 글자",
       "pass": true,
       "shot": 4

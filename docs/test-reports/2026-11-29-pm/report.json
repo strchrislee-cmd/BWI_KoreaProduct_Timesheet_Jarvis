@@ -1,0 +1,184 @@
+{
+  "id": "pm",
+  "title": "2단계: 긴급 업무 요청 · Task ID · PM 보기 · 주간 보고 초안 · Teams 알림",
+  "suite": "tests/e2e/pm.e2e.cjs",
+  "request": "2단계 PM 관리 기능: 업무 고유 번호(Task ID), 긴급 업무 요청(현재 업무 중단 → 우선순위와 예산 파악 → 일정 재배분 → 진행, 예산 대비 실제 투입 시간), Teams 알림, PM용 보기(팀 Doing · 부하), 주간 보고 초안 자동 작성. (결정) Task ID는 업무(Task)마다, 요청은 누구나 누구에게, Teams는 팀 채널 하나(Workflows 주소), 주간 보고는 자동 요약 + AI 다듬기.",
+  "criteria": [
+    "요청 보내기: 받는 사람 · Project · Task · 이유 · 우선순위 · 마감 · 예산. 보낸 요청에 상태, Teams 결과 안내(데모는 보내지 않음).",
+    "받은 사람: 앱 어디서나 팝업(지금 Doing인 일 함께). 지금 시작 → 하던 Doing은 Hold(이동 기록 \"긴급 요청으로 중단\"), 요청한 업무가 Doing, 업무에 Task ID.",
+    "예산 대비 실제: Daily Log에 그 업무를 적으면 실제 시간이 늘어남. 완료로 표시.",
+    "PM 보기: 볼 수 있는 사람마다 지금 · 이번 주 시간/목표 · 열린 요청(예산 · 실제) · 오래 머문 카드. 주간 보고 초안: 한 일 · 요청 받은 일(Task ID, 예산 · 실제).",
+    "관리자 Teams 알림: 주소는 끝 6자리만 보임, 시험 메시지(데모는 보내지 않음)."
+  ],
+  "date": "2026-11-29",
+  "commit": "bcd847a",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×900, 가짜 시계(2026-11-27 10:40), 데모 모드(관리자) + 데모 팀원(가상 이름)"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "업무 요청 보내기: 받는 사람 · Project · Task · 이유 · 우선순위 · 마감 · 예산, Teams 결과 안내",
+      "expected": "저장: 서지아에게 '고객 회의 자료'(높음, 마감 11/28, 예산 3h, 답 기다림) · 안내 '요청을 보냈습니다 · Teams: 데모 모드에서는 Teams로 보내지 않습니다'",
+      "actual": "저장 서지아 '고객 회의 자료' high 2026-11-28 3h open · 안내 '요청을 보냈습니다 · Teams: 데모 모드에서는 Teams로 보내지 않습니다' · 줄 '높음 고객 회의 자료 답 기다림 받는 사람 서지아 마감 2026-11-28 예산 3h · 실제 0h 이유: 내일 고객 방문 취소'",
+      "how": "Request 입력 → 요청 보내기, localStorage workRequests, request-note, sent-request",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 2,
+      "name": "요청 팝업 → 지금 시작: 하던 Doing은 Hold(이유 \"긴급 요청으로 중단\"), 요청한 업무가 Doing, Task ID",
+      "expected": "팝업에 '긴급 고객 대응' · 서지아 · 라인 정지 문의 · 예산 2h, 지금 Doing [설계 검토] → 요청 진행 중(card 연결), 새 업무 Doing + Task ID, 설계 검토 Hold('긴급 요청으로 중단: 긴급 고객 대응')",
+      "actual": "팝업 '긴급 긴급 고객 대응 요청한 사람: 서지아 이유: 라인 정지 문의 마감 2026-11-27 · 예산 2h 지금 Doing인 일 (지금 시작하면 Hold로, 이동 …', Doing [설계 검토] → 요청 accepted, 새 업무 긴급 고객 대응 doing T-14, 설계 검토 wait '긴급 요청으로 중단: 긴급 고객 대응'",
+      "how": "localStorage에 서지아 → 나 요청을 넣고 화면 열기, request-popup, 지금 시작, workRequests / kanbanCards / kanbanMoves",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 3,
+      "name": "받은 요청: 진행 중 · Task ID · 예산 대비 실제(Daily Log)",
+      "expected": "'긴급 고객 대응' 진행 중, T-0014, '예산 2h · 실제 0.5h'",
+      "actual": "'긴급 긴급 고객 대응 T-0014 진행 중 요청한 사람 서지아 마감 2026-11-27 예산 2h · 실제 0.5h 이유: 라인 정지 문의 완료', '예산 2h · 실제 0.5h'",
+      "how": "received-request 줄, request-hours (Daily Log 10:30 칸에 같은 Project · Task 기록 뒤)",
+      "pass": true,
+      "shot": 3
+    },
+    {
+      "n": 4,
+      "name": "완료로 표시",
+      "expected": "done",
+      "actual": "done",
+      "how": "완료 버튼 → workRequests.status",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 5,
+      "name": "칸반 카드 상세에 Task ID",
+      "expected": "T-0014 긴급 고객 대응",
+      "actual": "T-0014 긴급 고객 대응",
+      "how": "detail-task-ids",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 6,
+      "name": "PM 보기: 볼 수 있는 사람마다 지금 · 이번 주 시간/목표 · 열린 요청 · 오래 머문 카드",
+      "expected": "나와 데모 팀원 줄, 나: 지금 '긴급 고객 대응', 이번 주 2h / 40h(금요일까지 5일), 서지아: 열린 요청 '1건 · 예산 3h · 실제 0h'",
+      "actual": "줄 6개, 나 'Demo User 긴급 고객 대응 회의(개발, 품질, Gemba walk, etc..) 10:30부터 2h / 40h — — 요청', 이번 주 2h / 40h, 서지아 '1건 · 예산 3h · 실제 0h'",
+      "how": "pm-row, pm-now, pm-week, pm-requests",
+      "pass": true,
+      "shot": 4
+    },
+    {
+      "n": 7,
+      "name": "주간 보고 초안: 한 일(프로젝트 · 업무) · 요청 받은 일(Task ID · 예산 · 실제), 나 / 볼 수 있는 사람",
+      "expected": "나: '# 주간 보고 초안 · 2026-11-23 ~ 2026-11-29', '## Demo User · 2h', '### 요청 받은 일' 에 'T-0014 긴급 고객 대응 · 예산 2h · 실제 0.5h · 완료' · 볼 수 있는 사람: 서지아의 요청 받은 일 '고객 회의 자료 · 예산 3h · 실제 0h · 답 기다림' · AI로 다듬기는 AI가 꺼져 있어 누를 수 없음",
+      "actual": "나 [# 주간 보고 초안 · 2026-11-23 ~ 2026-11-29 /  / ## Demo User · 2h …], 요청 줄 '- 회의(개발, 품질, Gemba walk, etc..) 0.5h: 긴급 고객 대응(0.5h)' · 서지아 '- [높음] 고객 회의 자료 · 예산 3h · 실제 0h · 답 기다림' · AI 버튼 비활성 true",
+      "how": "weekly-report 글자, Report scope, AI로 다듬기 disabled",
+      "pass": true,
+      "shot": 5
+    },
+    {
+      "n": 8,
+      "name": "Admin → Teams 알림: 주소는 끝 6자리만, 시험 메시지",
+      "expected": "지금 주소 '…abc123'(전체 주소는 저장되지 않음), 시험 메시지 → '보내지 않음: 데모 모드에서는 Teams로 보내지 않습니다'",
+      "actual": "'…abc123', 전체 주소 저장 false, '보내지 않음: 데모 모드에서는 Teams로 보내지 않습니다'",
+      "how": "Teams webhook URL 저장, teams-hint, 시험 메시지, localStorage 글자",
+      "pass": true,
+      "shot": 6
+    },
+    {
+      "n": 9,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "요청: 보내기 (받는 사람 · Project · Task · 이유 · 우선순위 · 마감 · 예산), 보낸 요청",
+      "marks": [
+        {
+          "n": 1,
+          "label": "보낸 요청"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "앱 어디서나 요청 팝업: 요청 내용과 지금 Doing인 일 (지금 시작하면 Hold로)",
+      "marks": [
+        {
+          "n": 2,
+          "label": "요청 팝업"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "file": "shot-03.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "받은 요청: 진행 중 · Task ID · 예산 2h · 실제 0.5h (Daily Log 기준)",
+      "marks": [
+        {
+          "n": 3,
+          "label": "받은 요청"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "file": "shot-04.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "PM 보기: 지금 하는 일 · 이번 주 시간 · 열린 요청(예산 · 실제) · 오래 머문 카드",
+      "marks": [
+        {
+          "n": 6,
+          "label": "열린 요청"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "file": "shot-05.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "주간 보고 초안: 규칙으로 쓴 초안(고쳐 쓰기 · 복사 · .md · AI로 다듬기)",
+      "marks": [
+        {
+          "n": 7,
+          "label": "초안"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "file": "shot-06.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Admin → Teams 알림: Workflows 주소(끝 6자리만 보임), 시험 메시지, 만드는 방법",
+      "marks": [
+        {
+          "n": 8,
+          "label": "주소"
+        }
+      ]
+    }
+  ],
+  "passed": 9,
+  "total": 9
+}
