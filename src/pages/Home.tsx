@@ -100,8 +100,11 @@ export function Home() {
     e.preventDefault()
     e.stopPropagation()
     const grid = gridRef.current
-    const colW = (grid.clientWidth - GAP * (HOME_COLS - 1)) / HOME_COLS + GAP
-    const rowH = parseFloat(getComputedStyle(grid).gridAutoRows) + GAP
+    const cs = getComputedStyle(grid)
+    const gap = parseFloat(cs.columnGap) || GAP
+    const inner = grid.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+    const colW = (inner - gap * (HOME_COLS - 1)) / HOME_COLS + gap
+    const rowH = parseFloat(cs.gridAutoRows) + (parseFloat(cs.rowGap) || GAP)
     const start = list.find((x) => x.type === type)!
     const [x0, y0] = [e.clientX, e.clientY]
     const onMove = (ev: PointerEvent) => setDraft((d) => (d ? resizeWidget(d, type, start.w + (ev.clientX - x0) / colW, start.h + (ev.clientY - y0) / rowH) : d))

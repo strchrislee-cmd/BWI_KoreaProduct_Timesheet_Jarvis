@@ -110,12 +110,12 @@ const expect = (cond, msg) => {
   await page.getByRole('heading', { name: 'Settings' }).waitFor()
   expect(await noHScroll(), 'Settings fits the phone width')
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'm_03_settings.png') })
-  for (const [tab, url] of [['Weekly Plan', 'weekly'], ['Group Timesheet', 'group'], ['Leave', 'leave']]) {
+  for (const [tab, url] of [['Weekly Plan', 'weekly'], ['Leave', 'leave']]) {
     await page.goto(`${BASE}/timesheets/${url}?date=2026-11-16`)
     await page.waitForTimeout(400)
     if (!(await noHScroll())) throw new Error(tab + ' overflows')
   }
-  ok('Weekly Plan, Group Timesheet and Leave fit the phone width (wide tables scroll inside their card)')
+  ok('Weekly Plan and Leave fit the phone width (wide tables scroll inside their card)')
   await tabbar.getByRole('link', { name: 'Home' }).tap()
   await page.waitForURL(BASE + '/')
   ok('tab bar navigates (Home)')

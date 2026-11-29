@@ -31,7 +31,7 @@ const report = createReport({
   const shown = () => dock.getAttribute('data-shown')
 
   // ── dock ────────────────────────────────────────────────────────────────
-  const title = page.getByRole('heading', { name: 'My Work' })
+  const title = page.getByRole('heading', { name: 'Work log' })
   const tx = Math.round((await title.boundingBox()).x)
   const c1 = report.check({ name: '왼쪽 메뉴 없음: 화면 왼쪽 끝부터 내용', expected: '제목 x < 40px (예전 왼쪽 메뉴는 184px)', actual: `x = ${tx}px`, how: 'title.boundingBox().x < 40', pass: tx < 40 })
   await page.mouse.move(700, 400)
@@ -47,18 +47,18 @@ const report = createReport({
   const box = await dock.boundingBox()
   const center = Math.round(box.x + box.width / 2)
   const c3 = report.check({ name: '마우스가 아래 끝에 오면 아래 가운데에 나타남', expected: '가운데 x ≈ 720px, 화면 안', actual: `가운데 x = ${center}px, 아래 ${Math.round(box.y + box.height)}px`, how: '|center − 720| < 4 && bottom ≤ 900', pass: Math.abs(center - 720) < 4 && box.y + box.height <= 900 })
-  const ts = dock.getByRole('link', { name: 'My Work · Chronos' })
+  const ts = dock.getByRole('link', { name: 'Work log · Chronos' })
   const icon = ts.locator('[data-dock-icon]')
   const before = Math.round((await icon.boundingBox()).height)
   await ts.hover()
   // the grow animation is 150 ms, but headless software drawing of the glass dock can take ~65 ms a
   // frame, so wait for the size instead of a fixed time (falls through after 2 s and the check fails)
-  await page.waitForFunction((h) => document.querySelector('[aria-label="My Work · Chronos"] [data-dock-icon]').getBoundingClientRect().height > h * 1.2, before, { timeout: 2000 }).catch(() => {})
+  await page.waitForFunction((h) => document.querySelector('[aria-label="Work log · Chronos"] [data-dock-icon]').getBoundingClientRect().height > h * 1.2, before, { timeout: 2000 }).catch(() => {})
   await page.waitForTimeout(200)
   const after = Math.round((await icon.boundingBox()).height)
   const tip = ts.getByRole('tooltip')
   const tipText = (await tip.innerText()).replace(/\s+/g, ' ').trim()
-  const c4 = report.check({ name: '아이콘에 마우스를 올리면 커지고 이름이 뜸', expected: '높이 1.2배 이상, "My Work Chronos"', actual: `${before}px → ${after}px, "${tipText}"`, how: "after > before × 1.2 && tooltip 에 'Chronos'", pass: after > before * 1.2 && tipText.includes('Chronos') })
+  const c4 = report.check({ name: '아이콘에 마우스를 올리면 커지고 이름이 뜸', expected: '높이 1.2배 이상, "Work log Chronos"', actual: `${before}px → ${after}px, "${tipText}"`, how: "after > before × 1.2 && tooltip 에 'Chronos'", pass: after > before * 1.2 && tipText.includes('Chronos') })
   // 2026-11-26 bug: the grown icon covered its neighbours. Now they move aside, and the dock keeps its height.
   const spans = await dock.locator('[data-dock-icon]').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)] }))
   const overlap = Math.max(...spans.slice(1).map((b, k) => spans[k][1] - b[0]))

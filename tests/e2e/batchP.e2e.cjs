@@ -15,7 +15,7 @@ const report = createReport({
     '드롭다운이 위로 열리든 아래로 열리든 표의 보이는 영역 안에 다 들어가고, 맨 위 안내 줄과 정렬 버튼이 보인다.',
     'Type 드롭다운에도 끌기 손잡이, 정렬 메뉴, 항목별 … 메뉴가 있다.',
     '끌어서 바꾼 순서와 고른 정렬이 사람마다 저장된다(새로 고쳐도 유지).',
-    '… 메뉴에서 고른 색이 드롭다운과 표의 Type 칩, Weekly Result에 보이고, 관리자의 팀 색(Projects)은 그대로다.',
+    '… 메뉴에서 고른 색이 드롭다운과 표의 Type 칩, Weekly Result에 보이고, 관리자의 팀 색(기본 색)은 그대로다. 2026-11-29부터 Projects → Mapping의 Type 목록도 내 색을 보여 준다.',
   ],
 })
 
@@ -150,8 +150,10 @@ const report = createReport({
   await page.goto(BASE + '/projects/mapping' + new URL(page.url()).search)
   const teamSwatch = page.getByRole('table', { name: 'Type list' }).getByLabel('Color of 지원-8D')
   await teamSwatch.waitFor()
-  const teamPink = await sameBg(teamSwatch, PINK)
-  report.check({ name: 'Weekly Result도 개인 색, Projects의 팀 색은 그대로', expected: 'Weekly Result 칩 분홍색, Projects 팀 색은 분홍색 아님', actual: `Weekly ${pinkWeekly ? '분홍색' : '다른 색'}, 팀 색 ${teamPink ? '분홍색(바뀜)' : '그대로'}`, how: 'work-mid bg === chipBg(분홍) && Projects swatch ≠ 분홍', pass: pinkWeekly && !teamPink })
+  const listPink = await sameBg(teamSwatch, PINK)
+  // the team (default) colour saved by admins stays; the Type list shows my own colour since 2026-11-29
+  const teamColor = await page.evaluate(() => JSON.parse(localStorage.getItem('timecrumbs-demo-v1')).workTypes.find((w) => w.name === '지원-8D').color)
+  report.check({ name: 'Weekly Result도 개인 색, Mapping의 Type 목록도 내 색, 팀(기본) 색은 그대로', expected: 'Weekly Result 칩 분홍색, Type 목록 견본 분홍색, 저장된 팀 색 #E5534B', actual: `Weekly ${pinkWeekly ? '분홍색' : '다른 색'}, 목록 ${listPink ? '분홍색' : '다른 색'}, 팀 색 ${teamColor}`, how: 'work-mid bg === chipBg(분홍), Type list swatch === 분홍, localStorage workTypes 지원-8D color', pass: pinkWeekly && listPink && teamColor === '#E5534B' })
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건`, how: 'pageerror 수 === 0', pass: errors.length === 0 })
   report.save()

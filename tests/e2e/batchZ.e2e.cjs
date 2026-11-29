@@ -14,10 +14,10 @@ const report = createReport({
   request:
     '메뉴 묶기: 내 업무(Daily Log · Daily Kanban · Weekly Result) / 팀(Org Chart · Group Timesheet · Leave) / 프로젝트(Projects), Dock은 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말, 예전 주소는 새 주소로. (결정) 휴대폰은 5개 + 더보기. 백업: 관리자 화면에서 전체 데이터 JSON 내려받기. Daily Log 입력 칸 흰 바탕에 투명도도 어느 정도(결정: 패널보다 덜 투명). Project mapping 맨 아래에 드롭다운의 NON-WORK(점심 · 휴식 · 퇴근)도(결정: 표에 보이고 색만).',
   criteria: [
-    'Dock 7개(관리자): 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말. 묶음마다 제목과 그 묶음의 탭만(프로젝트: 프로젝트 허브 · 매핑, 1단계).',
+    'Dock 7개(관리자): 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말. 묶음마다 제목과 그 묶음의 탭만(프로젝트: 프로젝트 허브 · 매핑, 1단계). 2026-11-29부터 내 업무 이름은 Work log, Group Timesheet 탭은 꺼짐.',
     '예전 주소 /timesheets/… 는 같은 화면의 새 주소로(날짜 등 그대로).',
     '휴대폰 아래 탭: 홈 · 내 업무 · 팀 · 프로젝트 · 더보기(설정 · 관리 · 도움말).',
-    'Project mapping 맨 아래 NON-WORK 묶음에 점심 · 휴식 · 퇴근, 색을 바꾸면 Daily Log의 점심 칩 색도 같이.',
+    'Project mapping 맨 아래 NON-WORK 묶음에 점심 · 휴식 · 퇴근, 색을 바꾸면 Daily Log의 점심 칩 색도 같이(2026-11-29부터 항목마다 내 색).',
     'Daily Log 칸은 흰색, 패널 투명도와 흰색의 중간(기본 58% → 0.79), 슬라이더를 바꾸면 따라 바뀜.',
     '관리자 백업: JSON 파일(앱 이름, 표별 기록), AI 키·초대 토큰 없음.',
   ],
@@ -57,12 +57,12 @@ const report = createReport({
   const work = { title: await heading(), tabs: await tabsOf() }
   const c1 = report.check({
     name: 'Dock 7개와 묶음: 내 업무 = Daily Log · Daily Kanban · Weekly Result',
-    expected: "Dock [Home · Olympus, My Work · Chronos, Team · Hermes, Projects · Prometheus, Settings · Hephaestus, Admin · Zeus, Help · Athena], 제목 'My Work', 탭 [Daily Log, Daily Kanban, Weekly Result]",
+    expected: "Dock [Home · Olympus, Work log · Chronos, Team · Hermes, Projects · Prometheus, Settings · Hephaestus, Admin · Zeus, Help · Athena], 제목 'Work log', 탭 [Daily Log, Daily Kanban, Weekly Result]",
     actual: `Dock [${dockLinks.join(', ')}], 제목 '${work.title}', 탭 [${work.tabs.join(', ')}]`,
     how: 'Dock 링크 aria-label, main h1, 묶음 탭',
     pass:
-      dockLinks.join('|') === 'Home · Olympus|My Work · Chronos|Team · Hermes|Projects · Prometheus|Settings · Hephaestus|Admin · Zeus|Help · Athena' &&
-      work.title === 'My Work' &&
+      dockLinks.join('|') === 'Home · Olympus|Work log · Chronos|Team · Hermes|Projects · Prometheus|Settings · Hephaestus|Admin · Zeus|Help · Athena' &&
+      work.title === 'Work log' &&
       work.tabs.join('|') === 'Daily Log|Daily Kanban|Weekly Result',
   })
   await report.shot(page, { caption: 'Dock: 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말, 내 업무 묶음의 탭 3개', marks: [{ target: dock, n: c1, label: 'Dock 7개' }, { target: page.locator('main nav').first(), n: c1, label: '내 업무 탭' }] })
@@ -75,11 +75,11 @@ const report = createReport({
   await page.getByTestId('group-nonwork').waitFor()
   const projects = { title: await heading(), tabs: await tabsOf() }
   report.check({
-    name: '팀 = Org Chart · Group Timesheet · Leave · Requests · PM view · Weekly report, 프로젝트 = 프로젝트 허브 · 매핑',
-    expected: "Dock의 Team → /team, 제목 'Team', 탭 [Org Chart, Group Timesheet, Leave, Requests, PM view, Weekly report] · /projects/mapping 제목 'Projects', 탭 [Project hub, Mapping]",
+    name: '팀 = Org Chart · Leave · Requests · PM view · Weekly report (Group Timesheet 꺼짐), 프로젝트 = 프로젝트 허브 · 매핑',
+    expected: "Dock의 Team → /team, 제목 'Team', 탭 [Org Chart, Leave, Requests, PM view, Weekly report] · /projects/mapping 제목 'Projects', 탭 [Project hub, Mapping]",
     actual: `${team.url}, 제목 '${team.title}', 탭 [${team.tabs.join(', ')}] · 제목 '${projects.title}', 탭 [${projects.tabs.join(', ')}]`,
     how: 'Dock 링크 누르기, main h1, 묶음 탭',
-    pass: team.url === '/team' && team.title === 'Team' && team.tabs.join('|') === 'Org Chart|Group Timesheet|Leave|Requests|PM view|Weekly report' && projects.title === 'Projects' && projects.tabs.join('|') === 'Project hub|Mapping',
+    pass: team.url === '/team' && team.title === 'Team' && team.tabs.join('|') === 'Org Chart|Leave|Requests|PM view|Weekly report' && projects.title === 'Projects' && projects.tabs.join('|') === 'Project hub|Mapping',
   })
 
   // ── old addresses ──
@@ -114,13 +114,13 @@ const report = createReport({
   const swatches = await page.getByTestId('nonwork-row').evaluateAll((els) => els.map((e) => getComputedStyle(e.querySelector('[aria-label^="Color of"]')).backgroundColor))
   await page.mouse.move(700, 10)
   const cNon = report.check({
-    name: 'Project mapping 맨 아래 NON-WORK: 점심 · 휴식 · 퇴근, 색 하나를 같이 씀',
-    expected: '묶음 NON-WORK에 [점심, 휴식, 퇴근], 점심 색을 보라색으로 바꾸면 셋 모두 같은 색',
+    name: 'Project mapping 맨 아래 NON-WORK: 점심 · 휴식 · 퇴근, 항목마다 내 색',
+    expected: '묶음 NON-WORK에 [점심, 휴식, 퇴근], 점심 색을 보라색으로 바꾸면 점심만 보라색',
     actual: `[${nonwork.join(', ')}], 색 [${swatches.join(' / ')}]`,
     how: 'nonwork-row 이름 칸, Color of 점심 → 보라색, 세 줄의 색 견본',
-    pass: nonwork.join('|') === '점심|휴식|퇴근' && new Set(swatches).size === 1 && swatches[0] === 'rgb(144, 101, 176)',
+    pass: nonwork.join('|') === '점심|휴식|퇴근' && swatches[0] === 'rgb(144, 101, 176)' && swatches.slice(1).every((c) => c !== swatches[0]),
   })
-  await report.shot(page, { caption: 'Projects → Project mapping 맨 아래 NON-WORK (색 하나를 같이 씀)', marks: [{ target: menu, n: cNon, label: '색 바꾸기' }] })
+  await report.shot(page, { caption: 'Projects → Project mapping 맨 아래 NON-WORK (항목마다 내 색)', marks: [{ target: menu, n: cNon, label: '색 바꾸기' }] })
   await page.keyboard.press('Escape')
   await page.mouse.click(5, 5)
   await page.goto(BASE + `/work?date=${DAY}`)
@@ -194,10 +194,10 @@ const report = createReport({
   const moreActive = await bar.getByRole('button', { name: 'More' }).evaluate((e) => e.className.includes('bg-primary'))
   report.check({
     name: '휴대폰 아래 탭: 홈 · 내 업무 · 팀 · 프로젝트 · 더보기(설정 · 관리 · 도움말)',
-    expected: '탭 [Home, My Work, Team, Projects] + More → [Settings, Admin, Help], 도움말을 누르면 /help, 더보기가 선택된 색',
+    expected: '탭 [Home, Work log, Team, Projects] + More → [Settings, Admin, Help], 도움말을 누르면 /help, 더보기가 선택된 색',
     actual: `탭 [${tabs.map((t) => t.trim()).join(', ')}] + More → [${moreItems.map((t) => t.trim()).join(', ')}], ${new URL(phone.url()).pathname}, 더보기 선택 ${moreActive}`,
     how: 'Mobile navigation 링크 · More 버튼 · More 메뉴 항목',
-    pass: tabs.map((t) => t.trim()).join('|') === 'Home|My Work|Team|Projects' && moreItems.map((t) => t.trim()).join('|') === 'Settings|Admin|Help' && new URL(phone.url()).pathname === '/help' && moreActive,
+    pass: tabs.map((t) => t.trim()).join('|') === 'Home|Work log|Team|Projects' && moreItems.map((t) => t.trim()).join('|') === 'Settings|Admin|Help' && new URL(phone.url()).pathname === '/help' && moreActive,
   })
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건${errors.length ? ': ' + errors.join(' | ') : ''}`, how: 'pageerror 수 === 0', pass: errors.length === 0 })

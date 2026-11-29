@@ -17,7 +17,7 @@ const report = createReport({
     '프로젝트 묶음 탭: 프로젝트 허브(첫 화면) · 매핑(예전 Projects 화면). 허브 목록은 4주 동안의 시간 · 참여 인원 · 담당자 · 링크 수(볼 수 있는 사람 기준).',
     '프로젝트 페이지: 관리자가 담당자를 고름, 기록한 사람과 시간(4주 · 전체), 주별 시간, 그 프로젝트의 칸반 카드(n일째).',
     'SharePoint 링크: https 주소만 추가(javascript: 등은 거절), 새 탭으로 열림, 지우기 가능.',
-    'Home: 오늘 내 업무(지금 하는 일 · 오늘 시간), 팀 Doing(볼 수 있는 팀원의 지금, 2시간 넘게 기록 없으면 흐리게), 오래 머문 카드(7일 넘게 DoneCheck · Done으로 가지 않은 카드).',
+    'Home: 오늘 내 업무(지금 하는 일 · 오늘 시간), 팀 Doing(볼 수 있는 팀원의 지금, 2시간 넘게 기록 없으면 흐리게), 오래 머문 카드(7일 넘게 DoneCheck · Done으로 가지 않은 카드). 2026-11-29부터 이름은 팀 진행 업무 · 업무 기록(기간 안에서 오래 걸린 순).',
   ],
 })
 
@@ -138,23 +138,23 @@ const report = createReport({
     now: (await page.getByTestId('today-now').innerText()).replace(/\s+/g, ' '),
     hours: await page.getByTestId('today-hours').innerText(),
     team: await page.getByTestId('team-doing').evaluateAll((els) => els.map((e) => `${e.dataset.person}${e.dataset.stale ? ' [흐림]' : ''}: ${e.innerText.replace(/\s+/g, ' ').trim()}`)),
-    stuck: await page.getByTestId('stuck-card').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim())),
+    records: await page.getByTestId('work-record').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim())),
   }
   const c4 = report.check({
-    name: 'Home 위젯: 오늘 내 업무 · 팀 Doing · 오래 머문 카드',
-    expected: "지금 '고객 문의'(10:00부터, 지원 프로젝트) · 오늘 1.5h · 팀 Doing에 서지아(13:00부터, 흐리지 않음)와 한서윤(2시간 넘어 흐림) · 오래 머문 카드 '고객 문의 18일째'(지원 카드 하나: 11/10 PPAP 서류부터 같은 Project · Type, 제목은 최근 Task)",
-    actual: `지금 '${home.now}' · 오늘 ${home.hours} · 팀 [${home.team.join(' / ')}] · 오래 머문 [${home.stuck.join(' / ')}]`,
-    how: 'widget-today 의 today-now · today-hours, team-doing 의 data-stale, stuck-card 글자',
+    name: 'Home 위젯: 오늘 내 업무 · 팀 진행 업무 · 업무 기록',
+    expected: "지금 '고객 문의'(10:00부터, 지원 프로젝트) · 오늘 1.5h · 팀 진행 업무에 서지아(13:00부터, 흐리지 않음)와 한서윤(2시간 넘어 흐림) · 업무 기록(이번 주) 맨 위 '고객 문의 18일째'(지원 카드 하나: 11/10 PPAP 서류부터 같은 Project · Type, 제목은 최근 Task)",
+    actual: `지금 '${home.now}' · 오늘 ${home.hours} · 팀 [${home.team.join(' / ')}] · 업무 기록 [${home.records.join(' / ')}]`,
+    how: 'widget-today 의 today-now · today-hours, team-doing 의 data-stale, work-record 글자(첫 줄)',
     pass:
       home.now.includes('10:00부터') &&
       home.now.includes('고객 문의') &&
       home.hours === '1.5h' &&
       home.team.some((t) => t.startsWith('서지아:') && t.includes('13:00부터')) &&
       home.team.some((t) => t.startsWith('한서윤 [흐림]')) &&
-      home.stuck.some((t) => t.startsWith('고객 문의') && t.includes('18일째')),
+      home.records[0]?.startsWith('고객 문의') && home.records[0].includes('18일째'),
   })
   await page.mouse.move(700, 10)
-  await report.shot(page, { caption: 'Home: 오늘 내 업무 · 팀 Doing · 오래 머문 카드', marks: [{ target: page.getByTestId('widget-today'), n: c4, label: '오늘 내 업무' }, { target: page.getByTestId('widget-stuck'), n: c4, label: '오래 머문 카드' }] })
+  await report.shot(page, { caption: 'Home: 오늘 내 업무 · 팀 진행 업무 · 업무 기록', marks: [{ target: page.getByTestId('widget-today'), n: c4, label: '오늘 내 업무' }, { target: page.getByTestId('widget-worklog'), n: c4, label: '업무 기록' }] })
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건${errors.length ? ': ' + errors.join(' | ') : ''}`, how: 'pageerror 수 === 0', pass: errors.length === 0 })
   report.save()

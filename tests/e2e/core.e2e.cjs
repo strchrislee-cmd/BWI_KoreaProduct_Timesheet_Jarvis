@@ -26,11 +26,11 @@ function expect(cond, msg) {
 
   // Home
   await page.goto(BASE + '/')
-  // since 2026-11-28 (1단계) Home has widgets: 오늘 내 업무 · 팀 Doing · 오래 머문 카드
+  // since 2026-11-29 Home has its widgets by default: 오늘 내 업무 · 팀 진행 업무 · 업무 기록 · 휴가
   await page.getByTestId('widget-today').waitFor()
   expect(
-    (await page.getByText('Demo mode').isVisible()) && (await page.getByTestId('widget-team').count()) === 1 && (await page.getByTestId('widget-stuck').count()) === 1,
-    'home renders with demo banner and its three widgets',
+    (await page.getByText('Demo mode').isVisible()) && (await page.getByTestId('widget-team').count()) === 1 && (await page.getByTestId('widget-worklog').count()) === 1 && (await page.getByTestId('widget-leave').count()) === 1,
+    'home renders with demo banner and its four widgets',
   )
   await shot('02_home')
 
@@ -138,20 +138,10 @@ function expect(cond, msg) {
   expect(dl1.suggestedFilename() === 'WeeklyResult_W47_DU.xlsx', 'weekly result export downloads ' + dl1.suggestedFilename())
   await shot('03_weekly_plan')
 
-  // Group timesheet
+  // Group timesheet: switched off since 2026-11-29 (src/lib/features.ts) — its address goes to the Org Chart
   await page.goto(BASE + '/timesheets/group?date=2026-11-16')
-  const table = page.getByTestId('group-table')
-  await table.waitFor()
-  const sumRow = table.getByRole('row', { name: /Individual Sum/ })
-  const sums = await sumRow.locator('td').allTextContents()
-  // Mon 2.5h (manual), Tue 8h (import; 출근/점심/퇴근 excluded), Wed 8h leave, Thu 8h, Fri 0
-  expect(sums.slice(2).join(' ') === '2.50 8.00 8.00 8.00 0.00 26.50', 'individual sums per day: ' + sums.slice(2).join(' '))
-  expect((await table.getByRole('row', { name: /Leave\(휴가 및 휴무\)/ }).locator('td').nth(4).textContent()) === '8.00', 'leave fills 00.Timelog--Leave on Wed')
-  expect(await page.getByTestId('issues').getByText('nothing logged').isVisible(), 'validation flags the empty Friday')
-  const [dl2] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export group .xlsx' }).click()])
-  expect(dl2.suggestedFilename() === 'GroupTimesheet_W47_DU.xlsx', 'group export downloads ' + dl2.suggestedFilename())
-  await dl2.saveAs(path.join(E, 'downloaded_group.xlsx'))
-  await shot('04_group_timesheet')
+  await page.waitForURL((u) => u.pathname === '/team')
+  expect((await page.getByRole('link', { name: 'Group Timesheet' }).count()) === 0, 'Group Timesheet is off: no tab, its address opens the Org Chart')
 
   // Settings
   await page.goto(BASE + '/settings')
