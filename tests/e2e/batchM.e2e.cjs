@@ -51,7 +51,10 @@ const report = createReport({
   const icon = ts.locator('[data-dock-icon]')
   const before = Math.round((await icon.boundingBox()).height)
   await ts.hover()
-  await page.waitForTimeout(250)
+  // the grow animation is 150 ms, but headless software drawing of the glass dock can take ~65 ms a
+  // frame, so wait for the size instead of a fixed time (falls through after 2 s and the check fails)
+  await page.waitForFunction((h) => document.querySelector('[aria-label="My Work · Chronos"] [data-dock-icon]').getBoundingClientRect().height > h * 1.2, before, { timeout: 2000 }).catch(() => {})
+  await page.waitForTimeout(200)
   const after = Math.round((await icon.boundingBox()).height)
   const tip = ts.getByRole('tooltip')
   const tipText = (await tip.innerText()).replace(/\s+/g, ' ').trim()

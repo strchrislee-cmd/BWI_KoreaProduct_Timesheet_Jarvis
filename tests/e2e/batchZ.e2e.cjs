@@ -75,11 +75,11 @@ const report = createReport({
   await page.getByTestId('group-nonwork').waitFor()
   const projects = { title: await heading(), tabs: await tabsOf() }
   report.check({
-    name: '팀 = Org Chart · Group Timesheet · Leave, 프로젝트 = 프로젝트 허브 · 매핑',
-    expected: "Dock의 Team → /team, 제목 'Team', 탭 [Org Chart, Group Timesheet, Leave] · /projects/mapping 제목 'Projects', 탭 [Project hub, Mapping]",
+    name: '팀 = Org Chart · Group Timesheet · Leave · Requests · PM view · Weekly report, 프로젝트 = 프로젝트 허브 · 매핑',
+    expected: "Dock의 Team → /team, 제목 'Team', 탭 [Org Chart, Group Timesheet, Leave, Requests, PM view, Weekly report] · /projects/mapping 제목 'Projects', 탭 [Project hub, Mapping]",
     actual: `${team.url}, 제목 '${team.title}', 탭 [${team.tabs.join(', ')}] · 제목 '${projects.title}', 탭 [${projects.tabs.join(', ')}]`,
     how: 'Dock 링크 누르기, main h1, 묶음 탭',
-    pass: team.url === '/team' && team.title === 'Team' && team.tabs.join('|') === 'Org Chart|Group Timesheet|Leave' && projects.title === 'Projects' && projects.tabs.join('|') === 'Project hub|Mapping',
+    pass: team.url === '/team' && team.title === 'Team' && team.tabs.join('|') === 'Org Chart|Group Timesheet|Leave|Requests|PM view|Weekly report' && projects.title === 'Projects' && projects.tabs.join('|') === 'Project hub|Mapping',
   })
 
   // ── old addresses ──
