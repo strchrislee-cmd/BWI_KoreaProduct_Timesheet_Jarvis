@@ -243,6 +243,13 @@ function HomeLayoutToast({ onReset, onCancel, onSave }: { onReset: () => void; o
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onCancel])
+  // the bottom Dock steps aside while this bar is up (as in the Daily Log layout editing)
+  useEffect(() => {
+    document.body.dataset.layoutEditing = 'true'
+    return () => {
+      delete document.body.dataset.layoutEditing
+    }
+  }, [])
   const btn = 'rounded-control px-2.5 py-1 text-xs font-semibold'
   return createPortal(
     <div
