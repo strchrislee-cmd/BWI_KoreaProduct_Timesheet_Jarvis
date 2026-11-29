@@ -66,6 +66,10 @@ const GROUPS: Record<MenuGroup, { title: TextKey; tabs: { to: string; label: Tex
       { to: '/team', label: 'Org Chart', end: true },
       { to: '/team/group', label: 'Group Timesheet' },
       { to: '/team/leave', label: 'Leave' },
+      // 2단계 PM 기능
+      { to: '/team/requests', label: 'Requests' },
+      { to: '/team/pm', label: 'PM view' },
+      { to: '/team/report', label: 'Weekly report' },
     ],
   },
   projects: {

@@ -10,6 +10,7 @@ import { useT } from '../lib/i18n'
 import { ROLES, roleLabel } from '../domain/roles'
 import { AdminAi } from './AdminAi'
 import { AdminBackup } from './AdminBackup'
+import { AdminTeams } from './AdminTeams'
 
 export function Admin() {
   const tr = useT()
@@ -285,7 +286,8 @@ export function Admin() {
         <AdminAi profiles={profiles.data ?? []} />
       </div>
 
-      <div className="mt-4">
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <AdminTeams />
         <AdminBackup />
       </div>
 

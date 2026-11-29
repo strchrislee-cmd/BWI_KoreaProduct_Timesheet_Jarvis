@@ -41,6 +41,7 @@ import { displayName } from './projectUi'
 import { useTimesheets } from './TimesheetsLayout'
 import { useColorPrefs } from './useColorPrefs'
 import { KanbanFlow } from './KanbanFlow'
+import { taskIdLabel } from '../../domain/requests'
 
 /** what a column is for (tooltip on its title) */
 const COLUMN_HINT: Record<KanbanStatus, string> = {
@@ -874,6 +875,7 @@ export function DailyKanban() {
               to={date}
               title={titleOf(detail)}
               chips={chips(detail)}
+              taskIds={detail.memberIds.map((id) => rowById.get(id)).filter((r): r is KanbanCard => !!r?.task_no).map((r) => ({ no: r.task_no!, title: titleOf(r) }))}
               owner={nameOf(detail.user_id) || engineer.name}
               age={age(detail)}
               canMove={own(detail)}
@@ -969,6 +971,7 @@ function CardDetail({
   to,
   title,
   chips,
+  taskIds,
   owner,
   age,
   canMove,
@@ -981,6 +984,8 @@ function CardDetail({
   to: string
   title: string
   chips: React.ReactNode
+  /** the Task IDs (0017) of the tasks in this card */
+  taskIds: { no: number; title: string }[]
   owner: string
   age: { n: number; stale: boolean } | null
   canMove: boolean
@@ -1014,6 +1019,15 @@ function CardDetail({
             )}
             <span className="text-[11px] text-muted">· {owner}</span>
           </div>
+          {taskIds.length > 0 && (
+            <div className="mt-1 flex flex-wrap gap-1 text-[11px]" data-testid="detail-task-ids">
+              {taskIds.map((t) => (
+                <span key={t.no} className="rounded-chip bg-black/[0.05] px-1.5 py-0.5" title={t.title}>
+                  <b className="font-mono">{taskIdLabel(t.no)}</b> {t.title}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
         <div className="rounded-control bg-white/70 px-3 py-2">
           <div className="text-[11px] font-semibold text-muted">가장 최근 기록 (Task · Content)</div>

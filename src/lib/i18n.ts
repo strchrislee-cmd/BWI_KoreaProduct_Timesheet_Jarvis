@@ -22,6 +22,9 @@ const KO = {
   'Team (menu)': '팀',
   More: '더보기',
   'Project hub': '프로젝트 허브',
+  Requests: '요청',
+  'PM view': 'PM 보기',
+  'Weekly report': '주간 보고',
   Mapping: '매핑',
   'Welcome back,': '다시 오셨네요,',
   // Timesheets tabs

@@ -16,6 +16,9 @@ import { LeavePage } from './pages/timesheets/Leave'
 import { ProjectsPage } from './pages/timesheets/Projects'
 import { ProjectHub } from './pages/timesheets/ProjectHub'
 import { ProjectPage } from './pages/timesheets/ProjectPage'
+import { PmView } from './pages/timesheets/PmView'
+import { RequestsPage } from './pages/timesheets/Requests'
+import { WeeklyReportPage } from './pages/timesheets/WeeklyReportPage'
 import { TimesheetsLayout } from './pages/timesheets/TimesheetsLayout'
 import { WeeklyPlanPage } from './pages/timesheets/WeeklyPlan'
 import { takeLinkSignIn } from './lib/authLink'
@@ -69,6 +72,9 @@ export function App() {
           <Route index element={<OrgChart />} />
           <Route path="group" element={<GroupTimesheetPage />} />
           <Route path="leave" element={<LeavePage />} />
+          <Route path="requests" element={<RequestsPage />} />
+          <Route path="pm" element={<PmView />} />
+          <Route path="report" element={<WeeklyReportPage />} />
         </Route>
         <Route path="projects" element={<TimesheetsLayout group="projects" />}>
           <Route index element={<ProjectHub />} />

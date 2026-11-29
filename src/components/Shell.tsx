@@ -6,6 +6,7 @@ import { useT } from '../lib/i18n'
 import { BackgroundLayer } from './BackgroundLayer'
 import { Dock } from './Dock'
 import { ReminderScheduler } from './ReminderScheduler'
+import { RequestPopup } from './RequestPopup'
 import { cx } from './ui'
 
 const TAB = 'flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-control py-1.5 text-[11px] font-semibold transition-colors'
@@ -80,6 +81,7 @@ export function Shell() {
     <div className="flex min-h-full p-3 pb-28 md:p-4">
       <BackgroundLayer />
       <ReminderScheduler />
+      <RequestPopup />
       {/* PC: the navigation is a dock at the bottom (appears at the bottom edge); phones: tab bar */}
       <Dock />
 
