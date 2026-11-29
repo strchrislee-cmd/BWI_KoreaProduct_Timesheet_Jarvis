@@ -22,7 +22,7 @@
 ## Home 위젯 · Leave 팀원 · Non-Work — 2026-11-29 개발 ([작업 기록](./worklog/2026-11-29.md))
 - 운영 반영 전: Supabase에서 `0018_team_leave_nonwork.sql` 실행.
 - Group Timesheet는 꺼 둠(`src/lib/features.ts`). 다시 쓰려면 `GROUP_TIMESHEET = true`.
-- 새 주소 bwiembedded.chris0102.com: Vercel 추가 · APP_URL 변경 완료. 남은 일 — Cloudflare에 CNAME `bwiembedded` → `93f216db6ee839a6.vercel-dns-017.com`(DNS only), Supabase Redirect URLs에 `https://bwiembedded.chris0102.com/**` ([작업 기록](./worklog/2026-11-29.md) 2).
+- 새 주소 te.chris0102.com: Vercel 추가 · APP_URL 변경 완료. 남은 일 — Cloudflare에 CNAME `te` → `93f216db6ee839a6.vercel-dns-017.com`(DNS only), Supabase Redirect URLs에 `https://te.chris0102.com/**` ([작업 기록](./worklog/2026-11-29.md) 2).
 
 ## 그 다음 (후보, 로드맵)
 - 위키와 설계 규칙 · 체크리스트, 위키 질문 창구, 해시태그, Obsidian 연동, Wrike 읽기 전용, FMEA 조치 추적, 활동 피드.
