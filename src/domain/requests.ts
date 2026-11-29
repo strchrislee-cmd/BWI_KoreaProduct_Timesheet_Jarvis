@@ -1,7 +1,7 @@
 // 2단계 PM 기능: 긴급 업무 요청 and Task IDs. A request asks someone for a task with a priority, a due
 // date and a budget (hours); the person accepts it (start now), schedules it (later) or defers it.
 // What was really spent comes from their Daily Log. Pure, so it is unit-tested.
-import { SLOT_HOURS } from './time'
+import { SLOT_HOURS } from './time.js'
 import type { KanbanCard, KanbanStatus } from './kanban'
 import type { TimeSlot } from './types'
 

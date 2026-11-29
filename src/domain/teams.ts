@@ -1,6 +1,6 @@
 // Teams 알림 (2단계): the message posted to the team channel's Workflows webhook — an Adaptive Card
 // ("When a Teams webhook request is received" → post card to a channel). Pure, so it is unit-tested.
-import { PRIORITY_LABEL, STATUS_LABEL, type WorkRequest } from './requests'
+import { PRIORITY_LABEL, STATUS_LABEL, type WorkRequest } from './requests.js'
 
 export type TeamsEvent = 'created' | 'answered' | 'done' | 'cancelled' | 'test'
 
