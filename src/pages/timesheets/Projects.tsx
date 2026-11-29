@@ -647,7 +647,7 @@ export function ProjectsPage() {
                     </tr>
                   ))}
                   {isAdmin && (
-                    <tr>
+                    <tr data-testid="nonwork-add">
                       <td colSpan={6}>
                         <form
                           className="flex items-center gap-2"

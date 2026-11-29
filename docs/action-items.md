@@ -19,5 +19,9 @@
 - `0016_project_hub.sql` → `0017_pm.sql` 실행 · 배포 완료(2026-11-29).
 - 남은 일(선택): 관리자가 관리 → Teams 알림에 팀 채널 Workflows 주소 등록 후 시험 메시지.
 
+## Home 위젯 · Leave 팀원 · Non-Work — 2026-11-29 개발 ([작업 기록](./worklog/2026-11-29.md))
+- 운영 반영 전: Supabase에서 `0018_team_leave_nonwork.sql` 실행.
+- Group Timesheet는 꺼 둠(`src/lib/features.ts`). 다시 쓰려면 `GROUP_TIMESHEET = true`.
+
 ## 그 다음 (후보, 로드맵)
 - 위키와 설계 규칙 · 체크리스트, 위키 질문 창구, 해시태그, Obsidian 연동, Wrike 읽기 전용, FMEA 조치 추적, 활동 피드.
