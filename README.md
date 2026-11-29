@@ -4,7 +4,7 @@
 
 - UI 컨셉과 요구사항: [`concept-design/`](./concept-design/README.md), 압축 컨텍스트: [`concept-design/CONTEXT.md`](./concept-design/CONTEXT.md)
 - 날짜별 작업 기록(작업 내용·결과): [`docs/worklog/`](./docs/worklog/README.md), 단계 계획: [`docs/roadmap.md`](./docs/roadmap.md), 사용 설명서: [`docs/manual.md`](./docs/manual.md)
-- **메뉴**(2026-11-28 묶음): **내 업무**(`/work`: Daily Log · Daily Kanban · Weekly Result) · **팀**(`/team`: Org Chart · Group Timesheet · Leave) · **프로젝트**(`/projects`: 프로젝트 허브 · `/projects/mapping`: 매핑). PC Dock: 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말, 휴대폰 아래 탭: 홈 · 내 업무 · 팀 · 프로젝트 · 더보기(설정 · 관리 · 도움말). 예전 주소 `/timesheets/…`는 같은 화면으로 자동 이동.
+- **메뉴**(2026-11-28 묶음): **내 업무**(`/work`: Daily Log · Daily Kanban · Weekly Result) · **팀**(`/team`: Org Chart · Group Timesheet · Leave · 요청 · PM 보기 · 주간 보고) · **프로젝트**(`/projects`: 프로젝트 허브 · `/projects/mapping`: 매핑). PC Dock: 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말, 휴대폰 아래 탭: 홈 · 내 업무 · 팀 · 프로젝트 · 더보기(설정 · 관리 · 도움말). 예전 주소 `/timesheets/…`는 같은 화면으로 자동 이동.
 - **자동 테스트(CI)**: GitHub에 올릴 때마다 타입 검사 · 단위 · DB 테스트(`.github/workflows/ci.yml`). 브라우저 테스트(`npm run test:e2e`)는 손으로.
 - 스택: React 19 + Vite + TypeScript · Tailwind v4 · Supabase(Postgres, Auth, RLS) · ExcelJS · Vercel(정적 호스팅 + `/api` 함수)
 
@@ -30,6 +30,7 @@
 | **Admin** | 사용자 초대(이메일), 등급(Admin / L1 / L2 / L3), 내보내기 권한, 초대 취소 (상위자·팀은 조직도 탭에서). **AI 정리**: 켜기, 1인당 하루 횟수, **Anthropic API 키**(서버에만 저장, 끝 4자리만 보임, Claude Console에서 회사 계정으로 발급), 최근 30일 사람별 사용량(오늘/30일 횟수·토큰·비용) |
 | **Home** | 위젯 3개: **오늘 내 업무**(지금 하는 일 · 언제부터, 오늘 시간과 프로젝트별 시간), **팀 Doing**(볼 수 있는 팀원의 지금, 2시간 넘게 기록 없으면 흐리게), **오래 머문 카드**(7일 넘게 DoneCheck · Done으로 가지 않은 내 카드) |
 | **프로젝트 허브** | 프로젝트 묶음 첫 탭(`/projects`). 4주 시간 · 참여 인원 · 담당자 · 링크 수 목록 → 프로젝트 페이지(`/projects/<id>`): **담당자**(관리자가 고름) + 기록한 사람과 시간(4주 · 전체), 주별 시간(12주), 그 프로젝트의 칸반 카드(n일째), **SharePoint 링크**(https만, 누구나 추가 · 추가한 사람 · 담당자 · 관리자가 삭제). 시간 · 카드는 볼 수 있는 사람 기준. Supabase에서 `0016_project_hub.sql` 실행 필요 |
+| **요청 · PM 보기 · 주간 보고** (2단계) | 팀 묶음 탭. **요청**: 누구나 누구에게 업무 요청(Task · 이유 · 긴급/높음/보통 · 마감 · 예산 시간), 받은 사람은 앱 어디서나 팝업으로 **지금 시작**(하던 Doing은 Hold, 이동 기록 "긴급 요청으로 중단") · **일정 잡기**(ToDo) · **연기**, 예산 대비 실제(Daily Log), 완료 · 취소. **Task ID**(업무마다 T-0012, 카드 상세에 표시). **PM 보기**: 볼 수 있는 사람의 지금 · 이번 주 시간/목표 · 열린 요청 · 오래 머문 카드. **주간 보고**: 규칙 초안(나 / 볼 수 있는 사람) + 복사 · .md · **AI로 다듬기**(`/api/ai/report`). **Teams 알림**: 관리자가 팀 채널 Workflows 주소를 넣으면 요청 단계마다 채널에 카드(`/api/teams/notify`). Supabase에서 `0017_pm.sql` 실행 필요 |
 | **백업** | 관리자 화면 → **전체 데이터 내려받기(JSON)**: 사람 · 프로젝트 · 30분 기록 · 칸반 · 휴가 · 요청 · AI 사용 기록 등(AI 키와 초대 토큰은 제외). Supabase 무료 플랜은 자동 백업을 내려받을 수 없어(Pro부터 매일 백업 7일 보관) 정기적으로 내려받아 회사 드라이브에 보관 |
 | **도움말** | 사용 설명서와 용어집(Dock → 도움말, 오른쪽 위 닫기 또는 Esc로 보던 화면으로). 원본은 [`docs/manual.md`](./docs/manual.md) 하나로, 저장소와 앱이 같은 문서를 씀. 화면의 이름을 바꾸면 설명서도 함께 고침 |
 | **`/api/ingest`** | Power Automate가 마스터 .xlsx를 POST하면 자동으로 반영(토큰 인증, 중복 파일 무시) |
