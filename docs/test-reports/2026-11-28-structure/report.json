@@ -4,15 +4,15 @@
   "suite": "tests/e2e/batchZ.e2e.cjs",
   "request": "메뉴 묶기: 내 업무(Daily Log · Daily Kanban · Weekly Result) / 팀(Org Chart · Group Timesheet · Leave) / 프로젝트(Projects), Dock은 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말, 예전 주소는 새 주소로. (결정) 휴대폰은 5개 + 더보기. 백업: 관리자 화면에서 전체 데이터 JSON 내려받기. Daily Log 입력 칸 흰 바탕에 투명도도 어느 정도(결정: 패널보다 덜 투명). Project mapping 맨 아래에 드롭다운의 NON-WORK(점심 · 휴식 · 퇴근)도(결정: 표에 보이고 색만).",
   "criteria": [
-    "Dock 7개(관리자): 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말. 묶음마다 제목과 그 묶음의 탭만(프로젝트: 프로젝트 허브 · 매핑, 1단계).",
+    "Dock 7개(관리자): 홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말. 묶음마다 제목과 그 묶음의 탭만(프로젝트: 프로젝트 허브 · 매핑, 1단계). 2026-11-29부터 내 업무 이름은 Work log, Group Timesheet 탭은 꺼짐.",
     "예전 주소 /timesheets/… 는 같은 화면의 새 주소로(날짜 등 그대로).",
     "휴대폰 아래 탭: 홈 · 내 업무 · 팀 · 프로젝트 · 더보기(설정 · 관리 · 도움말).",
-    "Project mapping 맨 아래 NON-WORK 묶음에 점심 · 휴식 · 퇴근, 색을 바꾸면 Daily Log의 점심 칩 색도 같이.",
+    "Project mapping 맨 아래 NON-WORK 묶음에 점심 · 휴식 · 퇴근, 색을 바꾸면 Daily Log의 점심 칩 색도 같이(2026-11-29부터 항목마다 내 색).",
     "Daily Log 칸은 흰색, 패널 투명도와 흰색의 중간(기본 58% → 0.79), 슬라이더를 바꾸면 따라 바뀜.",
     "관리자 백업: JSON 파일(앱 이름, 표별 기록), AI 키·초대 토큰 없음."
   ],
   "date": "2026-11-28",
-  "commit": "bcd847a",
+  "commit": "ca64d80",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900과 휴대폰 390×844, 데모 모드(관리자)"
@@ -21,17 +21,17 @@
     {
       "n": 1,
       "name": "Dock 7개와 묶음: 내 업무 = Daily Log · Daily Kanban · Weekly Result",
-      "expected": "Dock [Home · Olympus, My Work · Chronos, Team · Hermes, Projects · Prometheus, Settings · Hephaestus, Admin · Zeus, Help · Athena], 제목 'My Work', 탭 [Daily Log, Daily Kanban, Weekly Result]",
-      "actual": "Dock [Home · Olympus, My Work · Chronos, Team · Hermes, Projects · Prometheus, Settings · Hephaestus, Admin · Zeus, Help · Athena], 제목 'My Work', 탭 [Daily Log, Daily Kanban, Weekly Result]",
+      "expected": "Dock [Home · Olympus, Work log · Chronos, Team · Hermes, Projects · Prometheus, Settings · Hephaestus, Admin · Zeus, Help · Athena], 제목 'Work log', 탭 [Daily Log, Daily Kanban, Weekly Result]",
+      "actual": "Dock [Home · Olympus, Work log · Chronos, Team · Hermes, Projects · Prometheus, Settings · Hephaestus, Admin · Zeus, Help · Athena], 제목 'Work log', 탭 [Daily Log, Daily Kanban, Weekly Result]",
       "how": "Dock 링크 aria-label, main h1, 묶음 탭",
       "pass": true,
       "shot": 1
     },
     {
       "n": 2,
-      "name": "팀 = Org Chart · Group Timesheet · Leave · Requests · PM view · Weekly report, 프로젝트 = 프로젝트 허브 · 매핑",
-      "expected": "Dock의 Team → /team, 제목 'Team', 탭 [Org Chart, Group Timesheet, Leave, Requests, PM view, Weekly report] · /projects/mapping 제목 'Projects', 탭 [Project hub, Mapping]",
-      "actual": "/team, 제목 'Team', 탭 [Org Chart, Group Timesheet, Leave, Requests, PM view, Weekly report] · 제목 'Projects', 탭 [Project hub, Mapping]",
+      "name": "팀 = Org Chart · Leave · Requests · PM view · Weekly report (Group Timesheet 꺼짐), 프로젝트 = 프로젝트 허브 · 매핑",
+      "expected": "Dock의 Team → /team, 제목 'Team', 탭 [Org Chart, Leave, Requests, PM view, Weekly report] · /projects/mapping 제목 'Projects', 탭 [Project hub, Mapping]",
+      "actual": "/team, 제목 'Team', 탭 [Org Chart, Leave, Requests, PM view, Weekly report] · 제목 'Projects', 탭 [Project hub, Mapping]",
       "how": "Dock 링크 누르기, main h1, 묶음 탭",
       "pass": true,
       "shot": null
@@ -47,9 +47,9 @@
     },
     {
       "n": 4,
-      "name": "Project mapping 맨 아래 NON-WORK: 점심 · 휴식 · 퇴근, 색 하나를 같이 씀",
-      "expected": "묶음 NON-WORK에 [점심, 휴식, 퇴근], 점심 색을 보라색으로 바꾸면 셋 모두 같은 색",
-      "actual": "[점심, 휴식, 퇴근], 색 [rgb(144, 101, 176) / rgb(144, 101, 176) / rgb(144, 101, 176)]",
+      "name": "Project mapping 맨 아래 NON-WORK: 점심 · 휴식 · 퇴근, 항목마다 내 색",
+      "expected": "묶음 NON-WORK에 [점심, 휴식, 퇴근], 점심 색을 보라색으로 바꾸면 점심만 보라색",
+      "actual": "[점심, 휴식, 퇴근], 색 [rgb(144, 101, 176) / rgb(163, 163, 163) / rgb(163, 163, 163)]",
       "how": "nonwork-row 이름 칸, Color of 점심 → 보라색, 세 줄의 색 견본",
       "pass": true,
       "shot": 2
@@ -67,7 +67,7 @@
       "n": 6,
       "name": "관리자 백업: 전체 데이터 JSON (키·초대 토큰 없음)",
       "expected": "파일 이름 teamembedded-backup-날짜.json, app 'TeamEmbedded', 표에 profiles 등, 'api_key' 없음, 화면에 '내려받음'",
-      "actual": "teamembedded-backup-2026-11-29.json, app 'TeamEmbedded', mode 'demo', 표 22개(profiles 1명), api_key 없음, '내려받음: teamembedded-backup-2026-11-29.json · 표 22개 · 31줄'",
+      "actual": "teamembedded-backup-2026-11-29.json, app 'TeamEmbedded', mode 'demo', 표 23개(profiles 1명), api_key 없음, '내려받음: teamembedded-backup-2026-11-29.json · 표 23개 · 34줄'",
       "how": "download 이벤트, 파일 JSON.parse, backup-done 글자",
       "pass": true,
       "shot": 4
@@ -75,8 +75,8 @@
     {
       "n": 7,
       "name": "휴대폰 아래 탭: 홈 · 내 업무 · 팀 · 프로젝트 · 더보기(설정 · 관리 · 도움말)",
-      "expected": "탭 [Home, My Work, Team, Projects] + More → [Settings, Admin, Help], 도움말을 누르면 /help, 더보기가 선택된 색",
-      "actual": "탭 [Home, My Work, Team, Projects] + More → [Settings, Admin, Help], /help, 더보기 선택 true",
+      "expected": "탭 [Home, Work log, Team, Projects] + More → [Settings, Admin, Help], 도움말을 누르면 /help, 더보기가 선택된 색",
+      "actual": "탭 [Home, Work log, Team, Projects] + More → [Settings, Admin, Help], /help, 더보기 선택 true",
       "how": "Mobile navigation 링크 · More 버튼 · More 메뉴 항목",
       "pass": true,
       "shot": null
@@ -114,7 +114,7 @@
       "file": "shot-02.jpg",
       "width": 1440,
       "height": 900,
-      "caption": "Projects → Project mapping 맨 아래 NON-WORK (색 하나를 같이 씀)",
+      "caption": "Projects → Project mapping 맨 아래 NON-WORK (항목마다 내 색)",
       "marks": [
         {
           "n": 4,

@@ -7,10 +7,10 @@
     "드롭다운이 위로 열리든 아래로 열리든 표의 보이는 영역 안에 다 들어가고, 맨 위 안내 줄과 정렬 버튼이 보인다.",
     "Type 드롭다운에도 끌기 손잡이, 정렬 메뉴, 항목별 … 메뉴가 있다.",
     "끌어서 바꾼 순서와 고른 정렬이 사람마다 저장된다(새로 고쳐도 유지).",
-    "… 메뉴에서 고른 색이 드롭다운과 표의 Type 칩, Weekly Result에 보이고, 관리자의 팀 색(Projects)은 그대로다."
+    "… 메뉴에서 고른 색이 드롭다운과 표의 Type 칩, Weekly Result에 보이고, 관리자의 팀 색(기본 색)은 그대로다. 2026-11-29부터 Projects → Mapping의 Type 목록도 내 색을 보여 준다."
   ],
   "date": "2026-11-26",
-  "commit": "873f7ac",
+  "commit": "ca64d80",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×760"
@@ -20,7 +20,7 @@
       "n": 1,
       "name": "드롭다운이 표 안에 다 들어가고 맨 위 안내 줄이 보임(위로·아래로 열 때 모두)",
       "expected": "세 행 모두 top ≥ 표 위쪽, bottom ≤ 표 아래쪽, \"Type 선택\" 줄 보임",
-      "actual": "20:down 414~715 (표 189~723) / 22:up 197~438 (표 189~723) / 24:up 197~500 (표 189~723)",
+      "actual": "20:down 445~715 (표 189~723) / 22:up 197~469 (표 189~723) / 24:up 203~531 (표 189~723)",
       "how": "popover rect ⊂ scroll area rect && header visible",
       "pass": true,
       "shot": 1
@@ -81,10 +81,10 @@
     },
     {
       "n": 8,
-      "name": "Weekly Result도 개인 색, Projects의 팀 색은 그대로",
-      "expected": "Weekly Result 칩 분홍색, Projects 팀 색은 분홍색 아님",
-      "actual": "Weekly 분홍색, 팀 색 그대로",
-      "how": "work-mid bg === chipBg(분홍) && Projects swatch ≠ 분홍",
+      "name": "Weekly Result도 개인 색, Mapping의 Type 목록도 내 색, 팀(기본) 색은 그대로",
+      "expected": "Weekly Result 칩 분홍색, Type 목록 견본 분홍색, 저장된 팀 색 #E5534B",
+      "actual": "Weekly 분홍색, 목록 분홍색, 팀 색 #E5534B",
+      "how": "work-mid bg === chipBg(분홍), Type list swatch === 분홍, localStorage workTypes 지원-8D color",
       "pass": true,
       "shot": null
     },
