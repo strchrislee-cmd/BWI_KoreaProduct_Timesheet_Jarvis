@@ -1,6 +1,8 @@
 import type { KanbanCard, KanbanMove, KanbanStatus, KanbanTask, MoveReason } from '../domain/kanban'
 import type { AccessRequest } from '../domain/org'
 import type { AiCleanupResult, AiUsage, CorrectionProposal } from '../domain/aiCleanup'
+import type { NewRequest, WorkRequest } from '../domain/requests'
+import type { TeamsEvent } from '../domain/teams'
 import type {
   GroupProject,
   Invitation,
@@ -149,6 +151,21 @@ export interface DataStore {
   listProjectSlots(from: string, to: string, projectId?: string): Promise<TimeSlot[]>
   /** the Kanban cards of one project, of everyone you can see */
   listProjectKanban(projectId: string): Promise<KanbanCard[]>
+  // 2단계 PM (0017): 긴급 업무 요청 (anyone → anyone; the person answers), Teams, weekly report polish
+  /** requests you sent or got, and those of people whose time you may read */
+  listRequests(): Promise<WorkRequest[]>
+  sendRequest(r: NewRequest): Promise<string>
+  answerRequest(id: string, status: 'accepted' | 'scheduled' | 'deferred', answer: string, cardId: string | null): Promise<void>
+  closeRequest(id: string): Promise<void>
+  cancelRequest(id: string): Promise<void>
+  /** posts an event to the team channel (server); demo: not sent */
+  notifyTeams(event: TeamsEvent, requestId?: string): Promise<{ sent: boolean; reason?: string }>
+  setTeamsWebhook(url: string | null): Promise<void>
+  /** admins: the end of the Teams address when one is set */
+  teamsWebhookHint(): Promise<string | null>
+  /** AI polishes a weekly report draft (same key and daily limit as AI 정리) */
+  polishReport(draft: string, week: string): Promise<{ text: string; remaining: number }>
+
   /** Admins: every record they can read, table by table, for a JSON backup (no keys or invite tokens) */
   exportBackup(): Promise<Backup>
 }
@@ -171,6 +188,7 @@ export const BACKUP_TABLES = [
   'correction_proposals',
   'ai_usage',
   'project_links',
+  'work_requests',
 ] as const
 
 export interface Backup {

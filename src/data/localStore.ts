@@ -1,4 +1,6 @@
 import { planKanbanSync, taskKey, type KanbanCard, type KanbanStatus, type KanbanTask, type MoveReason } from '../domain/kanban'
+import { requestProblem, type NewRequest, type WorkRequest } from '../domain/requests'
+import type { TeamsEvent } from '../domain/teams'
 import { canPropose, canRequest, GRANT_HOURS, visibleIds, wouldLoop, type AccessRequest } from '../domain/org'
 import { AI_MODEL, koreaDayStart, readItems, type AiCleanupResult, type AiUsage, type CorrectionProposal } from '../domain/aiCleanup'
 import { aliasConflict, diffMaster, projectNameKey, sheetNameAfterRename } from '../domain/projects'
@@ -51,6 +53,11 @@ interface DemoState {
   aiUsage: AiUsage[]
   proposals: CorrectionProposal[]
   projectLinks: ProjectLink[]
+  workRequests: WorkRequest[]
+  /** demo: only the end of the Teams address is kept */
+  teamsHint: string | null
+  /** next Task ID number */
+  nextTaskNo: number
 }
 
 const uid = () => crypto.randomUUID()
@@ -116,6 +123,9 @@ function seed(): DemoState {
     aiUsage: [],
     proposals: [],
     projectLinks: [],
+    workRequests: [],
+    teamsHint: null,
+    nextTaskNo: 1,
   }
 }
 
@@ -131,7 +141,7 @@ export class LocalStore implements DataStore {
     const legacy = localStorage.getItem(LEGACY_KEY)
     const raw = localStorage.getItem(KEY) ?? legacy
     if (raw) {
-      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'projectLinks'>
+      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'projectLinks' | 'workRequests' | 'teamsHint' | 'nextTaskNo'>
       // demo data saved by older versions lacks these collections / fields
       const epoch = '2026-01-01T00:00:00.000Z'
       this.state = {
@@ -150,6 +160,9 @@ export class LocalStore implements DataStore {
         aiUsage: saved.aiUsage ?? [],
         proposals: saved.proposals ?? [],
         projectLinks: saved.projectLinks ?? [],
+        workRequests: saved.workRequests ?? [],
+        teamsHint: saved.teamsHint ?? null,
+        nextTaskNo: saved.nextTaskNo ?? 1,
         profiles: saved.profiles.map((p) => ({
           ...p,
           email: ['demo@jarvis.local', 'demo@timecrumbs.local'].includes(p.email) ? DEMO_EMAIL : p.email,
@@ -163,6 +176,8 @@ export class LocalStore implements DataStore {
     } else {
       this.state = seed()
     }
+    // Task IDs (0017) for task rows saved before them, in the order they were made
+    for (const c of [...this.state.kanbanCards].sort((a, b) => a.created_at.localeCompare(b.created_at))) if (!c.task_no) c.task_no = this.state.nextTaskNo++
     this.persist()
     if (legacy !== null) localStorage.removeItem(LEGACY_KEY) // moved to the new key above
   }
@@ -280,7 +295,7 @@ export class LocalStore implements DataStore {
         const plan = planKanbanSync([], day, Math.max(...day.map((x) => x.slot_index)))
         plan.create.forEach((c, i) => {
           const id = uid()
-          s.kanbanCards.push({ ...c.task, id, user_id: p.id, status: c.status, sort_order: i + 1, created_at: now, updated_at: now, done_at: null })
+          s.kanbanCards.push({ ...c.task, id, user_id: p.id, status: c.status, sort_order: i + 1, created_at: now, updated_at: now, done_at: null, task_no: s.nextTaskNo++ })
           // like a card made by the Daily Log: its first move is its creation
           s.kanbanMoves.push({ id: s.kanbanMoves.length + 1, card_id: id, user_id: p.id, from_status: null, to_status: c.status, reason: 'log', moved_at: now })
         })
@@ -675,6 +690,51 @@ export class LocalStore implements DataStore {
     return this.state.kanbanCards.filter((c) => c.group_project_id === projectId && this.canRead(c.user_id)).map((c) => ({ ...c }))
   }
 
+  async listRequests() {
+    const me = this.me()
+    return this.state.workRequests.filter((r) => r.from_id === me.id || r.to_id === me.id || this.canRead(r.to_id)).map((r) => ({ ...r }))
+  }
+  async sendRequest(r: NewRequest) {
+    const problem = requestProblem(r, DEMO_USER_ID)
+    if (problem) throw new Error(problem)
+    const id = uid()
+    this.mutate((s) =>
+      s.workRequests.unshift({ ...r, task: r.task.trim(), reason: r.reason.trim(), label: r.label.trim(), id, from_id: DEMO_USER_ID, status: 'open', answer: '', answered_at: null, card_id: null, created_at: new Date().toISOString() }),
+    )
+    return id
+  }
+  async answerRequest(id: string, status: 'accepted' | 'scheduled' | 'deferred', answer: string, cardId: string | null) {
+    const r = this.state.workRequests.find((x) => x.id === id)
+    if (!r || r.to_id !== DEMO_USER_ID) throw new Error('only the person asked answers')
+    const ok = r.status === 'open' || (r.status === 'deferred' && status !== 'deferred') || (r.status === 'scheduled' && status === 'accepted')
+    if (!ok) throw new Error(`this request was already answered (${r.status})`)
+    this.mutate((s) => Object.assign(s.workRequests.find((x) => x.id === id)!, { status, answer: answer.trim(), answered_at: new Date().toISOString(), card_id: cardId ?? r.card_id }))
+  }
+  async closeRequest(id: string) {
+    const r = this.state.workRequests.find((x) => x.id === id)
+    if (!r || ![r.from_id, r.to_id].includes(DEMO_USER_ID) || !['accepted', 'scheduled'].includes(r.status)) throw new Error('only an accepted or scheduled request is closed')
+    this.mutate((s) => (s.workRequests.find((x) => x.id === id)!.status = 'done'))
+  }
+  async cancelRequest(id: string) {
+    const r = this.state.workRequests.find((x) => x.id === id)
+    if (!r || r.from_id !== DEMO_USER_ID || ['done', 'cancelled'].includes(r.status)) throw new Error('only the sender cancels a request that is not done')
+    this.mutate((s) => (s.workRequests.find((x) => x.id === id)!.status = 'cancelled'))
+  }
+  async notifyTeams(_event: TeamsEvent, _requestId?: string) {
+    return { sent: false, reason: '데모 모드에서는 Teams로 보내지 않습니다' }
+  }
+  async setTeamsWebhook(url: string | null) {
+    if (this.me().role !== 'admin') throw new Error('only admins set the Teams address')
+    if (url && !/^https:\/\//i.test(url.trim())) throw new Error('Teams 주소는 https:// 로 시작해야 합니다')
+    this.mutate((s) => (s.teamsHint = url?.trim() ? `…${url.trim().slice(-6)}` : null))
+  }
+  async teamsWebhookHint() {
+    return this.me().role === 'admin' ? this.state.teamsHint : null
+  }
+  async polishReport(_draft: string, _week: string): Promise<{ text: string; remaining: number }> {
+    throw new Error('데모 모드에서는 AI 다듬기를 쓸 수 없습니다 (Supabase에 연결된 사이트에서 됩니다).')
+  }
+
   async listKanban(userId: string) {
     if (!this.canRead(userId)) return []
     return this.state.kanbanCards.filter((c) => c.user_id === userId).map((c) => ({ ...c }))
@@ -686,7 +746,7 @@ export class LocalStore implements DataStore {
     const id = uid()
     const now = new Date().toISOString()
     this.mutate((s) => {
-      s.kanbanCards.push({ ...card, id, created_at: now, updated_at: now, done_at: card.status === 'done' ? now : null })
+      s.kanbanCards.push({ ...card, id, created_at: now, updated_at: now, done_at: card.status === 'done' ? now : null, task_no: s.nextTaskNo++ })
       s.kanbanMoves.push({ id: s.kanbanMoves.length + 1, card_id: id, user_id: card.user_id, from_status: null, to_status: card.status, reason, moved_at: now })
     })
     return id

@@ -1,4 +1,6 @@
 import type { KanbanCard, KanbanMove, KanbanStatus, KanbanTask, MoveReason } from '../domain/kanban'
+import type { NewRequest, WorkRequest } from '../domain/requests'
+import type { TeamsEvent } from '../domain/teams'
 import type { AccessRequest } from '../domain/org'
 import { readItems, type AiCleanupResult, type AiUsage, type CorrectionProposal } from '../domain/aiCleanup'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
@@ -292,23 +294,20 @@ export class SupabaseStore implements DataStore {
       if (page.length < 1000) return out
     }
   }
+  /** Kanban rows by one column; with the Task ID (0017), or without it before 0017 is run */
+  private async kanbanBy(column: 'user_id' | 'group_project_id', value: string) {
+    const cols = 'id, user_id, group_project_id, label, work_type_id, description, status, sort_order, created_at, updated_at, done_at'
+    const read = async (select: string) => (await this.sb.from('kanban_cards').select(select).eq(column, value).order('sort_order')) as unknown as Result<KanbanCard[]>
+    const res = await read(`${cols}, task_no`)
+    if (res.error && /task_no/.test(res.error.message)) return must(await read(cols))
+    return must(res)
+  }
   async listProjectKanban(projectId: string) {
-    return must<KanbanCard[]>(
-      await this.sb
-        .from('kanban_cards')
-        .select('id, user_id, group_project_id, label, work_type_id, description, status, sort_order, created_at, updated_at, done_at')
-        .eq('group_project_id', projectId),
-    )
+    return this.kanbanBy('group_project_id', projectId)
   }
 
   async listKanban(userId: string) {
-    return must<KanbanCard[]>(
-      await this.sb
-        .from('kanban_cards')
-        .select('id, user_id, group_project_id, label, work_type_id, description, status, sort_order, created_at, updated_at, done_at')
-        .eq('user_id', userId)
-        .order('sort_order'),
-    )
+    return this.kanbanBy('user_id', userId)
   }
   async addKanbanCard(card: KanbanTask & { user_id: string; status: KanbanStatus; sort_order: number }, reason: MoveReason) {
     const done_at = card.status === 'done' ? new Date().toISOString() : null
@@ -358,6 +357,58 @@ export class SupabaseStore implements DataStore {
     const rows = must<AiUsage[]>(await this.sb.from('ai_usage').select('*').gte('created_at', since).order('created_at', { ascending: false }))
     return rows.map((r) => ({ ...r, cost_usd: Number(r.cost_usd) }))
   }
+  /** a POST to one of the app's server functions, as the signed-in user */
+  private async callApi<T>(path: string, body: unknown, failed: string): Promise<T> {
+    const { data } = await this.sb.auth.getSession()
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token ?? ''}` },
+      body: JSON.stringify(body),
+    })
+    const out = (await res.json().catch(() => ({}))) as T & { error?: string }
+    if (!res.ok) throw new Error(out.error ?? `${failed} (${res.status})`)
+    return out
+  }
+  async listRequests() {
+    const res = await this.sb.from('work_requests').select('*').order('created_at', { ascending: false })
+    // before 0017 is run there are no requests yet
+    if (res.error && /work_requests/.test(res.error.message)) return []
+    return must<WorkRequest[]>(res).map((r) => ({ ...r, budget_hours: r.budget_hours === null ? null : Number(r.budget_hours) }))
+  }
+  async sendRequest(r: NewRequest) {
+    const row = must<{ id: string }>(
+      await this.sb
+        .from('work_requests')
+        .insert({ ...r, task: r.task.trim(), reason: r.reason.trim(), label: r.label.trim() })
+        .select('id')
+        .single(),
+    )
+    return row.id
+  }
+  async answerRequest(id: string, status: 'accepted' | 'scheduled' | 'deferred', answer: string, cardId: string | null) {
+    must(await this.sb.rpc('answer_request', { p_id: id, p_status: status, p_answer: answer, p_card: cardId }))
+  }
+  async closeRequest(id: string) {
+    must(await this.sb.rpc('close_request', { p_id: id }))
+  }
+  async cancelRequest(id: string) {
+    must(await this.sb.rpc('cancel_request', { p_id: id }))
+  }
+  async notifyTeams(event: TeamsEvent, requestId?: string) {
+    return this.callApi<{ sent: boolean; reason?: string }>('/api/teams/notify', { event, request_id: requestId }, 'Teams 알림을 보내지 못했습니다')
+  }
+  async setTeamsWebhook(url: string | null) {
+    must(await this.sb.rpc('set_teams_webhook', { p_url: url ?? '' }))
+  }
+  async teamsWebhookHint() {
+    const res = await this.sb.rpc('teams_webhook_hint')
+    if (res.error && /teams_webhook_hint/.test(res.error.message)) return null
+    return must<string | null>(res) ?? null
+  }
+  async polishReport(draft: string, week: string) {
+    return this.callApi<{ text: string; remaining: number }>('/api/ai/report', { draft, week }, 'AI 다듬기에 실패했습니다')
+  }
+
   async aiCleanup(date: string, ownerId: string) {
     const { data } = await this.sb.auth.getSession()
     const res = await fetch('/api/ai/cleanup', {
