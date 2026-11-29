@@ -10,7 +10,7 @@
     "Home: 오늘 내 업무(지금 하는 일 · 오늘 시간), 팀 Doing(볼 수 있는 팀원의 지금, 2시간 넘게 기록 없으면 흐리게), 오래 머문 카드(7일 넘게 DoneCheck · Done으로 가지 않은 카드). 2026-11-29부터 이름은 팀 진행 업무 · 업무 기록(기간 안에서 오래 걸린 순)."
   ],
   "date": "2026-11-28",
-  "commit": "ca64d80",
+  "commit": "12ed1b1",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900, 가짜 시계(11/10 · 2026-11-27 10:40 → 16:30), 데모 모드(관리자) + 데모 팀원(가상 이름)"
@@ -29,7 +29,7 @@
       "n": 2,
       "name": "프로젝트 페이지: 담당자(관리자가 고름), 기록한 사람과 시간, 주별 시간, 칸반 카드",
       "expected": "/projects/<id>, 담당자 서지아로 저장, 사람 표에 Demo User 1h, 11/23 주 6.5h, 카드에 'INT | Daily_Scrum'",
-      "actual": "/projects/bfbd1dda-35b7-4499-aeb3-b9b451594faf, 담당자 서지아, 사람 [오하린 2h 2h / 한서윤 1.5h 1.5h / Demo User 1h 1h / 윤도현 1h 1h / 서지아담당 1h 1h], 11/23 주 6.5h, 카드 [INT | Daily_Scrum:wait, 리더 회의:wait, 고객 회의:doing, 설계 회의:wait, 주간 회의:wait]",
+      "actual": "/projects/30730a24-73b3-466d-8e93-9efe7a5724c1, 담당자 서지아, 사람 [오하린 2h 2h / 한서윤 1.5h 1.5h / Demo User 1h 1h / 윤도현 1h 1h / 서지아담당 1h 1h], 11/23 주 6.5h, 카드 [INT | Daily_Scrum:wait, 리더 회의:wait, 고객 회의:doing, 설계 회의:wait, 주간 회의:wait]",
       "how": "Project owner 선택 → localStorage projects.owner_id, project-person 줄, week-hours data-hours, project-card data-title",
       "pass": true,
       "shot": 2
@@ -99,7 +99,7 @@
       "file": "shot-02.jpg",
       "width": 1440,
       "height": 900,
-      "caption": "프로젝트 페이지: 담당자 · 참여자, 주별 시간, 진행 카드, SharePoint 링크",
+      "caption": "프로젝트 페이지: 담당자 · 참여자, 주별 시간, 카드 이력, SharePoint 링크",
       "marks": [
         {
           "n": 2,
