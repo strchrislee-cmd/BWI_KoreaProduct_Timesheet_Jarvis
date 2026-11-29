@@ -23,7 +23,7 @@ export const SHOW_REMINDER_TOAST = 'teamembedded:reminder-toast'
 export function ReminderToast({ date, slot, onClose }: { date: string; slot: number; onClose: () => void }) {
   const { store } = useStore()
   const user = useUser()
-  const { data, lunch, ctxFor, groups } = useEntryForm(date)
+  const { data, lunch, ctxFor, groups, nonwork } = useEntryForm(date)
   const [category, setCategory] = useState('')
   const [mid, setMid] = useState('')
   const [task, setTask] = useState('')
@@ -114,7 +114,7 @@ export function ReminderToast({ date, slot, onClose }: { date: string; slot: num
           void save()
         }}
       >
-        <ProjectSelect groups={groups} value={category} onChange={setCategory} />
+        <ProjectSelect groups={groups} nonwork={nonwork} value={category} onChange={setCategory} />
         <TypeSelect workTypes={data.data?.[4] ?? []} value={mid} onChange={setMid} />
         <input aria-label="Task" className="field" placeholder="업무 (Task)" value={task} onChange={(e) => setTask(e.target.value)} />
         <input aria-label="Content" className="field" placeholder="업무내용 (Content)" value={details} onChange={(e) => setDetails(e.target.value)} />

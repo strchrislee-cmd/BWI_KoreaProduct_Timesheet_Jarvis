@@ -12,6 +12,8 @@ import type { GroupProject, MasterImport, Profile, ProjectAlias, WorkType } from
 import { sortWorkTypes } from '../../domain/workTypes'
 import { useAsync } from '../../lib/hooks'
 import { useT, type TextKey } from '../../lib/i18n'
+import { GROUP_TIMESHEET } from '../../lib/features'
+import type { NonworkItem } from '../../domain/nonwork'
 
 interface TimesheetsValue {
   date: string
@@ -31,6 +33,8 @@ interface TimesheetsValue {
   aliases: ProjectAlias[]
   /** MID (중분류) list in the admin's order, hidden ones included */
   workTypes: WorkType[]
+  /** Non-Work items (Projects → Mapping), in order */
+  nonwork: NonworkItem[]
   latestImport: MasterImport | null
   reloadMaster: () => void
 }
@@ -49,11 +53,11 @@ const DATE_FIELD_WIDTH = `calc(${new Intl.DateTimeFormat(undefined).format(new D
 
 export type MenuGroup = 'work' | 'team' | 'projects'
 
-/** the menu groups (2026-11-28): 내 업무 · 팀 · 프로젝트, each with its tabs */
+/** the menu groups (2026-11-28): Work log(예전 내 업무) · 팀 · 프로젝트, each with its tabs */
 /** `active`: when the tab is the current one (default: its address, or below it unless `end`) */
 const GROUPS: Record<MenuGroup, { title: TextKey; tabs: { to: string; label: TextKey; end?: boolean; active?: (pathname: string) => boolean }[] }> = {
   work: {
-    title: 'My Work',
+    title: 'Work log',
     tabs: [
       { to: '/work', label: 'Daily Log', end: true },
       { to: '/work/kanban', label: 'Daily Kanban' },
@@ -64,7 +68,7 @@ const GROUPS: Record<MenuGroup, { title: TextKey; tabs: { to: string; label: Tex
     title: 'Team (menu)',
     tabs: [
       { to: '/team', label: 'Org Chart', end: true },
-      { to: '/team/group', label: 'Group Timesheet' },
+      ...(GROUP_TIMESHEET ? [{ to: '/team/group', label: 'Group Timesheet' as const }] : []),
       { to: '/team/leave', label: 'Leave' },
       // 2단계 PM 기능
       { to: '/team/requests', label: 'Requests' },
@@ -107,13 +111,14 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
           () => ({ ok: false, list: [] as AccessRequest[] }),
         ),
         store.getOrgSettings().catch(() => null),
+        store.listNonworkItems(),
       ]),
     [store],
   )
 
   const value = useMemo<TimesheetsValue | null>(() => {
     if (!master.data) return null
-    const [projects, aliases, latestImport, everyone, workTypes, requests, org] = master.data
+    const [projects, aliases, latestImport, everyone, workTypes, requests, org, nonwork] = master.data
     const profiles = withoutTestAccounts(everyone, user, readPrefs(user.preferences).showTestData)
     const me = profiles.find((p) => p.id === user.id) ?? user
     const visible = visibleIds(me, profiles, requests.list, new Date())
@@ -131,6 +136,7 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
       // team aliases + the viewed person's personal ones (theirs decide how their own labels map)
       aliases: aliases.filter((a) => !a.user_id || a.user_id === engineerId),
       workTypes: sortWorkTypes(workTypes),
+      nonwork,
       latestImport,
       reloadMaster: master.reload,
     }

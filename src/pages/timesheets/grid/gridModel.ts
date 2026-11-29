@@ -47,8 +47,10 @@ export interface GridContext {
   /** Slot indexes that default to lunch when nothing is saved. */
   lunch: Set<number>
   blank: (index: number) => TimeSlot
-  /** Display color (#RRGGBB) of a category for the signed-in user. */
-  color: (kind: SlotKind, projectId: string | null) => string
+  /** Display color (#RRGGBB) of a category for the signed-in user (`label`: which Non-Work item). */
+  color: (kind: SlotKind, projectId: string | null, label?: string) => string
+  /** Non-Work item names (Projects → Mapping), in order */
+  nonwork: string[]
 }
 
 export const LUNCH_LABEL = '점심'
@@ -93,7 +95,7 @@ export function applyText(base: TimeSlot | undefined, index: number, col: Col, t
       if (!base) return undefined
       return orDelete({ ...base, kind: 'work', group_project_id: null, label: '' })
     }
-    const r = resolveLabel(t, ctx.aliases, ctx.projects)!
+    const r = resolveLabel(t, ctx.aliases, ctx.projects, ctx.nonwork)!
     const b = base ?? ctx.blank(index)
     if (r.kind === 'nonwork') return { ...b, kind: 'nonwork', group_project_id: null, label: t }
     const p = r.group_project_id ? ctx.byId.get(r.group_project_id) : undefined

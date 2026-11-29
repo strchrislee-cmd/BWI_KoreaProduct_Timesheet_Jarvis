@@ -18,7 +18,7 @@ const KO = {
   Settings: '설정',
   Help: '도움말',
   // menu groups (Dock, phone tabs, page titles)
-  'My Work': '내 업무',
+  'Work log': '업무 일지',
   'Team (menu)': '팀',
   More: '더보기',
   'Project hub': '프로젝트 허브',

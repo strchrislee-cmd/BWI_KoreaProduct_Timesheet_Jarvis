@@ -10,7 +10,7 @@ import { selectableWorkTypes } from '../../../domain/workTypes'
 import type { TaskTemplate } from '../../../domain/types'
 import { quickTaskName } from '../../../domain/quickTasks'
 import { chipBg } from '../colors'
-import { NONWORK_CHOICES, templateCategory } from '../grid/DailyGrid'
+import { templateCategory } from '../grid/DailyGrid'
 import { buildChanges, cellText, effectiveSlot, isLunchDefault, type CellChange, type CellOp, type GridContext } from '../grid/gridModel'
 import { KIND_LABEL, displayName } from '../projectUi'
 import { useT } from '../../../lib/i18n'
@@ -82,7 +82,7 @@ export function MobileDayLog({
                     unmapped ? (
                       `⚠ ${category || '카테고리 없음'}`
                     ) : (
-                      <span className="rounded-chip px-1.5 py-0.5" style={{ backgroundColor: chipBg(ctx.color(s.kind, s.group_project_id)) }} data-testid="project-chip">
+                      <span className="rounded-chip px-1.5 py-0.5" style={{ backgroundColor: chipBg(ctx.color(s.kind, s.group_project_id, s.label)) }} data-testid="project-chip">
                         {category}
                       </span>
                     )
@@ -160,7 +160,7 @@ function SlotSheet({
         .filter((p) => hit(displayName(p), p.name, ...ctx.aliases.filter((a) => a.group_project_id === p.id).map((a) => a.alias)))
         .map((p) => ({ key: p.id, text: displayName(p), color: ctx.color('work', p.id), no: numbers.get(p.id) })),
     }))
-    const nonwork = { label: tr('Non-work'), items: NONWORK_CHOICES.filter((l) => hit(l)).map((l) => ({ key: `nw:${l}`, text: l, color: ctx.color('nonwork', null), no: undefined })) }
+    const nonwork = { label: tr('Non-work'), items: ctx.nonwork.filter((l) => hit(l)).map((l) => ({ key: `nw:${l}`, text: l, color: ctx.color('nonwork', null, l), no: undefined })) }
     return [...projectGroups, nonwork].filter((g) => g.items.length)
   }, [query, ctx])
   const exact = groups.some((g) => g.items.some((o) => o.text.toLowerCase() === query.trim().toLowerCase()))

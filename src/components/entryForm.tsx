@@ -5,7 +5,6 @@ import { timeToSlot } from '../domain/time'
 import type { TimeSlot, WorkType } from '../domain/types'
 import { selectableWorkTypes } from '../domain/workTypes'
 import { useAsync } from '../lib/hooks'
-import { NONWORK_CHOICES } from '../pages/timesheets/grid/DailyGrid'
 import type { GridContext } from '../pages/timesheets/grid/gridModel'
 import { KIND_LABEL, displayName } from '../pages/timesheets/projectUi'
 
@@ -19,7 +18,7 @@ export function useEntryForm(date: string) {
   const user = useUser()
   const data = useAsync(
     () =>
-      Promise.all([store.listProjects(), store.listAliases(), store.listSlots(user.id, date, date), store.getWorkDay(user.id, date), store.listWorkTypes()]),
+      Promise.all([store.listProjects(), store.listAliases(), store.listSlots(user.id, date, date), store.getWorkDay(user.id, date), store.listWorkTypes(), store.listNonworkItems()]),
     [store, user.id, date],
   )
   const lunch = useMemo(() => {
@@ -30,7 +29,7 @@ export function useEntryForm(date: string) {
 
   const ctxFor = (saved: TimeSlot[]): GridContext | null => {
     if (!data.data) return null
-    const [projects, aliases, , , workTypes] = data.data
+    const [projects, aliases, , , workTypes, nonwork] = data.data
     return {
       projects,
       aliases: aliases.filter((a) => !a.user_id || a.user_id === user.id),
@@ -41,6 +40,7 @@ export function useEntryForm(date: string) {
       lunch,
       blank: (index) => ({ user_id: user.id, work_date: date, slot_index: index, kind: 'work', group_project_id: null, label: '', description: '', details: '', focus: null, work_type_id: null }),
       color: () => '', // not shown here
+      nonwork: nonwork.map((x) => x.name),
     }
   }
 
@@ -54,11 +54,12 @@ export function useEntryForm(date: string) {
       .filter((g) => g.items.length)
   }, [data.data])
 
-  return { data, lunch, ctxFor, groups }
+  const nonworkNames = data.data ? data.data[5].map((x) => x.name) : []
+  return { data, lunch, ctxFor, groups, nonwork: nonworkNames }
 }
 
 /** Project choice as in the Daily Log (grouped, with No), plus the non-work rows */
-export function ProjectSelect({ groups, value, onChange }: { groups: ReturnType<typeof useEntryForm>['groups']; value: string; onChange: (v: string) => void }) {
+export function ProjectSelect({ groups, nonwork, value, onChange }: { groups: ReturnType<typeof useEntryForm>['groups']; nonwork: string[]; value: string; onChange: (v: string) => void }) {
   return (
     <select aria-label="Project" className="field" value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">프로젝트 (Project)</option>
@@ -73,7 +74,7 @@ export function ProjectSelect({ groups, value, onChange }: { groups: ReturnType<
         </optgroup>
       ))}
       <optgroup label="비업무">
-        {NONWORK_CHOICES.map((l) => (
+        {nonwork.map((l) => (
           <option key={l} value={l}>
             {l}
           </option>

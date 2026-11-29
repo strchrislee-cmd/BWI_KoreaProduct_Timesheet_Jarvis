@@ -139,7 +139,7 @@ export function DoingLogToast({ date, slot, onClose }: { date: string; slot: num
           }}
         >
           <p className="text-sm text-muted">{doing ? '이 시간에 한 업무로 고쳐 주세요. 그 업무가 Doing이 되고 Daily Log에 기록됩니다.' : 'Doing에 업무가 없습니다. 이 시간에 한 업무를 적어 주세요.'}</p>
-          <ProjectSelect groups={form.groups} value={category} onChange={setCategory} />
+          <ProjectSelect groups={form.groups} nonwork={form.nonwork} value={category} onChange={setCategory} />
           <TypeSelect workTypes={workTypes} value={mid} onChange={setMid} />
           <input aria-label="Task" className="field" placeholder="업무 (Task)" value={task} onChange={(e) => setTask(e.target.value)} />
           <div className="flex justify-end gap-2 pt-1">

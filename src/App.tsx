@@ -23,6 +23,7 @@ import { TimesheetsLayout } from './pages/timesheets/TimesheetsLayout'
 import { WeeklyPlanPage } from './pages/timesheets/WeeklyPlan'
 import { takeLinkSignIn } from './lib/authLink'
 import { legacyPath } from './lib/menuPaths'
+import { GROUP_TIMESHEET } from './lib/features'
 
 /** old /timesheets/… addresses → the same screen in its menu group (date and other settings kept) */
 function LegacyTimesheets() {
@@ -70,7 +71,7 @@ export function App() {
         </Route>
         <Route path="team" element={<TimesheetsLayout group="team" />}>
           <Route index element={<OrgChart />} />
-          <Route path="group" element={<GroupTimesheetPage />} />
+          <Route path="group" element={GROUP_TIMESHEET ? <GroupTimesheetPage /> : <Navigate to="/team" replace />} />
           <Route path="leave" element={<LeavePage />} />
           <Route path="requests" element={<RequestsPage />} />
           <Route path="pm" element={<PmView />} />

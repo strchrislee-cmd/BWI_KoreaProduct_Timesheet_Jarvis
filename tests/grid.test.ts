@@ -30,6 +30,7 @@ function ctx(saved: TimeSlot[] = []): GridContext {
     workTypeById: new Map(workTypes.map((w) => [w.id, w])),
     saved: new Map(saved.map((s) => [s.slot_index, s])),
     lunch: new Set([24, 25]),
+    nonwork: ['점심', '휴식', '퇴근'],
     blank: (i) => slot(D, i),
     color: () => '#000000',
   }

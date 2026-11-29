@@ -638,3 +638,37 @@ select pg_temp.expect_error($$select count(*) from work_requests$$, 'anon cannot
 select pg_temp.expect_error($$select teams_webhook_hint()$$, 'anon cannot ask for the Teams hint');
 select set_config('request.jwt.claims', '', false);
 reset role;
+
+-- ── 0018 team leave (everyone sees type · dates, the note only yourself or admins) and Non-Work items (admins) ──
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+insert into leave_requests (user_id, leave_type, start_date, end_date, hours_per_day, note) values ('00000000-0000-0000-0000-00000000000c', 'sick', '2026-12-02', '2026-12-03', 8, '병원 진료');
+select pg_temp.check((select note from list_team_leave('2026-12-01', '2026-12-31', array['00000000-0000-0000-0000-00000000000c']::uuid[]) where leave_type = 'sick') = '병원 진료', 'you see your own leave note');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check((select count(*) from list_team_leave('2026-11-01', '2026-12-31', array['00000000-0000-0000-0000-00000000000c']::uuid[])) = 2, 'anyone sees a teammate''s leave (type and dates)');
+select pg_temp.check((select bool_and(note = '') from list_team_leave('2026-11-01', '2026-12-31', array['00000000-0000-0000-0000-00000000000c']::uuid[])), '… but not the note');
+select pg_temp.check((select count(*) from list_team_leave('2026-12-10', '2026-12-31', array['00000000-0000-0000-0000-00000000000c']::uuid[])) = 0, 'only leave that touches the dates asked for');
+select pg_temp.check((select count(*) from leave_requests where user_id = '00000000-0000-0000-0000-00000000000c') = 0, 'the leave table itself still shows only your own');
+select pg_temp.check((select count(*) from nonwork_items) = 3 and (select string_agg(name, ',' order by sort_order) from nonwork_items) = '점심,휴식,퇴근', 'everyone reads the Non-Work list (점심 · 휴식 · 퇴근 to start)');
+select pg_temp.expect_error($$insert into nonwork_items (name, sort_order) values ('교육', 4)$$, 'members cannot add Non-Work items');
+select pg_temp.check(pg_temp.affected($$delete from nonwork_items$$) = 0, 'members cannot remove Non-Work items');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check((select note from list_team_leave('2026-12-01', '2026-12-31', array['00000000-0000-0000-0000-00000000000c']::uuid[])) = '병원 진료', 'admins see the note');
+insert into nonwork_items (name, sort_order) values ('교육', 4);
+select pg_temp.check((select count(*) from nonwork_items) = 4, 'admins add a Non-Work item');
+select pg_temp.expect_error($$insert into nonwork_items (name) values ('교육')$$, 'Non-Work names are unique');
+select pg_temp.expect_error($$insert into nonwork_items (name) values ('   ')$$, 'a Non-Work name is not blank');
+select pg_temp.check(pg_temp.affected($$update nonwork_items set sort_order = 0 where name = '교육'$$) = 1, 'admins reorder Non-Work items');
+select pg_temp.check(pg_temp.affected($$delete from nonwork_items where name = '교육'$$) = 1, 'admins remove a Non-Work item');
+reset role;
+set role anon;
+select pg_temp.login('');
+select set_config('request.jwt.claims', '{"role":"anon"}', false);
+select pg_temp.expect_error($$select count(*) from list_team_leave('2026-11-01', '2026-12-31', array['00000000-0000-0000-0000-00000000000c']::uuid[])$$, 'anon cannot read leave');
+select pg_temp.expect_error($$select count(*) from nonwork_items$$, 'anon cannot read the Non-Work list');
+select set_config('request.jwt.claims', '', false);
+reset role;

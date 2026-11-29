@@ -25,6 +25,7 @@ import type {
 } from '../domain/types'
 import type { Backup, DataStore } from './store'
 import type { ProjectImportPlan } from '../domain/projectFile'
+import { defaultNonworkItems, nonworkNameProblem, sortNonwork, type NonworkItem } from '../domain/nonwork'
 
 // Demo mode: same behaviour as the Supabase schema, persisted in localStorage.
 const KEY = 'timecrumbs-demo-v1'
@@ -58,6 +59,8 @@ interface DemoState {
   teamsHint: string | null
   /** next Task ID number */
   nextTaskNo: number
+  /** Non-Work items (Projects → Mapping, admins) */
+  nonworkItems: NonworkItem[]
 }
 
 const uid = () => crypto.randomUUID()
@@ -126,6 +129,7 @@ function seed(): DemoState {
     workRequests: [],
     teamsHint: null,
     nextTaskNo: 1,
+    nonworkItems: defaultNonworkItems(),
   }
 }
 
@@ -141,7 +145,7 @@ export class LocalStore implements DataStore {
     const legacy = localStorage.getItem(LEGACY_KEY)
     const raw = localStorage.getItem(KEY) ?? legacy
     if (raw) {
-      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'projectLinks' | 'workRequests' | 'teamsHint' | 'nextTaskNo'>
+      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'projectLinks' | 'workRequests' | 'teamsHint' | 'nextTaskNo' | 'nonworkItems'>
       // demo data saved by older versions lacks these collections / fields
       const epoch = '2026-01-01T00:00:00.000Z'
       this.state = {
@@ -163,6 +167,7 @@ export class LocalStore implements DataStore {
         workRequests: saved.workRequests ?? [],
         teamsHint: saved.teamsHint ?? null,
         nextTaskNo: saved.nextTaskNo ?? 1,
+        nonworkItems: saved.nonworkItems ?? defaultNonworkItems(),
         profiles: saved.profiles.map((p) => ({
           ...p,
           email: ['demo@jarvis.local', 'demo@timecrumbs.local'].includes(p.email) ? DEMO_EMAIL : p.email,
@@ -613,6 +618,21 @@ export class LocalStore implements DataStore {
     })
   }
 
+  async listNonworkItems() {
+    return sortNonwork(this.state.nonworkItems).map((x) => ({ ...x }))
+  }
+  async addNonworkItem(name: string) {
+    if (this.me().role !== 'admin') throw new Error('관리자만 Non-Work를 추가합니다')
+    const problem = nonworkNameProblem(name, this.state.nonworkItems)
+    if (problem) throw new Error(problem)
+    const sort_order = Math.max(0, ...this.state.nonworkItems.map((x) => x.sort_order)) + 1
+    this.mutate((s) => s.nonworkItems.push({ id: uid(), name: name.replace(/\s+/g, ' ').trim(), sort_order }))
+  }
+  async deleteNonworkItem(id: string) {
+    if (this.me().role !== 'admin') throw new Error('관리자만 Non-Work를 지웁니다')
+    this.mutate((s) => (s.nonworkItems = s.nonworkItems.filter((x) => x.id !== id)))
+  }
+
   async listWorkTypes() {
     return this.state.workTypes.map((w) => ({ ...w }))
   }
@@ -803,6 +823,14 @@ export class LocalStore implements DataStore {
 
   async listLeave(userId: string, from: string, to: string) {
     return this.state.leaves.filter((l) => l.user_id === userId && l.start_date <= to && l.end_date >= from).map((l) => ({ ...l }))
+  }
+  async listTeamLeave(userIds: string[], from: string, to: string) {
+    const me = this.me()
+    // as list_team_leave() in 0018: everyone's leave, the note only your own (admins: all)
+    return this.state.leaves
+      .filter((l) => userIds.includes(l.user_id) && l.start_date <= to && l.end_date >= from)
+      .sort((a, b) => a.start_date.localeCompare(b.start_date) || a.user_id.localeCompare(b.user_id))
+      .map((l) => ({ ...l, note: l.user_id === me.id || me.role === 'admin' ? l.note : '' }))
   }
   async addLeave(leave: Omit<LeaveRequest, 'id'>) {
     if (leave.end_date < leave.start_date) throw new Error('End date is before start date')

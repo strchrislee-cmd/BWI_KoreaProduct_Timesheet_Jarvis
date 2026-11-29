@@ -27,6 +27,7 @@ import { aliasConflict, projectNameKey } from '../domain/projects'
 import { WORK_TYPE_GRAY, workTypeNameProblem } from '../domain/workTypes'
 import { BACKUP_TABLES, type Backup, type DataStore } from './store'
 import type { ProjectImportPlan } from '../domain/projectFile'
+import { defaultNonworkItems, nonworkNameProblem, sortNonwork, type NonworkItem } from '../domain/nonwork'
 
 type Result<T> = { data: T | null; error: { message: string } | null }
 
@@ -221,6 +222,23 @@ export class SupabaseStore implements DataStore {
   }
   async saveWorkDay(day: WorkDay) {
     must(await this.sb.from('work_days').upsert(day, { onConflict: 'user_id,work_date' }))
+  }
+
+  async listNonworkItems() {
+    const res = await this.sb.from('nonwork_items').select('id, name, sort_order')
+    // before 0018 is run: the built-in 점심 · 휴식 · 퇴근
+    if (res.error && /nonwork_items/.test(res.error.message)) return defaultNonworkItems()
+    return sortNonwork(must<NonworkItem[]>(res))
+  }
+  async addNonworkItem(name: string) {
+    const list = await this.listNonworkItems()
+    const problem = nonworkNameProblem(name, list)
+    if (problem) throw new Error(problem)
+    const next = Math.max(0, ...list.map((x) => x.sort_order)) + 1
+    must(await this.sb.from('nonwork_items').insert({ name: name.replace(/\s+/g, ' ').trim(), sort_order: next }))
+  }
+  async deleteNonworkItem(id: string) {
+    must(await this.sb.from('nonwork_items').delete().eq('id', id))
   }
 
   async listWorkTypes() {
@@ -455,6 +473,16 @@ export class SupabaseStore implements DataStore {
         .lte('start_date', to)
         .gte('end_date', from),
     )
+  }
+  async listTeamLeave(userIds: string[], from: string, to: string) {
+    if (!userIds.length) return []
+    const res = await this.sb.rpc('list_team_leave', { p_from: from, p_to: to, p_users: userIds })
+    // before 0018 is run: only your own leave can be read
+    if (res.error && /list_team_leave/.test(res.error.message)) {
+      const me = await this.userId()
+      return userIds.includes(me) ? this.listLeave(me, from, to) : []
+    }
+    return must<LeaveRequest[]>(res).map((l) => ({ ...l, hours_per_day: Number(l.hours_per_day) }))
   }
   async addLeave(leave: Omit<LeaveRequest, 'id'>) {
     must(await this.sb.from('leave_requests').insert(leave))

@@ -23,6 +23,7 @@ import type {
   WorkType,
 } from '../domain/types'
 import type { ProjectImportPlan } from '../domain/projectFile'
+import type { NonworkItem } from '../domain/nonwork'
 
 /**
  * Everything the UI needs from persistence. Two implementations:
@@ -75,6 +76,10 @@ export interface DataStore {
   /** The signed-in user's repeated tasks. */
   /** MID (중분류) list, hidden ones included (old slots still show them) */
   listWorkTypes(): Promise<WorkType[]>
+  /** Non-Work items (0018): everyone reads; admins add and remove (logs keep their text) */
+  listNonworkItems(): Promise<NonworkItem[]>
+  addNonworkItem(name: string): Promise<void>
+  deleteNonworkItem(id: string): Promise<void>
   /** Admins: add at the end of the list */
   addWorkType(name: string): Promise<void>
   /** Admins: rename, recolor, or restore (hidden: false) */
@@ -129,6 +134,8 @@ export interface DataStore {
   saveBackground(userId: string, imageData: string | null): Promise<void>
 
   listLeave(userId: string, from: string, to: string): Promise<LeaveRequest[]>
+  /** everyone's leave is open to all (0018): type, dates and hours; the note only your own (admins: all) */
+  listTeamLeave(userIds: string[], from: string, to: string): Promise<LeaveRequest[]>
   addLeave(leave: Omit<LeaveRequest, 'id'>): Promise<void>
   deleteLeave(id: string): Promise<void>
 
@@ -189,6 +196,7 @@ export const BACKUP_TABLES = [
   'ai_usage',
   'project_links',
   'work_requests',
+  'nonwork_items',
 ] as const
 
 export interface Backup {

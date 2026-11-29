@@ -11,7 +11,8 @@ import { QUICK_TASKS, quickTaskName } from '../../../domain/quickTasks'
 import { useT } from '../../../lib/i18n'
 import { SORT_LABELS, moveItem, sortItems, type SortMode } from '../../../lib/ordering'
 import { useDragReorder } from '../../../lib/useDragReorder'
-import { NONWORK_KEY, chipBg } from '../colors'
+import { chipBg } from '../colors'
+import { nonworkColorKey, nonworkNameOf } from '../../../domain/nonwork'
 import { KIND_LABEL, displayName } from '../projectUi'
 import {
   COLS,
@@ -34,7 +35,6 @@ import {
 // A single <input> follows the active cell: it receives every keystroke (so Korean IME
 // composition works), becomes the visible editor while editing, and gets copy/paste events.
 
-export const NONWORK_CHOICES = ['점심', '휴식', '퇴근']
 /** what this grid last put on the clipboard: pasting it back keeps its columns (see planPaste) */
 let lastCopied = ''
 const sameText = (a: string, b: string) => !!b && a.replace(/\r\n/g, '\n').trimEnd() === b.replace(/\r\n/g, '\n').trimEnd()
@@ -224,14 +224,14 @@ export function DailyGrid({
       for (const g of GROUPS) {
         const items: Option[] =
           g.id === 'nonwork'
-            ? NONWORK_CHOICES.filter((l) => match(l)).map((l) => ({
+            ? ctx.nonwork.filter((l) => match(l)).map((l) => ({
                 key: `nw:${l}`,
                 group: g.id,
                 groupLabel: g.id === 'nonwork' ? tr('Non-work') : g.label,
                 label: l,
-                color: ctx.color('nonwork', null),
+                color: ctx.color('nonwork', null, l),
                 value: l,
-                colorKey: NONWORK_KEY,
+                colorKey: nonworkColorKey(l),
               }))
             : ctx.projects
                 .filter((p) => isSelectable(p) && p.kind === g.id)
@@ -589,7 +589,7 @@ export function DailyGrid({
     if (s.kind === 'work' && !s.group_project_id) return <span className="font-semibold text-[#9a3a0e]">{text ? `⚠ ${text}` : '⚠ 카테고리 없음'}</span>
     return (
       <>
-        <span className="rounded-chip px-1.5 py-0.5 text-[12.5px] font-medium [box-decoration-break:clone]" style={{ backgroundColor: chipBg(ctx.color(s.kind, s.group_project_id)) }} data-testid="project-chip">
+        <span className="rounded-chip px-1.5 py-0.5 text-[12.5px] font-medium [box-decoration-break:clone]" style={{ backgroundColor: chipBg(ctx.color(s.kind, s.group_project_id, s.label)) }} data-testid="project-chip">
           {text}
         </span>
         {lunchDefault && <span className="ml-1 text-xs text-muted">(기본)</span>}
@@ -914,8 +914,8 @@ export function DailyGrid({
             title={
               menuType
                 ? menuType.name
-                : menuCategoryKey === NONWORK_KEY
-                  ? 'Non-work (점심·휴식·퇴근)'
+                : nonworkNameOf(menuCategoryKey) !== null
+                  ? `Non-work · ${nonworkNameOf(menuCategoryKey)}`
                   : ctx.byId.get(menuCategoryKey)
                     ? displayName(ctx.byId.get(menuCategoryKey)!)
                     : menuCategoryKey
@@ -923,13 +923,15 @@ export function DailyGrid({
             note={
               menuType
                 ? '유형 이름과 목록은 관리자가 Projects 화면에서 관리합니다. 여기서 고른 색은 나에게만 적용됩니다.'
-                : '그룹 프로젝트 이름은 마스터 시트에서 관리되어 여기서는 색만 바꿀 수 있습니다.'
+                : nonworkNameOf(menuCategoryKey) !== null
+                  ? 'Non-Work 목록은 관리자가 Projects → Mapping에서 관리합니다. 여기서 고른 색은 나에게만 적용됩니다.'
+                  : '그룹 프로젝트 이름은 마스터 시트에서 관리되어 여기서는 색만 바꿀 수 있습니다.'
             }
             value={
               menuType
                 ? (menuType.color ?? WORK_TYPE_GRAY)
-                : menuCategoryKey === NONWORK_KEY
-                  ? ctx.color('nonwork', null)
+                : nonworkNameOf(menuCategoryKey) !== null
+                  ? ctx.color('nonwork', null, nonworkNameOf(menuCategoryKey)!)
                   : ctx.color('work', menuCategoryKey)
             }
             isCustom={colors.isCustom(menuCategoryKey)}

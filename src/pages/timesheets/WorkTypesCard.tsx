@@ -4,15 +4,16 @@ import { ColorMenu } from '../../components/ColorMenu'
 import { Button, Card, ErrorNote, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import type { WorkType } from '../../domain/types'
-import { WORK_TYPE_GRAY, sortWorkTypes } from '../../domain/workTypes'
+import { WORK_TYPE_GRAY, sortWorkTypes, typeColorKey, withPersonalColors } from '../../domain/workTypes'
 import { useT } from '../../lib/i18n'
 import { useTimesheets } from './TimesheetsLayout'
 import { useColorPrefs } from './useColorPrefs'
 
 /**
  * Projects → MID (중분류): the list of work kinds everyone picks from in Daily Log.
- * Admins add, rename (double-click), reorder, recolor and remove (hidden when already used);
- * L1–L3 see it read-only.
+ * Admins add, rename (double-click), reorder and remove (hidden when already used); L1–L3 see the
+ * list read-only. Colours are everyone's own (2026-11-29, like the project colours): the colour an
+ * admin set earlier stays as the default.
  */
 export function WorkTypesCard() {
   const tr = useT()
@@ -28,8 +29,10 @@ export function WorkTypesCard() {
   const [showHidden, setShowHidden] = useState(false)
   const [colorOf, setColorOf] = useState<{ w: WorkType; anchor: DOMRect } | null>(null)
 
-  const visible = sortWorkTypes(workTypes.filter((w) => !w.hidden))
-  const hidden = sortWorkTypes(workTypes.filter((w) => w.hidden))
+  // each person's own Type colours on top of the default (the colour an admin set earlier)
+  const mine = withPersonalColors(workTypes, colors.prefs.categoryColors)
+  const visible = sortWorkTypes(mine.filter((w) => !w.hidden))
+  const hidden = sortWorkTypes(mine.filter((w) => w.hidden))
   const rows = showHidden ? [...visible, ...hidden] : visible
 
   /** fn may return the message to show (else `ok`) */
@@ -112,7 +115,7 @@ export function WorkTypesCard() {
             return (
               <tr key={w.id} className={cx(w.hidden && 'text-muted')}>
                 <td>
-                  {isAdmin && !w.hidden ? (
+                  {!w.hidden ? (
                     <button
                       aria-label={`Color of ${w.name}`}
                       title="색 바꾸기"
@@ -197,12 +200,12 @@ export function WorkTypesCard() {
           key={colorOf.w.id}
           anchor={colorOf.anchor}
           title={colorOf.w.name}
-          note="팀 공통 색입니다. 모두의 Daily Log와 Weekly Result에 같이 바뀝니다."
+          note="내 색상입니다. Daily Log의 같은 Type 색과 함께 바뀝니다. 기본 색으로 되돌리면 관리자가 정해 둔 색이 됩니다."
           value={colorOf.w.color ?? WORK_TYPE_GRAY}
-          isCustom={colorOf.w.color !== null}
+          isCustom={colors.isCustom(typeColorKey(colorOf.w.id))}
           saved={colors.prefs.palette}
           onPick={(hex) => {
-            void run(() => store.updateWorkType(colorOf.w.id, { color: hex ?? WORK_TYPE_GRAY }))
+            void colors.setCategoryColor(typeColorKey(colorOf.w.id), hex)
             setColorOf(null)
           }}
           onSave={(hex) => void colors.savePreset(hex)}

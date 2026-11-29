@@ -1,6 +1,7 @@
 // User-chosen colors for categories and repeated tasks.
 // Category colors and the saved palette live in profiles.preferences:
-//   { categoryColors: { [groupProjectId | 'nonwork']: '#RRGGBB' }, palette: ['#RRGGBB', …] }
+//   { categoryColors: { [groupProjectId | 'nonwork' | 'nonwork:<item>' | 'type:<id>' | …]: '#RRGGBB' }, palette: ['#RRGGBB', …] }
+import { nonworkColorKey } from '../../domain/nonwork'
 import type { GroupProject, Profile, SlotKind, TaskTemplate } from '../../domain/types'
 
 /** Notion-like named colors (base tones; rows/chips show light tints of them). */
@@ -86,7 +87,9 @@ export function categoryKey(kind: SlotKind, projectId: string | null): string | 
   return kind === 'nonwork' ? NONWORK_KEY : projectId
 }
 
-export function categoryColor(kind: SlotKind, project: GroupProject | undefined, prefs: ColorPrefs): string {
+/** `label`: for Non-Work, the item — its own colour, else the shared Non-Work colour */
+export function categoryColor(kind: SlotKind, project: GroupProject | undefined, prefs: ColorPrefs, label?: string): string {
+  if (kind === 'nonwork') return (label && prefs.categoryColors[nonworkColorKey(label)]) || prefs.categoryColors[NONWORK_KEY] || defaultCategoryColor(kind)
   const key = categoryKey(kind, project?.id ?? null)
   return (key && prefs.categoryColors[key]) || defaultCategoryColor(kind, project)
 }
@@ -107,7 +110,7 @@ export function personColor(id: string, prefs: ColorPrefs, order: string[] = [])
 }
 
 export function templateColor(t: TaskTemplate, project: GroupProject | undefined, prefs: ColorPrefs): string {
-  return t.color ?? categoryColor(t.kind, project, prefs)
+  return t.color ?? categoryColor(t.kind, project, prefs, t.label)
 }
 
 /** Light tints so any chosen color keeps dark text readable. */

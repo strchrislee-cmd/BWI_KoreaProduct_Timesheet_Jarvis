@@ -17,15 +17,18 @@ export interface ResolvedLabel {
  * Resolve a free-text category label to a group project.
  * Order: non-work words → personal alias → team alias → project name / short name / code → unmapped work.
  * `aliases` are the ones that apply to the person whose time it is (team + their own).
+ * `nonwork`: the Non-Work items admins added (Projects → Mapping), besides the built-in words.
  */
 export function resolveLabel(
   label: string,
   aliases: ProjectAlias[],
   projects: GroupProject[],
+  nonwork: string[] = [],
 ): ResolvedLabel | null {
   const text = label.trim()
   if (!text) return null
-  if (NONWORK.has(text.replace(/\s+/g, ''))) return { kind: 'nonwork', group_project_id: null }
+  const bare = text.replace(/\s+/g, '')
+  if (NONWORK.has(bare) || nonwork.some((n) => n.replace(/\s+/g, '') === bare)) return { kind: 'nonwork', group_project_id: null }
 
   const key = projectNameKey(text)
   // a personal alias (your own setting) wins over a team alias with the same text

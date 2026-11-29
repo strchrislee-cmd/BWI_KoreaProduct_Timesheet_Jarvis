@@ -8,6 +8,7 @@ import type { LeaveType } from '../../domain/types'
 import { useAsync } from '../../lib/hooks'
 import { useT } from '../../lib/i18n'
 import { useTimesheets } from './TimesheetsLayout'
+import { GROUP_TIMESHEET } from '../../lib/features'
 
 export const LEAVE_LABEL: Record<LeaveType, string> = {
   annual: 'Annual leave',
@@ -127,7 +128,7 @@ export function LeavePage() {
             <Button className="w-full" onClick={() => void submit()} disabled={!canEdit}>
               Submit
             </Button>
-            <p className="text-xs text-muted">Weekdays only. Fills “00.Timelog--Leave” (company leave / business trip go to their own rows) in the group timesheet.</p>
+            <p className="text-xs text-muted">Weekdays only.{GROUP_TIMESHEET && <> Fills “00.Timelog--Leave” (company leave / business trip go to their own rows) in the group timesheet.</>}</p>
           </div>
         </Card>
 

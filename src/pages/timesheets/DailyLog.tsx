@@ -38,7 +38,8 @@ export function DailyLog() {
   const { store } = useStore()
   const user = useUser()
   const { search } = useLocation()
-  const { date, setDate, engineer, projects, aliases, workTypes, latestImport, reloadMaster, profiles, visible, aiEnabled } = useTimesheets()
+  const { date, setDate, engineer, projects, aliases, workTypes, nonwork, latestImport, reloadMaster, profiles, visible, aiEnabled } = useTimesheets()
+  const nonworkNames = useMemo(() => nonwork.map((x) => x.name), [nonwork])
   const canEdit = engineer.id === user.id || user.role === 'admin'
 
   const q = useAsync(() => store.listSlots(engineer.id, date, date), [store, engineer.id, date])
@@ -123,9 +124,10 @@ export function DailyLog() {
       saved: slots,
       lunch,
       blank: (index) => ({ user_id: engineer.id, work_date: date, slot_index: index, kind: 'work', group_project_id: null, label: '', description: '', details: '', focus: null, work_type_id: null }),
-      color: (kind, projectId) => categoryColor(kind, projectId ? byId.get(projectId) : undefined, prefs),
+      color: (kind, projectId, label) => categoryColor(kind, projectId ? byId.get(projectId) : undefined, prefs, label),
+      nonwork: nonworkNames,
     }),
-    [projects, aliases, byId, myWorkTypes, workTypeById, slots, lunch, engineer.id, date, prefs],
+    [projects, aliases, byId, myWorkTypes, workTypeById, slots, lunch, engineer.id, date, prefs, nonworkNames],
   )
 
   const colorOfTemplate = (t: TaskTemplate) => templateColor(t, t.group_project_id ? byId.get(t.group_project_id) : undefined, prefs)
@@ -568,7 +570,7 @@ export function DailyLog() {
   const panel = (id: PanelId) => (id === 'log' ? logCard : id === 'today' ? todayPanel : id === 'quick' ? quickPanel : teamPanel)
   const sheet: SheetBase = {
     date,
-    base: { projects, aliases, byId, workTypes: myWorkTypes, workTypeById, color: ctx.color },
+    base: { projects, aliases, byId, workTypes: myWorkTypes, workTypeById, color: ctx.color, nonwork: nonworkNames },
     colors: gridColors,
     options: optionsApi,
     layout: prefs.grid,

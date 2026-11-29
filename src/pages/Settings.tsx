@@ -183,7 +183,7 @@ function CategoryColorsCard() {
       major: true,
       items: active.filter((p) => p.kind === kind).map((p) => ({ key: p.id, name: displayName(p), color: categoryColor('work', p, colors.prefs) })),
     })),
-    { title: 'Non-work', major: false, items: [{ key: NONWORK_KEY, name: 'Non-work (점심·휴식·퇴근)', color: categoryColor('nonwork', undefined, colors.prefs) }] },
+    { title: 'Non-work', major: false, items: [{ key: NONWORK_KEY, name: 'Non-work 기본 색 (항목 색은 Projects → Mapping)', color: categoryColor('nonwork', undefined, colors.prefs) }] },
   ].filter((g) => g.items.length)
 
   return (

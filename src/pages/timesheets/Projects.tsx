@@ -9,8 +9,8 @@ import type { GroupProject, MasterImportResult, MasterRow, ProjectKind } from '.
 import { todayLocal } from '../../domain/time'
 import { downloadBlob, loadExcel, sha256Hex } from '../../lib/files'
 import { useT } from '../../lib/i18n'
-import { NONWORK_KEY, categoryColor } from './colors'
-import { NONWORK_CHOICES } from './grid/DailyGrid'
+import { categoryColor } from './colors'
+import { nonworkColorKey, type NonworkItem } from '../../domain/nonwork'
 import { GroupColorControl } from './GroupColor'
 import { KIND_LABEL } from './projectUi'
 import { useTimesheets } from './TimesheetsLayout'
@@ -30,7 +30,7 @@ export function ProjectsPage() {
   const tr = useT()
   const { store } = useStore()
   const user = useUser()
-  const { projects, aliases, latestImport, reloadMaster } = useTimesheets()
+  const { projects, aliases, nonwork, latestImport, reloadMaster } = useTimesheets()
   const isAdmin = user.role === 'admin'
   const [preview, setPreview] = useState<Preview | null>(null)
   const [result, setResult] = useState<MasterImportResult | null>(null)
@@ -43,8 +43,10 @@ export function ProjectsPage() {
   const [note, setNote] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<GroupProject | null>(null)
   const [colorOf, setColorOf] = useState<{ project: GroupProject; anchor: DOMRect } | null>(null)
-  /** the NON-WORK colour menu (점심 · 휴식 · 퇴근 share one colour) */
-  const [nonworkAnchor, setNonworkAnchor] = useState<DOMRect | null>(null)
+  /** the colour menu of one NON-WORK item (each has its own colour, per person) */
+  const [nonworkColorOf, setNonworkColorOf] = useState<{ name: string; anchor: DOMRect } | null>(null)
+  /** admins: the name of a new NON-WORK item */
+  const [nonworkDraft, setNonworkDraft] = useState('')
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
   const [editingNo, setEditingNo] = useState<{ id: string; value: string } | null>(null)
   const [listImport, setListImport] = useState<{ fileName: string; count: number; plan: ProjectImportPlan } | null>(null)
@@ -116,6 +118,31 @@ export function ProjectsPage() {
       await store.addProject({ ...row, kind: draft.kind })
       setDraft({ ...draft, name: '' })
       setNote(`‘${row.name}’ 추가됨 · Daily Log 드롭다운에서 바로 쓸 수 있습니다.`)
+      reloadMaster()
+    } catch (e) {
+      setError(e as Error)
+    }
+  }
+
+  async function addNonwork() {
+    setError(null)
+    try {
+      const name = nonworkDraft.replace(/\s+/g, ' ').trim()
+      await store.addNonworkItem(name)
+      setNonworkDraft('')
+      setNote(`Non-Work ‘${name}’ 추가됨 · Daily Log 드롭다운에서 바로 쓸 수 있습니다.`)
+      reloadMaster()
+    } catch (e) {
+      setError(e as Error)
+    }
+  }
+
+  async function removeNonwork(item: NonworkItem) {
+    if (!confirm(`Non-Work ‘${item.name}’을(를) 목록에서 지울까요? 이미 적은 기록은 그대로 남습니다.`)) return
+    setError(null)
+    try {
+      await store.deleteNonworkItem(item.id)
+      setNote(`Non-Work ‘${item.name}’ 지움 · 이미 적은 기록은 그대로입니다.`)
       reloadMaster()
     } catch (e) {
       setError(e as Error)
@@ -587,27 +614,56 @@ export function ProjectsPage() {
               })}
               {filter === 'all' && (
                 <>
-                  {/* NON-WORK: the Daily Log's 점심 · 휴식 · 퇴근 — fixed names, one colour they share */}
+                  {/* NON-WORK: the Daily Log's 점심 · 휴식 · 퇴근 …, a list admins add to (0018); each item its own colour */}
                   <tr data-testid="group-nonwork" className="bg-black/[0.03]">
                     <td colSpan={isAdmin ? 6 : 5} className="!py-1.5">
                       <span className="text-xs font-bold tracking-wide">NON-WORK</span>
-                      <span className="ml-2 text-xs text-muted">{NONWORK_CHOICES.length}개 · Daily Log 고정 항목, 색 하나를 같이 씀</span>
+                      <span className="ml-2 text-xs text-muted">{nonwork.length}개 · 색은 항목마다 내 색</span>
                     </td>
                   </tr>
-                  {NONWORK_CHOICES.map((name) => (
-                    <tr key={name} data-testid="nonwork-row">
+                  {nonwork.map((item) => (
+                    <tr key={item.id} data-testid="nonwork-row" data-name={item.name}>
                       <td>
-                        <span className="inline-flex" onClick={(e) => setNonworkAnchor(e.currentTarget.getBoundingClientRect())}>
-                          <Swatch color={categoryColor('nonwork', undefined, colors.prefs)} label={`Color of ${name}`} />
+                        <span className="inline-flex" onClick={(e) => setNonworkColorOf({ name: item.name, anchor: e.currentTarget.getBoundingClientRect() })}>
+                          <Swatch color={categoryColor('nonwork', undefined, colors.prefs, item.name)} label={`Color of ${item.name}`} />
                         </span>
                       </td>
                       <td className="num font-mono text-xs text-muted">–</td>
-                      <td className="font-semibold">{name}</td>
+                      <td className="font-semibold">{item.name}</td>
                       <td className="text-xs text-muted">—</td>
-                      <td className="text-xs text-muted">고정</td>
-                      {isAdmin && <td />}
+                      <td className="text-xs text-muted">Non-Work</td>
+                      {isAdmin && (
+                        <td className="text-right">
+                          <button
+                            aria-label={`Remove ${item.name}`}
+                            title="Non-Work 지우기 (이미 적은 기록은 그대로)"
+                            className="rounded-control p-1.5 text-muted hover:bg-black/5 hover:text-[#9a3a0e]"
+                            onClick={() => void removeNonwork(item)}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))}
+                  {isAdmin && (
+                    <tr>
+                      <td colSpan={6}>
+                        <form
+                          className="flex items-center gap-2"
+                          onSubmit={(e) => {
+                            e.preventDefault()
+                            void addNonwork()
+                          }}
+                        >
+                          <input aria-label="New Non-Work" className="field !w-56 !py-1 text-sm" placeholder="Non-Work 추가 (예: 교육, 이동)" maxLength={40} value={nonworkDraft} onChange={(e) => setNonworkDraft(e.target.value)} />
+                          <Button type="submit" variant="outline" className="!px-2 !py-1 text-xs" disabled={!nonworkDraft.trim()}>
+                            <Plus size={14} /> Non-Work 추가
+                          </Button>
+                        </form>
+                      </td>
+                    </tr>
+                  )}
                 </>
               )}
             </tbody>
@@ -635,19 +691,19 @@ export function ProjectsPage() {
         />
       )}
 
-      {nonworkAnchor && (
+      {nonworkColorOf && (
         <ColorMenu
-          key="nonwork"
-          anchor={nonworkAnchor}
-          title="NON-WORK (점심 · 휴식 · 퇴근)"
-          note="내 색상입니다. 점심 · 휴식 · 퇴근이 같이 쓰고, Daily Log의 색과 함께 바뀝니다."
-          value={categoryColor('nonwork', undefined, colors.prefs)}
-          isCustom={colors.isCustom(NONWORK_KEY)}
+          key={`nonwork:${nonworkColorOf.name}`}
+          anchor={nonworkColorOf.anchor}
+          title={`Non-Work · ${nonworkColorOf.name}`}
+          note="내 색상입니다. Daily Log의 같은 Non-Work 색과 함께 바뀝니다."
+          value={categoryColor('nonwork', undefined, colors.prefs, nonworkColorOf.name)}
+          isCustom={colors.isCustom(nonworkColorKey(nonworkColorOf.name))}
           saved={colors.prefs.palette}
-          onPick={(hex) => void colors.setCategoryColor(NONWORK_KEY, hex)}
+          onPick={(hex) => void colors.setCategoryColor(nonworkColorKey(nonworkColorOf.name), hex)}
           onSave={(hex) => void colors.savePreset(hex)}
           onRemoveSaved={(hex) => void colors.removePreset(hex)}
-          onClose={() => setNonworkAnchor(null)}
+          onClose={() => setNonworkColorOf(null)}
         />
       )}
 
