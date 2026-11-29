@@ -246,3 +246,18 @@ body {
 body[data-layout-editing] .te-dock-root {
   visibility: hidden;
 }
+
+/* Home widgets (2026-11-29): a 4-column bento grid; each widget spans its own columns × rows
+   (set as --w / --h). Phones: one column, each widget as tall as its content. */
+.te-home-grid {
+  grid-auto-flow: row dense;
+}
+@media (min-width: 768px) {
+  .te-home-grid {
+    grid-auto-rows: 9.5rem;
+  }
+  .te-widget {
+    grid-column: span var(--w) / span var(--w);
+    grid-row: span var(--h) / span var(--h);
+  }
+}

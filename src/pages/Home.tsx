@@ -1,40 +1,60 @@
-import { ArrowRight } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { ArrowRight, GripVertical, Info, LayoutDashboard, Plus, X } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { PageTitle } from '../components/Shell'
-import { Card, ErrorNote, Loading, cx } from '../components/ui'
+import { Button, Card, ErrorNote, Loading, cx } from '../components/ui'
 import { useStore, useUser } from '../data/StoreContext'
 import { readPrefs } from '../data/preferences'
-import { KANBAN_LABEL } from '../domain/kanban'
+import { DEFAULT_HOME, HOME_COLS, WIDGETS, addWidget, missingWidgets, moveWidget, removeWidget, resizeWidget, type WidgetPlace, type WidgetType } from '../domain/homeLayout'
+import { KANBAN_LABEL, type KanbanCard } from '../domain/kanban'
 import { visibleIds, withoutTestAccounts, type AccessRequest } from '../domain/org'
-import { doingNow, projectTotals, stuckCards } from '../domain/projectHub'
+import { doingNow, periodStart, projectTotals, workRecords, type WorkPeriod } from '../domain/projectHub'
 import { EMPTY_TASK_LABEL } from '../domain/quickTasks'
-import { SLOT_HOURS, currentSlot, slotToTime, todayLocal } from '../domain/time'
-import type { GroupProject, TimeSlot } from '../domain/types'
+import { SLOT_HOURS, addDays, currentSlot, slotToTime, todayLocal } from '../domain/time'
+import type { GroupProject, Profile, TimeSlot } from '../domain/types'
 import { useAsync, useMinuteClock } from '../lib/hooks'
 import { useT } from '../lib/i18n'
 import { categoryColor, chipBg } from './timesheets/colors'
+import { LEAVE_LABEL } from './timesheets/Leave'
 import { displayName } from './timesheets/projectUi'
 import { useColorPrefs } from './timesheets/useColorPrefs'
 
 /** a teammate with no Daily Log record for this long is shown faded (as on the Kanban board) */
 const STALE_MINUTES = 120
+/** the gap between widgets (px, gap-4) — used to turn a resize drag into columns and rows */
+const GAP = 16
+/** how far ahead the 휴가 widget looks (days, today included) */
+const LEAVE_DAYS = 14
+
+interface HomeData {
+  projects: GroupProject[]
+  profiles: Profile[]
+  team: Profile[]
+  mySlots: TimeSlot[]
+  myCards: KanbanCard[]
+  teamSlots: TimeSlot[][]
+}
 
 /**
- * Home (1단계): 오늘 내 업무 (what I am on and today's hours), 팀 Doing (what the people I can see are on
- * now, by their Daily Log) and 오래 머문 카드 (my cards more than 7 days without DoneCheck / Done).
+ * Home (2026-11-29): widgets in a bento grid, like the first Home design. 배치 편집: add (+), remove (×),
+ * move (drag the title) and resize (drag the corner, in grid columns × rows); saved per person.
+ * Widgets: 오늘 내 업무, 팀 진행 업무, 업무 기록 (longest first in a period), 휴가 (me + checked teammates).
  */
 export function Home() {
   const tr = useT()
   const { store } = useStore()
   const user = useUser()
-  const { prefs } = useColorPrefs()
+  const { prefs, update } = useColorPrefs()
   const clock = useMinuteClock()
   const today = todayLocal(clock)
-  const nowSlot = currentSlot(clock).slot
-  const nowMin = clock.getHours() * 60 + clock.getMinutes()
+  const [draft, setDraft] = useState<WidgetPlace[] | null>(null)
+  const [active, setActive] = useState<WidgetType | null>(null)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const editing = draft !== null
+  const list = draft ?? prefs.home
 
-  const data = useAsync(async () => {
+  const data = useAsync(async (): Promise<HomeData> => {
     const [projects, everyone, requests] = await Promise.all([
       store.listProjects(),
       store.listProfiles(),
@@ -48,10 +68,209 @@ export function Home() {
       store.listKanban(user.id),
       Promise.all(team.map((p) => store.listSlots(p.id, today, today))),
     ])
-    return { projects, team, mySlots, myCards, teamSlots }
+    return { projects, profiles, team, mySlots, myCards, teamSlots }
   }, [store, user, today])
 
-  const projectChip = (projects: GroupProject[], id: string | null, label = '') => {
+  /** drag a widget's title: it takes the place of the widget under the pointer */
+  function startMove(type: WidgetType, e: ReactPointerEvent) {
+    if (e.button !== 0) return
+    e.preventDefault()
+    let lastOver: string | null = null
+    const onMove = (ev: PointerEvent) => {
+      const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>('[data-widget]')
+      const over = el?.dataset.widget ?? null
+      if (!over || over === type) return void (lastOver = null)
+      if (over === lastOver) return
+      lastOver = over
+      setDraft((d) => (d ? moveWidget(d, type, d.findIndex((x) => x.type === over)) : d))
+    }
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      setActive(null)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    setActive(type)
+  }
+
+  /** drag the bottom-right corner: the size snaps to whole columns and rows */
+  function startResize(type: WidgetType, e: ReactPointerEvent) {
+    if (e.button !== 0 || !gridRef.current) return
+    e.preventDefault()
+    e.stopPropagation()
+    const grid = gridRef.current
+    const colW = (grid.clientWidth - GAP * (HOME_COLS - 1)) / HOME_COLS + GAP
+    const rowH = parseFloat(getComputedStyle(grid).gridAutoRows) + GAP
+    const start = list.find((x) => x.type === type)!
+    const [x0, y0] = [e.clientX, e.clientY]
+    const onMove = (ev: PointerEvent) => setDraft((d) => (d ? resizeWidget(d, type, start.w + (ev.clientX - x0) / colW, start.h + (ev.clientY - y0) / rowH) : d))
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      setActive(null)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    setActive(type)
+  }
+
+  const save = () => {
+    if (draft) void update((p) => ({ ...p, home: draft }))
+    setDraft(null)
+  }
+
+  const content = (type: WidgetType, d: HomeData) =>
+    type === 'today' ? <TodayWidget d={d} clock={clock} /> : type === 'team' ? <TeamWidget d={d} clock={clock} /> : type === 'worklog' ? <WorkLogWidget d={d} today={today} /> : <LeaveWidget d={d} today={today} />
+  const linkOf: Record<WidgetType, { to: string; label: string }> = {
+    today: { to: `/work?date=${today}`, label: 'Daily Log' },
+    team: { to: `/work/kanban?date=${today}`, label: 'Daily Kanban' },
+    worklog: { to: `/work/kanban?date=${today}`, label: 'Daily Kanban' },
+    leave: { to: `/team/leave?date=${today}`, label: 'Leave' },
+  }
+  const missing = missingWidgets(list)
+
+  return (
+    <div>
+      <p className="text-sm text-muted">{tr('Welcome back,')}</p>
+      <PageTitle
+        actions={
+          !editing && (
+            <Button variant="outline" onClick={() => setDraft(list.map((x) => ({ ...x })))} aria-label="Edit home layout">
+              <LayoutDashboard size={16} /> 배치 편집
+            </Button>
+          )
+        }
+      >
+        {tr('Home')}
+      </PageTitle>
+      <ErrorNote error={data.error} />
+      {!data.data ? (
+        !data.error && <Loading />
+      ) : (
+        <div ref={gridRef} className={cx('te-home-grid grid gap-4 md:grid-cols-4', editing && 'te-dot-grid -m-2 rounded-card p-2')} data-testid="home-grid" data-editing={editing || undefined}>
+          {list.map((place) => (
+            <section
+              key={place.type}
+              data-widget={place.type}
+              data-w={place.w}
+              data-h={place.h}
+              className={cx('te-widget relative min-h-0 min-w-0', editing && active !== place.type && 'te-jiggle', active === place.type && 'z-10 drop-shadow-2xl')}
+              style={{ '--w': place.w, '--h': place.h } as CSSProperties}
+            >
+              <Card
+                className="flex h-full min-h-0 flex-col"
+                title={
+                  <span className="flex items-center gap-1.5">
+                    {editing && (
+                      <span
+                        role="button"
+                        aria-label={`Move ${WIDGETS[place.type].title}`}
+                        title="끌어서 옮기기"
+                        className="cursor-grab touch-none text-muted active:cursor-grabbing"
+                        onPointerDown={(e) => startMove(place.type, e)}
+                      >
+                        <GripVertical size={16} />
+                      </span>
+                    )}
+                    {WIDGETS[place.type].title}
+                  </span>
+                }
+                action={
+                  editing ? (
+                    <span className="flex items-center gap-1">
+                      <span className="font-mono text-[11px] text-muted" data-testid="widget-size">
+                        {place.w}×{place.h}
+                      </span>
+                      <button type="button" aria-label={`Remove ${WIDGETS[place.type].title}`} title="위젯 빼기" className="rounded-control p-1 text-muted hover:bg-black/5" onClick={() => setDraft((d) => (d ? removeWidget(d, place.type) : d))}>
+                        <X size={14} />
+                      </button>
+                    </span>
+                  ) : (
+                    <Link to={linkOf[place.type].to} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+                      {linkOf[place.type].label} <ArrowRight size={12} />
+                    </Link>
+                  )
+                }
+              >
+                <div className="min-h-0 flex-1 overflow-y-auto" data-testid={`widget-${place.type}`}>
+                  {content(place.type, data.data!)}
+                </div>
+              </Card>
+              {editing && (
+                <span
+                  role="button"
+                  aria-label={`Resize ${WIDGETS[place.type].title}`}
+                  title="끌어서 크기 바꾸기 (칸에 맞춰짐)"
+                  className="absolute bottom-1 right-1 hidden h-5 w-5 cursor-nwse-resize touch-none rounded-br-[14px] border-b-[3px] border-r-[3px] border-primary/60 md:block"
+                  onPointerDown={(e) => startResize(place.type, e)}
+                />
+              )}
+            </section>
+          ))}
+          {editing && missing.length > 0 && (
+            <section className="te-widget flex min-h-32 flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed border-primary/30 bg-white/40 p-4" style={{ '--w': 1, '--h': 1 } as CSSProperties} data-testid="widget-add">
+              <span className="flex items-center gap-1 text-sm font-semibold text-muted">
+                <Plus size={16} /> 위젯 추가
+              </span>
+              <span className="flex flex-wrap justify-center gap-1.5">
+                {missing.map((t) => (
+                  <button key={t} type="button" title={WIDGETS[t].desc} className="rounded-chip border border-primary/30 bg-white/80 px-2 py-0.5 text-xs font-semibold text-primary hover:bg-white" onClick={() => setDraft((d) => (d ? addWidget(d, t) : d))}>
+                    + {WIDGETS[t].title}
+                  </button>
+                ))}
+              </span>
+            </section>
+          )}
+          {!editing && list.length === 0 && (
+            <section className="te-widget flex min-h-32 items-center justify-center rounded-card border-2 border-dashed border-primary/30 bg-white/40 p-4 text-sm text-muted" style={{ '--w': HOME_COLS, '--h': 1 } as CSSProperties}>
+              위젯이 없습니다 · 배치 편집에서 + 로 추가하세요
+            </section>
+          )}
+        </div>
+      )}
+      {editing && <HomeLayoutToast onReset={() => setDraft(DEFAULT_HOME.map((x) => ({ ...x })))} onCancel={() => setDraft(null)} onSave={save} />}
+    </div>
+  )
+}
+
+function HomeLayoutToast({ onReset, onCancel, onSave }: { onReset: () => void; onCancel: () => void; onSave: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onCancel])
+  const btn = 'rounded-control px-2.5 py-1 text-xs font-semibold'
+  return createPortal(
+    <div
+      role="dialog"
+      aria-label="Save home layout"
+      data-testid="home-layout-toast"
+      className="glass-strong fixed bottom-2 left-1/2 z-50 flex max-w-[calc(100vw-16px)] -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap rounded-full py-1 pl-4 pr-1.5 text-xs shadow-xl"
+    >
+      <span className="font-semibold">배치를 저장하겠습니까?</span>
+      <span title="제목 왼쪽 손잡이를 끌어 옮기고, 오른쪽 아래 모서리를 끌어 크기(칸 × 줄)를 바꿉니다. × 로 빼고, + 로 다시 넣습니다." className="text-muted">
+        <Info size={13} aria-label="도움말" />
+      </span>
+      <span className="flex items-center gap-1">
+        <button type="button" className={cx(btn, 'text-muted hover:bg-black/5')} onClick={onReset}>
+          기본 설정으로
+        </button>
+        <button type="button" className={cx(btn, 'border border-primary/30 bg-white/70 text-primary hover:bg-white')} onClick={onCancel}>
+          취소
+        </button>
+        <button type="button" className={cx(btn, 'bg-primary text-white hover:opacity-90')} onClick={onSave}>
+          저장
+        </button>
+      </span>
+    </div>,
+    document.body,
+  )
+}
+
+function useProjectChip() {
+  const { prefs } = useColorPrefs()
+  return (projects: GroupProject[], id: string | null, label = '') => {
     const p = projects.find((x) => x.id === id)
     const name = p ? displayName(p) : label ? `⚠ ${label}` : ''
     return name ? (
@@ -60,120 +279,156 @@ export function Home() {
       </span>
     ) : null
   }
-  const taskOf = (s: TimeSlot) => s.description.trim() || EMPTY_TASK_LABEL
+}
 
+const taskOf = (s: TimeSlot) => s.description.trim() || EMPTY_TASK_LABEL
+
+function TodayWidget({ d, clock }: { d: HomeData; clock: Date }) {
+  const projectChip = useProjectChip()
+  const now = doingNow(d.mySlots, currentSlot(clock).slot)
+  const work = d.mySlots.filter((s) => s.kind === 'work')
+  const totals = [...projectTotals(work)].sort((a, b) => b[1].hours - a[1].hours)
   return (
-    <div>
-      <p className="text-sm text-muted">{tr('Welcome back,')}</p>
-      <PageTitle>{tr('Home')}</PageTitle>
-      <ErrorNote error={data.error} />
-      {!data.data ? (
-        !data.error && <Loading />
-      ) : (
-        <div className="grid gap-4 md:grid-cols-3">
-          <Widget title="오늘 내 업무" testId="widget-today" link={{ to: `/work?date=${today}`, label: 'Daily Log' }}>
-            {(() => {
-              const { projects, mySlots } = data.data
-              const now = doingNow(mySlots, nowSlot)
-              const work = mySlots.filter((s) => s.kind === 'work')
-              const totals = [...projectTotals(work)].sort((a, b) => b[1].hours - a[1].hours)
-              return (
-                <>
-                  {now ? (
-                    <div className="rounded-control bg-white/80 px-3 py-2" data-testid="today-now">
-                      <div className="text-[11px] font-semibold text-muted">지금 · {slotToTime(now.since)}부터</div>
-                      <div className="font-semibold">{taskOf(now.slot)}</div>
-                      <div className="mt-1">{projectChip(projects, now.slot.group_project_id, now.slot.label)}</div>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-muted">아직 오늘 기록이 없습니다.</p>
-                  )}
-                  <div className="mt-3 text-sm">
-                    오늘 기록 <b data-testid="today-hours">{work.length * SLOT_HOURS}h</b>
-                  </div>
-                  <ul className="mt-1 space-y-1">
-                    {totals.map(([id, t]) => (
-                      <li key={id} className="flex items-center gap-2 text-xs">
-                        {projectChip(projects, id)}
-                        <span className="ml-auto font-mono">{t.hours}h</span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )
-            })()}
-          </Widget>
-
-          <Widget title="팀 Doing" testId="widget-team" link={{ to: `/work/kanban?date=${today}`, label: 'Daily Kanban' }}>
-            {data.data.team.length === 0 ? (
-              <p className="text-sm text-muted">볼 수 있는 팀원이 없습니다 (조직도의 보기 권한을 따릅니다).</p>
-            ) : (
-              <ul className="space-y-2">
-                {data.data.team.map((p, k) => {
-                  const now = doingNow(data.data!.teamSlots[k], nowSlot)
-                  const ago = now ? Math.max(0, nowMin - now.lastEnd * 30) : null
-                  const stale = ago === null || ago > STALE_MINUTES
-                  return (
-                    <li key={p.id} data-testid="team-doing" data-person={p.name} data-stale={stale || undefined} className={cx('rounded-control bg-white/80 px-3 py-2 text-sm', stale && 'opacity-60')}>
-                      <div className="flex items-center gap-2">
-                        <b>{p.name}</b>
-                        <span className="ml-auto text-[11px] text-muted">
-                          {now ? `${slotToTime(now.since)}부터 · 마지막 기록 ${ago! < 60 ? `${ago}분` : `${Math.floor(ago! / 60)}시간 ${ago! % 60}분`} 전` : '오늘 기록 없음'}
-                        </span>
-                      </div>
-                      {now && (
-                        <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
-                          <span className="truncate">{taskOf(now.slot)}</span>
-                          {projectChip(data.data!.projects, now.slot.group_project_id, now.slot.label)}
-                        </div>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </Widget>
-
-          <Widget title="오래 머문 카드" testId="widget-stuck" link={{ to: `/work/kanban?date=${today}`, label: 'Daily Kanban' }}>
-            {(() => {
-              const stuck = stuckCards(data.data.myCards, today, (iso) => todayLocal(new Date(iso)))
-              return stuck.length === 0 ? (
-                <p className="text-sm text-muted">7일 넘게 DoneCheck · Done으로 가지 않은 카드가 없습니다.</p>
-              ) : (
-                <ul className="space-y-1.5">
-                  {stuck.slice(0, 8).map(({ card, days }) => (
-                    <li key={card.id} data-testid="stuck-card" data-title={card.description || EMPTY_TASK_LABEL} className="rounded-control bg-white/80 px-3 py-1.5 text-sm">
-                      <div className="flex items-center gap-2">
-                        <span className="min-w-0 flex-1 truncate font-semibold">{card.description || EMPTY_TASK_LABEL}</span>
-                        <b className="shrink-0 text-xs text-[#c2410c]">{days}일째</b>
-                      </div>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted">
-                        {projectChip(data.data!.projects, card.group_project_id, card.label)}
-                        <span className="rounded-chip bg-black/[0.06] px-1">{KANBAN_LABEL[card.status]}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )
-            })()}
-          </Widget>
+    <>
+      {now ? (
+        <div className="rounded-control bg-white/80 px-3 py-2" data-testid="today-now">
+          <div className="text-[11px] font-semibold text-muted">지금 · {slotToTime(now.since)}부터</div>
+          <div className="font-semibold">{taskOf(now.slot)}</div>
+          <div className="mt-1">{projectChip(d.projects, now.slot.group_project_id, now.slot.label)}</div>
         </div>
+      ) : (
+        <p className="text-sm text-muted">아직 오늘 기록이 없습니다.</p>
       )}
-    </div>
+      <div className="mt-3 text-sm">
+        오늘 기록 <b data-testid="today-hours">{work.length * SLOT_HOURS}h</b>
+      </div>
+      <ul className="mt-1 space-y-1">
+        {totals.map(([id, t]) => (
+          <li key={id} className="flex items-center gap-2 text-xs">
+            {projectChip(d.projects, id)}
+            <span className="ml-auto font-mono">{t.hours}h</span>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 
-function Widget({ title, testId, link, children }: { title: string; testId: string; link: { to: string; label: string }; children: ReactNode }) {
+function TeamWidget({ d, clock }: { d: HomeData; clock: Date }) {
+  const projectChip = useProjectChip()
+  const nowSlot = currentSlot(clock).slot
+  const nowMin = clock.getHours() * 60 + clock.getMinutes()
+  if (d.team.length === 0) return <p className="text-sm text-muted">볼 수 있는 팀원이 없습니다 (조직도의 보기 권한을 따릅니다).</p>
   return (
-    <Card
-      title={title}
-      action={
-        <Link to={link.to} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
-          {link.label} <ArrowRight size={12} />
-        </Link>
-      }
-    >
-      <div data-testid={testId}>{children}</div>
-    </Card>
+    <ul className="space-y-2">
+      {d.team.map((p, k) => {
+        const now = doingNow(d.teamSlots[k], nowSlot)
+        const ago = now ? Math.max(0, nowMin - now.lastEnd * 30) : null
+        const stale = ago === null || ago > STALE_MINUTES
+        return (
+          <li key={p.id} data-testid="team-doing" data-person={p.name} data-stale={stale || undefined} className={cx('rounded-control bg-white/80 px-3 py-2 text-sm', stale && 'opacity-60')}>
+            <div className="flex items-center gap-2">
+              <b>{p.name}</b>
+              <span className="ml-auto text-[11px] text-muted">
+                {now ? `${slotToTime(now.since)}부터 · 마지막 기록 ${ago! < 60 ? `${ago}분` : `${Math.floor(ago! / 60)}시간 ${ago! % 60}분`} 전` : '오늘 기록 없음'}
+              </span>
+            </div>
+            {now && (
+              <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                <span className="truncate">{taskOf(now.slot)}</span>
+                {projectChip(d.projects, now.slot.group_project_id, now.slot.label)}
+              </div>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+const PERIODS: { value: WorkPeriod; label: string }[] = [
+  { value: 'week', label: '이번 주' },
+  { value: 'month', label: '이번 달' },
+  { value: 'all', label: '전체' },
+]
+
+/** 업무 기록: my cards open in the period, the ones that took the most days first, with the hours logged in it */
+function WorkLogWidget({ d, today }: { d: HomeData; today: string }) {
+  const { store } = useStore()
+  const user = useUser()
+  const projectChip = useProjectChip()
+  const [period, setPeriod] = useState<WorkPeriod>('week')
+  const local = (iso: string) => todayLocal(new Date(iso))
+  const first = d.myCards.map((c) => local(c.created_at)).sort()[0] ?? today
+  const from = period === 'all' ? first : periodStart(period, today)
+  const slots = useAsync(() => store.listSlots(user.id, from, today), [store, user.id, from, today])
+  const rows = slots.data ? workRecords(d.myCards, slots.data, period, today, local) : null
+  return (
+    <>
+      <div role="group" aria-label="Work period" className="mb-2 inline-flex rounded-control bg-black/[0.05] p-0.5 text-xs">
+        {PERIODS.map((p) => (
+          <button key={p.value} type="button" aria-pressed={period === p.value} className={cx('rounded-[8px] px-2 py-0.5 font-semibold', period === p.value ? 'bg-white text-primary shadow-sm' : 'text-muted')} onClick={() => setPeriod(p.value)}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      {!rows ? (
+        <Loading />
+      ) : rows.length === 0 ? (
+        <p className="text-sm text-muted">이 기간에 진행한 업무가 없습니다.</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {rows.map(({ card, days, hours, done }) => (
+            <li key={card.id} data-testid="work-record" data-title={card.description || EMPTY_TASK_LABEL} data-days={days} className="rounded-control bg-white/80 px-3 py-1.5 text-sm">
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate font-semibold">{card.description || EMPTY_TASK_LABEL}</span>
+                <b className={cx('shrink-0 text-xs', done ? 'text-muted' : days > 7 && 'text-[#c2410c]')}>{done ? `${days}일 걸림` : `${days}일째`}</b>
+              </div>
+              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted">
+                {projectChip(d.projects, card.group_project_id, card.label)}
+                <span className="rounded-chip bg-black/[0.06] px-1">{KANBAN_LABEL[card.status]}</span>
+                <span className="ml-auto font-mono" data-testid="work-record-hours">
+                  {hours}h
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
+
+/** 휴가: mine and the people checked in Team → Leave, from today for two weeks */
+function LeaveWidget({ d, today }: { d: HomeData; today: string }) {
+  const { store } = useStore()
+  const user = useUser()
+  const { prefs } = useColorPrefs()
+  const ids = [user.id, ...prefs.leaveTeam.filter((id) => id !== user.id)]
+  const to = addDays(today, LEAVE_DAYS - 1)
+  const q = useAsync(() => store.listTeamLeave(ids, today, to), [store, ids.join(','), today, to])
+  const nameOf = (id: string) => (id === user.id ? '나' : (d.profiles.find((p) => p.id === id)?.name ?? ''))
+  const when = (from: string, until: string) => {
+    const a = from < today ? today : from
+    const f = (x: string) => (x === today ? '오늘' : x.slice(5).replace('-', '/'))
+    return a === until ? f(a) : `${f(a)}–${f(until)}`
+  }
+  if (!q.data) return q.error ? <ErrorNote error={q.error} /> : <Loading />
+  return (
+    <>
+      {q.data.length === 0 ? (
+        <p className="text-sm text-muted">앞으로 2주 동안 휴가가 없습니다{prefs.leaveTeam.length ? '' : ' (팀원은 Team → Leave에서 체크하면 함께 나옵니다)'}.</p>
+      ) : (
+        <ul className="space-y-1">
+          {q.data.map((l) => (
+            <li key={l.id} data-testid="leave-row" data-person={l.user_id} className="flex items-center gap-2 rounded-control bg-white/80 px-3 py-1.5 text-sm">
+              <span className="w-24 shrink-0 font-mono text-xs">{when(l.start_date, l.end_date)}</span>
+              <b className="min-w-0 truncate">{nameOf(l.user_id)}</b>
+              <span className="ml-auto shrink-0 text-xs text-muted">{LEAVE_LABEL[l.leave_type]}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   )
 }

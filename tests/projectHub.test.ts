@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { KanbanCard } from '../src/domain/kanban'
-import { doingNow, hoursByPerson, hoursByWeek, projectTotals, stuckCards } from '../src/domain/projectHub'
+import { doingNow, hoursByPerson, hoursByWeek, periodStart, projectTotals, stuckCards, workRecords } from '../src/domain/projectHub'
 import type { TimeSlot } from '../src/domain/types'
 
 const slot = (user_id: string, work_date: string, slot_index: number, p: Partial<TimeSlot> = {}): TimeSlot => ({
@@ -67,6 +67,36 @@ describe('stuckCards: more than 7 days without DoneCheck / Done', () => {
     ]
     const out = stuckCards(rows, '2026-11-28')
     expect(out.map((x) => [x.card.group_project_id, x.days])).toEqual([['p1', 28]])
+  })
+})
+
+describe('workRecords (Home 업무 기록): open in the period, most days first, hours in the period', () => {
+  const rows = [
+    card('a', { created_at: '2026-11-01T09:00:00Z' }), // p1 · since 11-01, still open
+    card('b', { group_project_id: 'p2', created_at: '2026-11-24T09:00:00Z' }), // p2 · since 11-24 (this week)
+    card('c', { group_project_id: 'p3', status: 'done', created_at: '2026-11-03T09:00:00Z', done_at: '2026-11-10T09:00:00Z' }), // done 11-10
+  ]
+  const slots = [slot('u1', '2026-11-25', 18), slot('u1', '2026-11-26', 18), slot('u1', '2026-11-26', 19, { group_project_id: 'p2' }), slot('u1', '2026-11-05', 18, { group_project_id: 'p3' })]
+  it('periods start on Monday, the 1st, or never', () => {
+    expect(periodStart('week', '2026-11-28')).toBe('2026-11-23')
+    expect(periodStart('month', '2026-11-28')).toBe('2026-11-01')
+    expect(periodStart('all', '2026-11-28')).toBe('0000-01-01')
+  })
+  it('this week: no 7-day minimum, the oldest open card on top, done before the week left out', () => {
+    const out = workRecords(rows, slots, 'week', '2026-11-28')
+    expect(out.map((x) => [x.card.group_project_id, x.days, x.hours, x.done])).toEqual([
+      ['p1', 28, 1, false],
+      ['p2', 5, 0.5, false],
+    ])
+  })
+  it('this month: a card done in the month counts the days it took', () => {
+    const out = workRecords(rows, slots, 'month', '2026-11-28')
+    expect(out.map((x) => [x.card.group_project_id, x.days, x.done])).toEqual([
+      ['p1', 28, false],
+      ['p3', 8, true],
+      ['p2', 5, false],
+    ])
+    expect(out.find((x) => x.card.group_project_id === 'p3')!.hours).toBe(0.5)
   })
 })
 

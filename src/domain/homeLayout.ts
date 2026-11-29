@@ -1,0 +1,63 @@
+// Home widgets (2026-11-29): a bento grid like the first Home design. Each person chooses which
+// widgets show, in which order and how big (columns × rows); saved in profiles.preferences.home.
+
+export type WidgetType = 'today' | 'team' | 'worklog' | 'leave'
+
+export interface WidgetPlace {
+  type: WidgetType
+  /** width in grid columns (1…HOME_COLS) */
+  w: number
+  /** height in grid rows (1…HOME_ROWS_MAX) */
+  h: number
+}
+
+export const HOME_COLS = 4
+export const HOME_ROWS_MAX = 4
+
+export const WIDGETS: Record<WidgetType, { title: string; desc: string; w: number; h: number }> = {
+  today: { title: '오늘 내 업무', desc: '지금 하는 일과 오늘 기록한 시간', w: 1, h: 2 },
+  team: { title: '팀 진행 업무', desc: '볼 수 있는 팀원이 지금 하는 일', w: 1, h: 2 },
+  worklog: { title: '업무 기록', desc: '기간 안에 오래 걸린 일부터 (n일째)', w: 2, h: 2 },
+  leave: { title: '휴가', desc: '나와 Leave에서 체크한 팀원의 앞으로 2주 휴가', w: 2, h: 1 },
+}
+
+export const WIDGET_TYPES = Object.keys(WIDGETS) as WidgetType[]
+
+export const DEFAULT_HOME: WidgetPlace[] = (['today', 'team', 'worklog', 'leave'] as const).map((type) => ({ type, w: WIDGETS[type].w, h: WIDGETS[type].h }))
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(v)))
+const isType = (v: unknown): v is WidgetType => typeof v === 'string' && v in WIDGETS
+
+/** the saved layout; nothing saved yet → the default four (an empty list stays empty) */
+export function readHome(raw: unknown): WidgetPlace[] {
+  if (!Array.isArray(raw)) return DEFAULT_HOME.map((x) => ({ ...x }))
+  const out: WidgetPlace[] = []
+  for (const item of raw) {
+    const x = (item ?? {}) as Record<string, unknown>
+    if (!isType(x.type) || out.some((o) => o.type === x.type)) continue
+    const w = typeof x.w === 'number' ? x.w : WIDGETS[x.type].w
+    const h = typeof x.h === 'number' ? x.h : WIDGETS[x.type].h
+    out.push({ type: x.type, w: clamp(w, 1, HOME_COLS), h: clamp(h, 1, HOME_ROWS_MAX) })
+  }
+  return out
+}
+
+/** widgets not on the page yet (what the + slot offers) */
+export const missingWidgets = (list: WidgetPlace[]): WidgetType[] => WIDGET_TYPES.filter((t) => !list.some((x) => x.type === t))
+
+export const addWidget = (list: WidgetPlace[], type: WidgetType): WidgetPlace[] =>
+  list.some((x) => x.type === type) ? list : [...list, { type, w: WIDGETS[type].w, h: WIDGETS[type].h }]
+
+export const removeWidget = (list: WidgetPlace[], type: WidgetType): WidgetPlace[] => list.filter((x) => x.type !== type)
+
+export const resizeWidget = (list: WidgetPlace[], type: WidgetType, w: number, h: number): WidgetPlace[] =>
+  list.map((x) => (x.type === type ? { ...x, w: clamp(w, 1, HOME_COLS), h: clamp(h, 1, HOME_ROWS_MAX) } : x))
+
+/** put a widget at another place in the order (the grid fills row by row) */
+export function moveWidget(list: WidgetPlace[], type: WidgetType, to: number): WidgetPlace[] {
+  const from = list.findIndex((x) => x.type === type)
+  if (from < 0) return list
+  const next = list.filter((x) => x.type !== type)
+  next.splice(clamp(to, 0, next.length), 0, list[from])
+  return next
+}

@@ -8,6 +8,7 @@ import { readRects, type PanelRects } from '../lib/layout'
 import { readQuickSlots, type QuickSlots } from '../domain/quickTasks'
 import { PANEL_OPACITY_DEFAULT, PANEL_OPACITY_MIN } from '../lib/panelOpacity'
 import { readColorPrefs, type ColorPrefs } from '../pages/timesheets/colors'
+import { readHome, type WidgetPlace } from '../domain/homeLayout'
 
 export interface GridPrefs {
   timeWidth: number
@@ -64,6 +65,10 @@ export interface Prefs extends ColorPrefs {
   teamView: string[]
   /** Daily Kanban: the people whose cards show on your board too, in check order */
   kanbanTeam: string[]
+  /** Team → Leave (and the Home 휴가 widget): the people whose leave shows next to yours, in check order */
+  leaveTeam: string[]
+  /** Home widgets: which, in what order, how big (columns × rows) */
+  home: WidgetPlace[]
   /** Daily Kanban: width of the Doing column in px (drag the line between Doing and the other columns) */
   kanbanDoingWidth: number
   /** admins only: show the test accounts (@teamembedded.test) in people lists */
@@ -144,6 +149,8 @@ export function readPrefs(preferences: Profile['preferences']): Prefs {
     quickSlots: readQuickSlots(p.quickSlots),
     teamView: ids(p.teamView),
     kanbanTeam: ids(p.kanbanTeam),
+    leaveTeam: ids(p.leaveTeam),
+    home: readHome(p.home),
     kanbanDoingWidth: num(p.kanbanDoingWidth, DOING_WIDTH.min, DOING_WIDTH.max, DOING_WIDTH.default),
     showTestData: p.showTestData === true,
   }
