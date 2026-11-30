@@ -34,7 +34,9 @@ const PURPLE = 'rgb(144, 101, 176)'
   // fresh demo data has no RND rows: add two fictional ones (admin form)
   for (const name of ['2045--Compact Work Lamp', '2046--Trail Beacon Mini']) {
     await page.getByLabel('New project name').fill(name)
-    await page.getByRole('button', { name: '추가', exact: true }).click()
+    await page.getByRole('button', { name: '추가', exact: true }).first().click()
+    // since 2026-11-30 추가 asks who the project is for (admins: 전체 by default)
+    await page.getByRole('dialog', { name: '하위 조직에도 반영할까요?' }).getByRole('button', { name: '추가' }).click()
     await page.locator('tbody tr', { hasText: name }).waitFor()
   }
   await page.getByTestId('group-project').waitFor()

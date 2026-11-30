@@ -37,7 +37,7 @@ async function master(file, names) {
   const rows = (pg = page) =>
     pg.evaluate(() =>
       [...document.querySelectorAll('table:not([aria-label="Type list"]) tbody tr')]
-        .filter((tr) => !tr.dataset.testid)
+        .filter((tr) => !tr.dataset.testid || tr.dataset.testid === 'project-row')
         .map((tr) => {
           const td = tr.querySelectorAll('td')
           return { no: td[1].innerText.trim(), name: td[2].innerText.trim().split('\n')[0], sheet: td[2].innerText.includes('시트 이름') }

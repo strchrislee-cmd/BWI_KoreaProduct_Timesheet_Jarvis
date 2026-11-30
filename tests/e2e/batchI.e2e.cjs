@@ -39,8 +39,9 @@ const LEAVE = '00.Timelog--Leave(휴가 및 휴무)'
 
   await page.goto(BASE + '/timesheets/projects?date=2026-11-16')
   await page.getByTestId('admin-lock-note').waitFor()
-  expect((await page.getByLabel('New project name').count()) === 0 && (await page.getByLabel(/^Rename /).count()) === 0 && (await page.getByLabel(/^Remove 0/).count()) === 0,
-    'L1: no add / rename / remove controls; a lock note says the list is an admin setting')
+  // since 2026-11-30 everyone adds projects (나만 · 하위 조직); the shared (전체) list stays an admin setting
+  expect((await page.getByLabel('New project name').count()) === 1 && (await page.getByLabel(/^Rename /).count()) === 0 && (await page.getByLabel(/^Remove 0/).count()) === 0,
+    'L1: adds projects (적용범위 0020) but no rename / remove of the shared list; a lock note explains it')
   expect((await page.getByLabel('Project list file').count()) === 0, 'L1 cannot load a project list (can still save one)')
   const leaveRow = page.locator('tbody tr', { hasText: LEAVE })
   expect((await leaveRow.getByLabel('Remove alias 휴가').count()) === 0 && (await leaveRow.locator('[aria-label="관리자 설정"]').count()) === 1, 'team alias 휴가 shows a lock and cannot be removed')

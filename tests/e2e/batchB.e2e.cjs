@@ -46,21 +46,26 @@ const expect = (cond, msg) => {
 
   // ═══ B5 — Project mapping: add, color, hide, restore, delete ═══
   const nameInput = page.getByLabel('New project name')
+  // since 2026-11-30 추가 first asks who the project is for (admins: 전체 by default)
+  const addAsk = async () => {
+    await page.getByRole('button', { name: '추가', exact: true }).first().click()
+    await page.getByRole('dialog', { name: '하위 조직에도 반영할까요?' }).getByRole('button', { name: '추가' }).click()
+  }
   await nameInput.fill('  2045--Compact   Work Lamp ')
-  await page.getByRole('button', { name: '추가', exact: true }).click()
+  await addAsk()
   await page.getByRole('status').filter({ hasText: '2045--Compact Work Lamp' }).waitFor()
   const manualRow = page.locator('tr', { hasText: '2045--Compact Work Lamp' })
   expect((await manualRow.getByText('직접 추가').isVisible()) && (await manualRow.getByText('Active').isVisible()), 'B5 admin adds a project by hand (name tidied, "직접 추가")')
 
   await page.getByLabel('New project kind').selectOption('timelog')
   await nameInput.fill('Safety Audit')
-  await page.getByRole('button', { name: '추가', exact: true }).click()
+  await addAsk()
   await page.locator('tr', { hasText: '00.Timelog--Safety Audit' }).waitFor()
   ok('B5 Timelog rows get the "00.Timelog--" prefix')
 
   await page.getByLabel('New project kind').selectOption('project')
   await nameInput.fill('2045--compact work lamp')
-  await page.getByRole('button', { name: '추가', exact: true }).click()
+  await addAsk()
   await page.getByRole('alert').filter({ hasText: '이미 있는 프로젝트' }).waitFor()
   ok('B5 duplicate names are refused')
   await nameInput.fill('')
@@ -97,7 +102,7 @@ const expect = (cond, msg) => {
   )
 
   // hide a master project, check it is gone from the dropdown, restore it
-  // rows sit under 대분류 header rows (group-project = PROJECT RND); cells: color, No, name, aliases, status
+  // rows sit under 대분류 header rows (group-project = PROJECT RND); cells: color, No, name, aliases, status, 적용범위 (the deletion history table below has rows too)
   const masterName = await page.evaluate(() => {
     let group = ''
     for (const tr of document.querySelectorAll('tbody tr')) {
@@ -107,8 +112,9 @@ const expect = (cond, msg) => {
     }
   })
   await page.getByLabel(`Remove ${masterName}`).click()
-  await page.getByRole('status').filter({ hasText: '숨김' }).waitFor()
-  expect(!(await page.locator('tr', { hasText: masterName }).count()), `B5 master project "${masterName}" hidden right away (no confirm, restorable)`)
+  await page.getByRole('dialog', { name: '프로젝트 삭제' }).getByRole('button', { name: '삭제' }).click()
+  await page.getByRole('status').filter({ hasText: '삭제됨' }).waitFor()
+  expect(!(await page.locator('[data-testid=project-row]', { hasText: masterName }).count()), `B5 master project "${masterName}" deleted = hidden (asked first since 2026-11-30, restorable)`)
   await page.goto(BASE + '/timesheets?date=2026-11-16')
   await cell(17, 'category').click()
   await page.keyboard.press('Enter')
@@ -116,24 +122,26 @@ const expect = (cond, msg) => {
   await page.keyboard.press('Escape')
   await page.goto(BASE + '/timesheets/projects?date=2026-11-16')
   await page.getByRole('button', { name: /숨긴 항목 보기 \(1\)/ }).click()
-  const hiddenRow = page.locator('tr', { hasText: masterName })
+  const hiddenRow = page.locator('[data-testid=project-row]', { hasText: masterName })
   expect(await hiddenRow.getByText('숨김').isVisible(), 'B5 "숨긴 항목 보기" lists the hidden project')
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'b_06_projects_hidden.png') })
   await page.getByLabel(`Restore ${masterName}`).click()
   await page.getByRole('status').filter({ hasText: '되돌림' }).waitFor()
-  expect(await page.locator('tr', { hasText: masterName }).getByText('Active').isVisible(), 'B5 restore brings it back')
+  expect(await page.locator('[data-testid=project-row]', { hasText: masterName }).getByText('Active').isVisible(), 'B5 restore brings it back')
 
-  // manual + unused → confirm → deleted; manual + used → hidden
+  // since 2026-11-30 deleting always hides (restorable) and is kept in the deletion history
   await page.getByLabel('Remove 00.Timelog--Safety Audit').click()
   const confirm = page.getByRole('dialog', { name: '프로젝트 삭제' })
-  expect(await confirm.getByText('완전히 삭제').isVisible(), 'B5 deleting a hand-added project asks first')
+  expect(await confirm.getByText('삭제 이력').isVisible(), 'B5 deleting a hand-added project asks first (deletion history, restorable)')
   await confirm.getByRole('button', { name: '삭제' }).click()
   await page.getByRole('status').filter({ hasText: '삭제됨' }).waitFor()
-  expect(!(await page.locator('tr', { hasText: 'Safety Audit' }).count()), 'B5 unused hand-added project is deleted')
+  await page.getByTestId('deletion-row').filter({ hasText: 'Safety Audit' }).waitFor()
+  // 숨긴 항목 보기 is still on from above: the row stays, marked 숨김 (restorable)
+  expect((await page.locator('[data-testid=project-row]', { hasText: 'Safety Audit' }).getByText('숨김', { exact: true }).count()) === 1 && (await page.getByTestId('deletion-row').filter({ hasText: 'Safety Audit' }).count()) === 1, 'B5 the hand-added project is hidden (숨김, restorable) and in the deletion history')
   await page.getByLabel('Remove 2045--Compact Work Lamp').click()
   await confirm.getByRole('button', { name: '삭제' }).click()
-  await page.getByRole('status').filter({ hasText: '숨김' }).waitFor()
-  ok('B5 hand-added project already used in a log is hidden instead')
+  await page.getByRole('status').filter({ hasText: '삭제됨' }).waitFor()
+  ok('B5 a hand-added project already used in a log is hidden the same way')
   await page.goto(BASE + '/timesheets?date=2026-11-16')
   await page.waitForFunction(() => document.querySelector('[data-cell="16:category"]')?.textContent.includes('2045'), null, { timeout: 5000 }).catch(() => {})
   const kept = await cell(16, 'category').innerText()
@@ -142,16 +150,17 @@ const expect = (cond, msg) => {
   // a master project hidden before a re-import stays hidden; a hand-added name in the new sheet merges without NEW
   await page.goto(BASE + '/timesheets/projects?date=2026-11-16')
   await page.getByLabel(`Remove ${masterName}`).click()
-  await page.getByRole('status').filter({ hasText: '숨김' }).waitFor()
+  await page.getByRole('dialog', { name: '프로젝트 삭제' }).getByRole('button', { name: '삭제' }).click()
+  await page.getByRole('status').filter({ hasText: '삭제됨' }).waitFor()
   await nameInput.fill('2071--Marine Flood Light')
-  await page.getByRole('button', { name: '추가', exact: true }).click()
+  await addAsk()
   await page.locator('tr', { hasText: '2071--Marine Flood Light' }).getByText('직접 추가').waitFor()
   await page.setInputFiles('input[aria-label="Master sheet file"]', path.join(E, 'master_v2.xlsx'))
   await page.getByRole('button', { name: 'Apply import' }).click()
   await page.getByRole('status').filter({ hasText: 'Imported' }).waitFor()
   expect((await page.getByTestId('new-count').innerText()) === '0', 'B5 re-import: the hand-added 2071 merges without NEW')
   expect(!(await page.locator('tr', { hasText: '2071--Marine Flood Light' }).getByText('직접 추가').count()), 'B5 merged row is now a master row')
-  expect(!(await page.locator('tr', { hasText: masterName }).count()), 'B5 hidden master project stays hidden after re-import')
+  expect(!(await page.locator('[data-testid=project-row]', { hasText: masterName }).count()), 'B5 hidden master project stays hidden after re-import')
 
   // ═══ B1 / B7 — no color dot in the cell, no gray hint for repeated tasks ═══
   await page.goto(BASE + '/timesheets?date=2026-11-16')

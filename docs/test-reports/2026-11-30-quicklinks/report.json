@@ -1,0 +1,167 @@
+{
+  "id": "quicklinks",
+  "title": "Home 퀵링크 (내 링크 · 팀 링크, 한 줄 추가, 허브에서 가져오기, … 수정 · 히스토리 메모)",
+  "suite": "tests/e2e/quicklinks.e2e.cjs",
+  "request": "홈판에 Quicklink: 프로젝트 허브에 추가한 내용을 불러오고, 주소를 따로 링크로 만들어 퀵링크로. 한 줄로 만들고 카드 형식(이름, 작은 글자로 설명). 우측 … 으로 링크 수정, 카드에 히스토리(우선 생성일, 나중에 메모로 추가). (결정) 나만 보는 내 링크 + 같은 Org Chart 팀과 공유하는 팀 링크(고치기·지우기는 만든 사람과 admin), 허브 링크는 복사, 날짜와 함께 쌓이는 메모, 위젯 하나에 탭 내 링크 / 팀 링크.",
+  "criteria": [
+    "홈 기본 위젯에 퀵링크(2×2). 위쪽 탭 내 링크 / 팀 링크(Org Chart 팀 이름).",
+    "한 줄로 추가: \"이름 주소 설명\" → 카드(굵은 이름, 작은 글씨 설명), 주소만 넣으면 사이트 이름이 이름. 주소가 없으면 안내. 카드를 누르면 새 탭으로 열림.",
+    "… → 링크 상세: 이름 · 설명 · 주소 수정(만든 사람; 팀 링크는 admin도), 히스토리(만든 날 · 만든 사람, 날짜와 함께 쌓이는 메모, 메모 지우기), 삭제.",
+    "허브에서: 프로젝트 허브에 추가한 링크를 골라 복사(설명 = 프로젝트 이름, 히스토리에 \"프로젝트 허브에서 가져옴\").",
+    "팀 링크: 같은 팀 사람에게 보이고, 만든 사람이 아니면(관리자 제외) 읽기 전용 + 메모만. 팀이 없으면 안내."
+  ],
+  "date": "2026-11-30",
+  "commit": "db2497f",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×1000, 데모 모드, 가상의 이름과 주소(example.com)"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "홈 기본 위젯에 퀵링크 · 탭 내 링크 / 팀 링크",
+      "expected": "위젯 목록 끝에 'quicklinks 2×2', 탭 '내 링크 0 / 팀 링크 0'",
+      "actual": "[today 1×2, team 1×2, worklog 2×2, leave 2×1, quicklinks 2×2] · 탭 [내 링크 0 / 팀 링크 0]",
+      "how": "data-widget, role=tab",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 2,
+      "name": "한 줄로 추가 → 카드 (굵은 이름 · 작은 설명), 누르면 새 탭",
+      "expected": "카드 'Atlas Sharepoint' / '아틀라스 개발을 위한 프로젝트 전체폴더', 링크 새 탭(noopener) · 주소만 → 이름 'example.com' · 주소 없으면 '주소(https://…)를 넣어 주세요'",
+      "actual": "카드 'Atlas Sharepoint / 아틀라스 개발을 위한 프로젝트 전체폴더', _blank noopener noreferrer · 두 번째 '1개' · 안내 '주소(https://…)를 넣어 주세요'",
+      "how": "한 줄 입력 → Add quick link, quick-card 글자와 링크",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 3,
+      "name": "… → 링크 수정 · 히스토리(만든 날, 날짜와 함께 쌓이는 메모, 지우기)",
+      "expected": "설명 저장됨 · 히스토리 ['YYYY-MM-DD hh:mm 만듦 · Demo User', 'YYYY-MM-DD hh:mm Demo User: 폴더 구조가 바뀜 (설계 → 개발)'] (지운 메모 없음)",
+      "actual": "[2026-11-30 02:13 만듦 · Demo User | 2026-11-30 02:13 Demo User: 폴더 구조가 바뀜 (설계 → 개발)]",
+      "how": "More → Link description → 저장, New memo → 추가 ×2, Remove memo",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 4,
+      "name": "고친 설명이 카드에",
+      "expected": "'아틀라스 설계 · 개발 전체 폴더'",
+      "actual": "아틀라스 설계 · 개발 전체 폴더",
+      "how": "quick-card 둘째 줄",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 5,
+      "name": "허브에서: 프로젝트 허브의 링크를 골라 복사",
+      "expected": "'공통 사양서 폴더 · (프로젝트 이름)' → 가져오기 → 가져옴",
+      "actual": "'공통 사양서 폴더 일반업무(Mail발송, 미팅조율, 리소스정리, 개발 등)' → 가져옴",
+      "how": "허브에서 → hub-link → 가져오기",
+      "pass": true,
+      "shot": 3
+    },
+    {
+      "n": 6,
+      "name": "가져온 카드: 설명은 프로젝트 이름, 히스토리에 \"프로젝트 허브에서 가져옴\"",
+      "expected": "카드 설명 = 그 프로젝트 이름, 히스토리 '… 만듦 · Demo User · 프로젝트 허브에서 가져옴'",
+      "actual": "'공통 사양서 폴더 일반업무(Mail발송, 미팅조율, 리소스정리, 개발 등)' · '2026-11-30 02:13 만듦 · Demo User · 프로젝트 허브에서 가져옴'",
+      "how": "quick-card, quick-history 첫 줄",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 7,
+      "name": "팀 링크: 같은 팀(설계팀) 것만, 팀 탭에서 추가하면 팀 링크",
+      "expected": "팀이 없을 때 'Org Chart에서 내 팀이 정해지면…' · 설계팀: '설계 체크 시트'(윤도현) + 새 '팀 회의록'(team 설계팀), 시험팀 링크는 안 보임",
+      "actual": "팀 없음 안내 true · 탭 '팀 링크 · 설계팀 2', 새 링크 team 설계팀, 시험팀 0",
+      "how": "팀 링크 탭, 데모 팀원 만들기(데모 사용자 = 설계팀), 한 줄 추가, quick_links.team",
+      "pass": true,
+      "shot": 4
+    },
+    {
+      "n": 8,
+      "name": "남이 만든 팀 링크: 읽기 전용(만든 사람 · 관리자만 고침), 메모는 남김",
+      "expected": "수정 칸 0 · 삭제 0 · '윤도현님이 만든 팀 링크 · 만든 사람과 관리자가 고칩니다' · 메모 추가됨",
+      "actual": "수정 칸 0 · 삭제 0 · 안내 true · 메모 true",
+      "how": "데모 레벨 L1 → 팀 링크 → More 설계 체크 시트",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 9,
+      "name": "관리자는 팀 링크도 고침 · 내 링크는 … → 삭제",
+      "expected": "관리자에게 수정 칸 있음 · example.com 카드 사라짐",
+      "actual": "수정 칸 1 · example.com 0개",
+      "how": "데모 레벨 admin, More → 삭제 (확인)",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 10,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 1000,
+      "caption": "홈 퀵링크: 한 줄로 추가한 카드 (이름 · 작은 글씨 설명)",
+      "marks": [
+        {
+          "n": 2,
+          "label": "카드"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 1000,
+      "caption": "… → 링크 상세: 이름 · 설명 · 주소 수정, 히스토리(만든 날 + 메모)",
+      "marks": [
+        {
+          "n": 3,
+          "label": "히스토리"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "file": "shot-03.jpg",
+      "width": 1440,
+      "height": 1000,
+      "caption": "허브에서: 프로젝트 페이지에 추가한 링크를 퀵링크로 가져오기",
+      "marks": [
+        {
+          "n": 5,
+          "label": "가져옴"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "file": "shot-04.jpg",
+      "width": 1440,
+      "height": 1000,
+      "caption": "팀 링크 탭: 같은 Org Chart 팀(설계팀)과 함께 쓰는 링크",
+      "marks": [
+        {
+          "n": 7,
+          "label": "팀 링크 · 설계팀"
+        }
+      ]
+    }
+  ],
+  "passed": 10,
+  "total": 10
+}
