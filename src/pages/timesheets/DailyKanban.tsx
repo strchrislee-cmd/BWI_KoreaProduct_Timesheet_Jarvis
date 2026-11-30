@@ -96,7 +96,7 @@ export function DailyKanban() {
   const tr = useT()
   const { store } = useStore()
   const user = useUser()
-  const { date, engineer, projects, workTypes, profiles, visible } = useTimesheets()
+  const { date, engineer, projects, usableProjects, workTypes, profiles, visible } = useTimesheets()
   const { prefs, update } = useColorPrefs()
   const canEdit = engineer.id === user.id
   const q = useAsync(() => store.listKanban(engineer.id), [store, engineer.id])
@@ -864,7 +864,7 @@ export function DailyKanban() {
                     {status === 'backlog' && adding && (
                       <div className="mt-2 max-w-sm">
                         <AddCardForm
-                          projects={projects.filter(isSelectable)}
+                          projects={usableProjects.filter(isSelectable)}
                           types={selectableWorkTypes(types)}
                           onCancel={() => setAdding(false)}
                           onAdd={(task) =>

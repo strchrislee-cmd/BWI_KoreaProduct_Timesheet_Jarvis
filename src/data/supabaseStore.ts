@@ -29,11 +29,20 @@ import { BACKUP_TABLES, type Backup, type DataStore } from './store'
 import type { ProjectImportPlan } from '../domain/projectFile'
 import { defaultNonworkItems, nonworkNameProblem, sortNonwork, type NonworkItem } from '../domain/nonwork'
 import { idCodeProblem } from '../domain/taskIds'
+import type { ProjectDeletion, ProjectScope, ShareRequest } from '../domain/projectScope'
 
 type Result<T> = { data: T | null; error: { message: string } | null }
 
 /** manager / team arrive with migration 0013; until then a profile has neither */
 const withOrg = (p: Profile): Profile => ({ ...p, manager_id: p.manager_id ?? null, team: p.team ?? '', job_title: p.job_title ?? '' })
+
+/** a database function a later DB change adds (not run yet) */
+const missingFn = (res: Result<unknown>, name: string) =>
+  !!res.error && /could not find the function|does not exist/i.test(res.error.message) && res.error.message.includes(name)
+/** a table a later DB change adds (not run yet) */
+const missingTable = (res: Result<unknown>, name: string) =>
+  !!res.error && /does not exist|could not find the table|schema cache/i.test(res.error.message) && res.error.message.includes(name)
+const NEEDS_0020 = '이 기능은 DB 변경 0020(적용범위)을 실행한 뒤에 쓸 수 있습니다.'
 
 function must<T>(res: Result<T>): T {
   if (res.error) throw new Error(res.error.message)
@@ -121,9 +130,10 @@ export class SupabaseStore implements DataStore {
   }
 
   async listProjects() {
-    // owner_id comes with 0016 and id_code with 0019; before they are run, read without them
+    // owner_id comes with 0016, id_code with 0019 and scope with 0020; before they are run, read without them
     const read = async (extra: string) => (await this.sb.from('group_projects').select(`${PROJECT_COLUMNS}${extra}`)) as unknown as Result<GroupProject[]>
-    let res = await read(', owner_id, id_code')
+    let res = await read(', owner_id, id_code, scope, scope_owner, created_by')
+    if (res.error && /scope|created_by/.test(res.error.message)) res = await read(', owner_id, id_code')
     if (res.error && /id_code/.test(res.error.message)) res = await read(', owner_id')
     if (res.error && /owner_id/.test(res.error.message)) res = await read('')
     return must<GroupProject[]>(res)
@@ -132,7 +142,10 @@ export class SupabaseStore implements DataStore {
     const c = code.trim().toUpperCase()
     const problem = idCodeProblem(c, await this.listProjects(), projectId)
     if (problem) throw new Error(problem)
-    must(await this.sb.from('group_projects').update({ id_code: c }).eq('id', projectId))
+    // 0020: the owner of a project that is not everyone's changes it too (through the database function)
+    const res = await this.sb.rpc('set_project_id_code', { p_id: projectId, p_code: c })
+    if (missingFn(res, 'set_project_id_code')) must(await this.sb.from('group_projects').update({ id_code: c }).eq('id', projectId))
+    else must(res)
   }
   async listAliases() {
     return must<ProjectAlias[]>(await this.sb.from('project_aliases').select('id, group_project_id, alias, created_by, user_id'))
@@ -147,8 +160,16 @@ export class SupabaseStore implements DataStore {
   async deleteAlias(id: string) {
     must(await this.sb.from('project_aliases').delete().eq('id', id))
   }
-  async addProject(input: { name: string; code: string | null; kind: ProjectKind }) {
-    must(await this.sb.rpc('add_group_project', { p_name: input.name, p_code: input.code, p_kind: input.kind }))
+  async addProject(input: { name: string; code: string | null; kind: ProjectKind; scope?: ProjectScope }) {
+    const scope = input.scope ?? 'all'
+    const res = await this.sb.rpc('add_group_project', { p_name: input.name, p_code: input.code, p_kind: input.kind, p_scope: scope })
+    // before 0020: the old version (admins, for everyone)
+    if (missingFn(res, 'add_group_project')) {
+      if (scope !== 'all') throw new Error(NEEDS_0020)
+      must(await this.sb.rpc('add_group_project', { p_name: input.name, p_code: input.code, p_kind: input.kind }))
+      return
+    }
+    must(res)
   }
   async removeProject(id: string) {
     return must<'deleted' | 'hidden'>(await this.sb.rpc('remove_group_project', { p_id: id }))
@@ -156,6 +177,9 @@ export class SupabaseStore implements DataStore {
   async renameProject(id: string, name: string) {
     const clean = name.replace(/\s+/g, ' ').trim()
     if (!clean) throw new Error('project name is required')
+    // 0020: through the database function (the owner of a project that is not everyone's renames it too)
+    const res = await this.sb.rpc('rename_group_project', { p_id: id, p_name: clean })
+    if (!missingFn(res, 'rename_group_project')) return void must(res)
     const same = must<{ id: string }[]>(await this.sb.from('group_projects').select('id').eq('name_key', projectNameKey(clean)).neq('id', id))
     if (same.length) throw new Error(`이미 있는 프로젝트입니다: ${clean}`)
     must(await this.sb.from('group_projects').update({ name: clean }).eq('id', id))
@@ -173,7 +197,32 @@ export class SupabaseStore implements DataStore {
     for (const a of plan.aliasInserts) must(await this.sb.from('project_aliases').insert({ group_project_id: a.projectId, alias: a.alias, created_by }))
   }
   async restoreProject(id: string) {
-    must(await this.sb.from('group_projects').update({ hidden: false }).eq('id', id))
+    const res = await this.sb.rpc('restore_group_project', { p_id: id })
+    if (missingFn(res, 'restore_group_project')) must(await this.sb.from('group_projects').update({ hidden: false }).eq('id', id))
+    else must(res)
+  }
+  async setProjectScope(id: string, scope: ProjectScope) {
+    const res = await this.sb.rpc('set_project_scope', { p_id: id, p_scope: scope })
+    if (missingFn(res, 'set_project_scope')) throw new Error(NEEDS_0020)
+    must(res)
+  }
+  async listShareRequests() {
+    const res = await this.sb.from('project_share_requests').select('*').order('created_at', { ascending: false })
+    if (missingTable(res, 'project_share_requests')) return []
+    return must<ShareRequest[]>(res)
+  }
+  async requestProjectShare(projectId: string) {
+    const res = await this.sb.rpc('request_project_share', { p_id: projectId })
+    if (missingFn(res, 'request_project_share')) throw new Error(NEEDS_0020)
+    must(res)
+  }
+  async decideProjectShare(requestId: string, approve: boolean, toAll: boolean) {
+    must(await this.sb.rpc('decide_project_share', { p_id: requestId, p_approve: approve, p_all: toAll }))
+  }
+  async listProjectDeletions() {
+    const res = await this.sb.from('project_deletions').select('*').order('deleted_at', { ascending: false })
+    if (missingTable(res, 'project_deletions')) return []
+    return must<ProjectDeletion[]>(res)
   }
   async latestImport() {
     return must<MasterImport | null>(

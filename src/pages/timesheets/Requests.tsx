@@ -22,7 +22,7 @@ const EMPTY = (to = ''): NewRequest => ({ to_id: to, group_project_id: null, lab
 export function RequestsPage() {
   const { store } = useStore()
   const user = useUser()
-  const { profiles, projects, workTypes } = useTimesheets()
+  const { profiles, projects, usableProjects, workTypes } = useTimesheets()
   const [params] = useSearchParams()
   const [form, setForm] = useState<NewRequest>(() => EMPTY(params.get('to') ?? ''))
   const [note, setNote] = useState<string | null>(null)
@@ -130,7 +130,7 @@ export function RequestsPage() {
             <Field label="Project">
               <select aria-label="Request project" className="field" value={form.group_project_id ?? ''} onChange={(e) => setForm({ ...form, group_project_id: e.target.value || null })}>
                 <option value="">(없음)</option>
-                {projects.filter(isSelectable).map((p) => (
+                {usableProjects.filter(isSelectable).map((p) => (
                   <option key={p.id} value={p.id}>
                     {displayName(p)}
                   </option>

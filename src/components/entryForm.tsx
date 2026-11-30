@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useStore, useUser } from '../data/StoreContext'
 import { isSelectable, projectNumbers, sortProjects } from '../domain/projects'
+import { inScope } from '../domain/projectScope'
 import { timeToSlot } from '../domain/time'
 import type { TimeSlot, WorkType } from '../domain/types'
 import { selectableWorkTypes } from '../domain/workTypes'
@@ -18,7 +19,7 @@ export function useEntryForm(date: string) {
   const user = useUser()
   const data = useAsync(
     () =>
-      Promise.all([store.listProjects(), store.listAliases(), store.listSlots(user.id, date, date), store.getWorkDay(user.id, date), store.listWorkTypes(), store.listNonworkItems()]),
+      Promise.all([store.listProjects(), store.listAliases(), store.listSlots(user.id, date, date), store.getWorkDay(user.id, date), store.listWorkTypes(), store.listNonworkItems(), store.listProfiles()]),
     [store, user.id, date],
   )
   const lunch = useMemo(() => {
@@ -29,9 +30,9 @@ export function useEntryForm(date: string) {
 
   const ctxFor = (saved: TimeSlot[]): GridContext | null => {
     if (!data.data) return null
-    const [projects, aliases, , , workTypes, nonwork] = data.data
+    const [projects, aliases, , , workTypes, nonwork, people] = data.data
     return {
-      projects,
+      projects: projects.filter((p) => inScope(p, user.id, people)), // 적용범위 (0020)
       aliases: aliases.filter((a) => !a.user_id || a.user_id === user.id),
       byId: new Map(projects.map((p) => [p.id, p])),
       workTypes,
@@ -46,13 +47,13 @@ export function useEntryForm(date: string) {
 
   const groups = useMemo(() => {
     if (!data.data) return []
-    const projects = data.data[0]
+    const projects = data.data[0].filter((p) => inScope(p, user.id, data.data![6]))
     const numbers = projectNumbers(projects)
     const selectable = sortProjects(projects.filter(isSelectable))
     return (['project', 'timelog', 'local_section'] as const)
       .map((kind) => ({ label: KIND_LABEL[kind], items: selectable.filter((p) => p.kind === kind).map((p) => ({ text: displayName(p), no: numbers.get(p.id) })) }))
       .filter((g) => g.items.length)
-  }, [data.data])
+  }, [data.data, user.id])
 
   const nonworkNames = data.data ? data.data[5].map((x) => x.name) : []
   return { data, lunch, ctxFor, groups, nonwork: nonworkNames }

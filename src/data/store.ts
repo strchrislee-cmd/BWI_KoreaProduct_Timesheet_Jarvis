@@ -24,6 +24,7 @@ import type {
 } from '../domain/types'
 import type { ProjectImportPlan } from '../domain/projectFile'
 import type { NonworkItem } from '../domain/nonwork'
+import type { ProjectDeletion, ProjectScope, ShareRequest } from '../domain/projectScope'
 
 /**
  * Everything the UI needs from persistence. Two implementations:
@@ -51,13 +52,23 @@ export interface DataStore {
   /** personal: only for the signed-in user's own time (L1–L3); otherwise a team alias (admins) */
   addAlias(groupProjectId: string, alias: string, personal: boolean): Promise<void>
   deleteAlias(id: string): Promise<void>
-  /** Admins: add a project by hand (see manualProjectRow for name/code). */
-  addProject(input: { name: string; code: string | null; kind: ProjectKind }): Promise<void>
-  /** Admins: delete a hand-added project nobody has used yet, otherwise hide it. */
+  /** Anyone: add a project by hand for 나만 · 하위 조직 · 전체 (전체: admins and L3s; see manualProjectRow for name/code). */
+  addProject(input: { name: string; code: string | null; kind: ProjectKind; scope?: ProjectScope }): Promise<void>
+  /** Admins, and L3s in their own organisation: delete = hide (restorable), recorded in the deletion history (0020). */
   removeProject(id: string): Promise<'deleted' | 'hidden'>
   restoreProject(id: string): Promise<void>
-  /** Admins: rename any project (a master-sheet row remembers the sheet's name, see sheetNameAfterRename). */
+  /** Admins any project; a project that is not everyone's also its owner, the people above them and its creator (a master-sheet row remembers the sheet's name, see sheetNameAfterRename). */
   renameProject(id: string, name: string): Promise<void>
+  /** Who a project is for (0020): 나만 / 하위 조직 become the caller's; 전체 admins and L3s. */
+  setProjectScope(id: string, scope: ProjectScope): Promise<void>
+  /** Requests to open a project further that you sent, were asked, or (admins) all. */
+  listShareRequests(): Promise<ShareRequest[]>
+  /** Ask your manager (no manager: the admins) to open a project to their organisation. */
+  requestProjectShare(projectId: string): Promise<void>
+  /** Answer a request: open it to your organisation, to everyone (admins and L3s), or not. */
+  decideProjectShare(requestId: string, approve: boolean, toAll: boolean): Promise<void>
+  /** Deletion history: admins all of it, L3s their organisation's (others: nothing). */
+  listProjectDeletions(): Promise<ProjectDeletion[]>
   /** new sort orders (No) of projects; admins */
   reorderProjects(updates: { id: string; sort_order: number }[]): Promise<void>
   /** Admins: apply a loaded project list file (see planProjectImport). */
@@ -204,6 +215,8 @@ export const BACKUP_TABLES = [
   'project_links',
   'work_requests',
   'nonwork_items',
+  'project_share_requests',
+  'project_deletions',
 ] as const
 
 export interface Backup {

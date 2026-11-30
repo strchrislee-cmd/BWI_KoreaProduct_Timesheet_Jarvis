@@ -1,4 +1,4 @@
-import { Download, Eye, EyeOff, FolderOpen, Lock, Pencil, Plus, RotateCcw, Trash2, Upload, X } from 'lucide-react'
+import { Download, Eye, EyeOff, FolderOpen, History, Lock, Pencil, Plus, RotateCcw, Send, Trash2, Upload, X } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { ColorMenu, Swatch } from '../../components/ColorMenu'
 import { Button, Card, ErrorNote, Modal, Pill, cx } from '../../components/ui'
@@ -14,6 +14,23 @@ import { nonworkColorKey, type NonworkItem } from '../../domain/nonwork'
 import { GroupColorControl } from './GroupColor'
 import { KIND_LABEL } from './projectUi'
 import { useTimesheets } from './TimesheetsLayout'
+import { useAsync } from '../../lib/hooks'
+import {
+  canAskToShare,
+  canDeleteProject,
+  canEditProject,
+  canManageProject,
+  canOpenToAll,
+  canSeeDeletions,
+  scopeChoices,
+  scopeOf,
+  scopeText,
+  sharesToAnswer,
+  SCOPE_LABEL,
+  type ProjectDeletion,
+  type ProjectScope,
+  type ShareRequest,
+} from '../../domain/projectScope'
 import { WorkTypesCard } from './WorkTypesCard'
 import { useColorPrefs } from './useColorPrefs'
 
@@ -30,8 +47,23 @@ export function ProjectsPage() {
   const tr = useT()
   const { store } = useStore()
   const user = useUser()
-  const { projects, aliases, nonwork, latestImport, reloadMaster } = useTimesheets()
+  const { projects, usableProjects, orgProfiles: people, aliases, nonwork, latestImport, reloadMaster } = useTimesheets()
   const isAdmin = user.role === 'admin'
+  /** the last column: delete / restore (admins and L3s) */
+  const showActions = canSeeDeletions(user)
+  const cols = showActions ? 8 : 7
+  /** 적용범위 (0020): asking who the new project is for before it is added */
+  const [scopeAsk, setScopeAsk] = useState<{ name: string; kind: ProjectKind; scope: ProjectScope } | null>(null)
+  const requestsQ = useAsync(() => store.listShareRequests(), [store])
+  const deletionsQ = useAsync(() => (canSeeDeletions(user) ? store.listProjectDeletions() : Promise.resolve([] as ProjectDeletion[])), [store, user.role])
+  const requests = requestsQ.data ?? []
+  const toAnswer = sharesToAnswer(requests, user)
+  const personName = (id: string | null) => people.find((x) => x.id === id)?.name ?? (id ? '알 수 없음' : '관리자')
+  const reloadAll = () => {
+    reloadMaster()
+    requestsQ.reload()
+    deletionsQ.reload()
+  }
   const [preview, setPreview] = useState<Preview | null>(null)
   const [result, setResult] = useState<MasterImportResult | null>(null)
   const [filter, setFilter] = useState<'all' | ProjectKind>('all')
@@ -57,8 +89,10 @@ export function ProjectsPage() {
   const newOnes = projects.filter((p) => !p.hidden && isNewProject(p, latestImport))
   const hiddenCount = projects.filter((p) => p.hidden).length
   const shown = projects.filter((p) => (showHidden || !p.hidden) && (filter === 'all' || p.kind === filter))
-  // No: the same whichever filter is on; hidden rows get none
-  const noOf = projectNumbers(projects)
+  // No: the same whichever filter is on, counted over the projects in my lists (as the Daily Log dropdown);
+  // hidden rows and the ones of people below me that are not in my lists get none
+  const noOf = projectNumbers(usableProjects)
+  const usableIds = new Set(usableProjects.map((p) => p.id))
   // the list file holds the team (admin) aliases; personal ones stay with each user
   const teamAliases = aliases.filter((a) => !a.user_id)
   const locked = () => setNote('🔒 관리자 설정이라 수정할 수 없습니다. 색과 내 별칭은 개인 설정으로 바꿀 수 있습니다.')
@@ -112,15 +146,57 @@ export function ProjectsPage() {
     }
   }
 
-  async function addProject() {
-    const row = manualProjectRow(draft.name, draft.kind)
+  /** 추가 → first ask who it is for (하위 조직에도 반영할까요?) */
+  function askScope() {
+    if (!draft.name.trim()) return
+    const below = scopeChoices(user, people).some((c) => c.scope === 'below' && !c.hint.includes('아직 없습니다'))
+    setScopeAsk({ name: draft.name, kind: draft.kind, scope: isAdmin ? 'all' : below ? 'below' : 'me' })
+  }
+
+  async function addProject(ask: { name: string; kind: ProjectKind; scope: ProjectScope }) {
+    const row = manualProjectRow(ask.name, ask.kind)
     if (!row.name) return
+    setScopeAsk(null)
     setError(null)
     try {
-      await store.addProject({ ...row, kind: draft.kind })
+      await store.addProject({ ...row, kind: ask.kind, scope: ask.scope })
       setDraft({ ...draft, name: '' })
-      setNote(`‘${row.name}’ 추가됨 · Daily Log 드롭다운에서 바로 쓸 수 있습니다.`)
-      reloadMaster()
+      setNote(`‘${row.name}’ 추가됨 (${SCOPE_LABEL[ask.scope]}) · Daily Log 드롭다운에서 바로 쓸 수 있습니다.`)
+      reloadAll()
+    } catch (e) {
+      setError(e as Error)
+    }
+  }
+
+  async function changeScope(p: GroupProject, scope: ProjectScope) {
+    setError(null)
+    try {
+      await store.setProjectScope(p.id, scope)
+      setNote(`‘${p.name}’ 적용범위 → ${SCOPE_LABEL[scope]}${scope === 'all' ? '' : ` · ${user.name}`}`)
+      reloadAll()
+    } catch (e) {
+      setError(e as Error)
+    }
+  }
+
+  async function askShare(p: GroupProject) {
+    setError(null)
+    try {
+      await store.requestProjectShare(p.id)
+      setNote(`‘${p.name}’ 공개 요청을 보냈습니다 → ${personName(user.manager_id)}`)
+      reloadAll()
+    } catch (e) {
+      setError(e as Error)
+    }
+  }
+
+  async function decideShare(r: ShareRequest, approve: boolean, toAll: boolean) {
+    const name = projects.find((x) => x.id === r.group_project_id)?.name ?? '프로젝트'
+    setError(null)
+    try {
+      await store.decideProjectShare(r.id, approve, toAll)
+      setNote(approve ? `‘${name}’ → ${toAll ? '전체에 공개' : '내 조직(하위 조직)에 공개'}했습니다` : `‘${name}’ 공개 요청을 거절했습니다`)
+      reloadAll()
     } catch (e) {
       setError(e as Error)
     }
@@ -169,13 +245,9 @@ export function ProjectsPage() {
     setConfirmDelete(null)
     setError(null)
     try {
-      const how = await store.removeProject(p.id)
-      setNote(
-        how === 'deleted'
-          ? `‘${p.name}’ 삭제됨`
-          : `‘${p.name}’ 숨김 · 기존 기록은 그대로이고, 숨긴 항목 보기에서 되돌릴 수 있습니다.`,
-      )
-      reloadMaster()
+      await store.removeProject(p.id)
+      setNote(`‘${p.name}’ 삭제됨 · 기존 기록은 그대로이고, 삭제 이력에 남습니다. 숨긴 항목 보기에서 되돌릴 수 있습니다.`)
+      reloadAll()
     } catch (e) {
       setError(e as Error)
     }
@@ -212,7 +284,8 @@ export function ProjectsPage() {
 
   /** 목록 저장: the whole list as a TeamEmbedded file (.json) */
   function saveList() {
-    const file = buildProjectFile(projects, teamAliases)
+    // the list everyone shares (전체); 나만 · 하위 조직 projects stay out of the file
+    const file = buildProjectFile(projects.filter((p) => scopeOf(p) === 'all'), teamAliases)
     downloadBlob(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }), `teamembedded-projects-${todayLocal()}.json`)
     setNote(`프로젝트 목록 ${file.projects.length}개를 저장했습니다 · 목록 불러오기로 다시 읽을 수 있습니다.`)
   }
@@ -249,7 +322,7 @@ export function ProjectsPage() {
     try {
       await store.restoreProject(p.id)
       setNote(`‘${p.name}’ 되돌림`)
-      reloadMaster()
+      reloadAll()
     } catch (e) {
       setError(e as Error)
     }
@@ -336,7 +409,7 @@ export function ProjectsPage() {
                 {k === 'all' ? tr('All') : KIND_LABEL[k]}
               </button>
             ))}
-            {isAdmin && hiddenCount > 0 && (
+            {showActions && hiddenCount > 0 && (
               <button
                 aria-pressed={showHidden}
                 onClick={() => setShowHidden((v) => !v)}
@@ -348,12 +421,13 @@ export function ProjectsPage() {
           </div>
         }
       >
-        {isAdmin && (
+        {/* 0020: anyone adds a project (나만 · 하위 조직; 전체: admins and L3s) */}
+        {(
           <form
             className="mb-3 flex flex-wrap items-center gap-2"
             onSubmit={(e) => {
               e.preventDefault()
-              void addProject()
+              askScope()
             }}
           >
             <input
@@ -379,19 +453,22 @@ export function ProjectsPage() {
               <Plus size={16} /> 추가
             </Button>
             <span className="w-full text-xs text-muted">
-              직접 추가한 항목은 나중에 마스터 시트에 같은 이름으로 들어오면 자동으로 합쳐집니다(NEW 표시 없음). Timelog는 이름 앞에 <code>00.Timelog--</code>가 붙습니다.
+              추가하면 <b>적용범위</b>를 묻습니다: 나만 · 하위 조직(나와 Org Chart에서 내 아래 사람들) · 전체(admin·L3). 직접 추가한 항목은 나중에 마스터 시트에 같은 이름으로 들어오면 자동으로 합쳐지고 전체가 됩니다(NEW 표시 없음). Timelog는 이름 앞에 <code>00.Timelog--</code>가 붙습니다.
             </span>
-            <span className="w-full text-xs text-muted">
-              <b>No</b>와 <b>이름</b>은 더블클릭해서 고칠 수 있습니다. No를 바꾸면 같은 대분류 안에서 그 자리로 옮겨집니다. 마스터 시트에서 온 이름을 바꿔도 원래 시트 이름을 기억해, 예전 시트를 다시 올려도 같은 항목으로 맞춰집니다.
-            </span>
+            {isAdmin && (
+              <span className="w-full text-xs text-muted">
+                <b>No</b>와 <b>이름</b>은 더블클릭해서 고칠 수 있습니다. No를 바꾸면 같은 대분류 안에서 그 자리로 옮겨집니다. 마스터 시트에서 온 이름을 바꿔도 원래 시트 이름을 기억해, 예전 시트를 다시 올려도 같은 항목으로 맞춰집니다.
+              </span>
+            )}
           </form>
         )}
         {!isAdmin && (
           <p className="mb-3 flex items-start gap-2 rounded-control bg-black/[0.04] px-3 py-2 text-sm text-muted" data-testid="admin-lock-note">
             <Lock size={15} className="mt-0.5 shrink-0" />
             <span>
-              <b className="text-ink">관리자 설정</b> · 프로젝트 목록(No·이름·대분류·상태)과 🔒 팀 별칭은 관리자만 바꿀 수 있습니다. 색과 <b className="text-ink">내 별칭</b>은
-              나에게만 적용되는 개인 설정으로 바꾸고 추가할 수 있습니다.
+              내가 만들었거나 내 조직의 프로젝트(나만 · 하위 조직)는 이름과 ID 코드를 더블클릭해서 고치고, 적용범위를 바꿀 수 있습니다. 위로 넓히려면 <b className="text-ink">공개 요청</b>을
+              보내세요(직속 상위자가 승인). 삭제는 <b className="text-ink">admin과 L3</b>만 합니다. 전체 프로젝트, No 순서, 마스터 시트, 🔒 팀 별칭은 관리자 설정입니다. 색과{' '}
+              <b className="text-ink">내 별칭</b>은 나에게만 적용되는 개인 설정입니다.
             </span>
           </p>
         )}
@@ -399,6 +476,35 @@ export function ProjectsPage() {
           <p className="mb-3 rounded-control bg-sage px-3 py-1.5 text-sm font-semibold text-primary" role="status">
             {note}
           </p>
+        )}
+        {toAnswer.length > 0 && (
+          <div className="mb-3 space-y-1.5 rounded-control border border-accent/40 bg-white/80 px-3 py-2" data-testid="share-requests" role="region" aria-label="공개 요청">
+            <p className="text-xs font-bold tracking-wide text-accent">공개 요청 {toAnswer.length}건</p>
+            {toAnswer.map((r) => {
+              const pr = projects.find((x) => x.id === r.group_project_id)
+              return (
+                <div key={r.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid="share-request">
+                  <span className="min-w-0 flex-1">
+                    <b>{personName(r.requested_by)}</b>: ‘{pr?.name ?? '프로젝트'}’을(를) 내 조직에 공개해 달라고 합니다
+                    {pr && <span className="ml-1 text-xs text-muted">(지금 {scopeText(pr, people)})</span>}
+                  </span>
+                  {(!isAdmin || people.some((x) => x.manager_id === user.id)) && (
+                    <Button className="!px-2.5 !py-1 text-xs" onClick={() => void decideShare(r, true, false)}>
+                      내 조직에 공개
+                    </Button>
+                  )}
+                  {canOpenToAll(user) && (
+                    <Button variant={isAdmin ? 'primary' : 'outline'} className="!px-2.5 !py-1 text-xs" onClick={() => void decideShare(r, true, true)}>
+                      전체에 공개
+                    </Button>
+                  )}
+                  <Button variant="ghost" className="!px-2.5 !py-1 text-xs" onClick={() => void decideShare(r, false, false)}>
+                    거절
+                  </Button>
+                </div>
+              )
+            })}
+          </div>
         )}
         <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
           <Button variant="outline" className="!px-3 !py-1.5" onClick={saveList}>
@@ -435,8 +541,9 @@ export function ProjectsPage() {
                 </th>
                 <th>{tr('Local aliases')}</th>
                 <th>{tr('Status')}</th>
-                <th className="w-20" title="Task ID 앞부분 (예: ANDO-0003). 관리자가 더블클릭해서 바꿈">ID 코드</th>
-                {isAdmin && <th className="w-28" />}
+                <th title="누가 쓰는지: 나만 · 하위 조직(그 사람과 Org Chart에서 그 아래) · 전체">적용범위</th>
+                <th className="w-20" title="Task ID 앞부분 (예: ANDO-0003). 더블클릭해서 바꿈 (전체 프로젝트는 관리자)">ID 코드</th>
+                {showActions && <th className="w-28" />}
               </tr>
             </thead>
             <tbody>
@@ -448,7 +555,7 @@ export function ProjectsPage() {
                   <Fragment key={kind}>
                     {/* 대분류 header: common colour / random colours for every 소분류 below */}
                     <tr data-testid={`group-${kind}`} className="bg-black/[0.03]">
-                      <td colSpan={isAdmin ? 7 : 6} className="!py-1.5">
+                      <td colSpan={cols} className="!py-1.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <GroupColorControl
                             label={KIND_LABEL[kind]}
@@ -461,8 +568,15 @@ export function ProjectsPage() {
                         </div>
                       </td>
                     </tr>
-                    {rows.map((p) => (
-                      <tr key={p.id} className={cx(p.hidden && 'opacity-60')}>
+                    {rows.map((p) => {
+                      const canEdit = canEditProject(p, user, people)
+                      const canManage = canManageProject(p, user, people)
+                      const pending = requests.find((r) => r.group_project_id === p.id && r.status === 'pending')
+                      const myLast = requests.filter((r) => r.group_project_id === p.id && r.requested_by === user.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
+                      const scope = scopeOf(p)
+                      const mineAnchor = scope !== 'all' && (p.scope_owner ?? p.created_by) === user.id
+                      return (
+                      <tr key={p.id} className={cx(p.hidden && 'opacity-60')} data-testid="project-row" data-name={p.name}>
                         <td>
                           <span className="inline-flex" onClick={(e) => setColorOf({ project: p, anchor: e.currentTarget.getBoundingClientRect() })}>
                             <Swatch color={categoryColor('work', p, colors.prefs)} label={`Color of ${p.name}`} />
@@ -470,7 +584,7 @@ export function ProjectsPage() {
                         </td>
                         <td
                           className={cx('num font-mono text-xs text-muted', isAdmin && !p.hidden && 'cursor-text')}
-                          title={isAdmin ? (p.hidden ? undefined : '더블클릭해서 번호 바꾸기') : '관리자 설정 · 수정 불가'}
+                          title={!usableIds.has(p.id) ? '내 목록에 없는 프로젝트 (내 아래 사람의 것)' : isAdmin ? (p.hidden ? undefined : '더블클릭해서 번호 바꾸기') : '관리자 설정 · 수정 불가'}
                           onDoubleClick={() => (isAdmin ? !p.hidden && setEditingNo({ id: p.id, value: String(noOf.get(p.id)) }) : locked())}
                         >
                           {editingNo?.id === p.id ? (
@@ -517,8 +631,8 @@ export function ProjectsPage() {
                           ) : (
                             <span
                               className="inline-flex items-center gap-1.5"
-                              title={isAdmin ? undefined : '관리자 설정 · 수정 불가'}
-                              onDoubleClick={() => (isAdmin ? !p.hidden && setRenaming({ id: p.id, name: p.name }) : locked())}
+                              title={canEdit ? undefined : '관리자 설정 · 수정 불가'}
+                              onDoubleClick={() => (canEdit ? !p.hidden && setRenaming({ id: p.id, name: p.name }) : locked())}
                             >
                               <span>
                                 {p.name}
@@ -528,7 +642,7 @@ export function ProjectsPage() {
                                   </span>
                                 )}
                               </span>
-                              {isAdmin && !p.hidden && (
+                              {canEdit && !p.hidden && (
                                 <button
                                   aria-label={`Rename ${p.name}`}
                                   title="이름 바꾸기"
@@ -604,10 +718,48 @@ export function ProjectsPage() {
                             {p.manual && <Pill tone="blue">직접 추가</Pill>}
                           </span>
                         </td>
+                        <td data-testid="scope-cell">
+                          <div className="flex flex-wrap items-center gap-1">
+                            {canManage && !p.hidden ? (
+                              <select
+                                aria-label={`Scope of ${p.name}`}
+                                className="field !w-auto !py-0.5 text-xs"
+                                value={scope === 'all' || mineAnchor ? scope : 'current'}
+                                onChange={(e) => e.target.value !== 'current' && void changeScope(p, e.target.value as ProjectScope)}
+                              >
+                                {scope !== 'all' && !mineAnchor && <option value="current">{scopeText(p, people)}</option>}
+                                <option value="me">{SCOPE_LABEL.me}{scope !== 'all' && !mineAnchor ? ' (나로)' : ''}</option>
+                                <option value="below">{SCOPE_LABEL.below}{scope !== 'all' && !mineAnchor ? ' (내 조직으로)' : ''}</option>
+                                {(canOpenToAll(user) || scope === 'all') && <option value="all">{SCOPE_LABEL.all}</option>}
+                              </select>
+                            ) : (
+                              <Pill tone={scope === 'all' ? undefined : 'blue'}>{scopeText(p, people)}</Pill>
+                            )}
+                            {pending ? (
+                              <Pill tone="orange">
+                                <span title={`${personName(pending.requested_by)} → ${personName(pending.approver_id)}`}>공개 요청 중 · {personName(pending.approver_id)}</span>
+                              </Pill>
+                            ) : (
+                              <>
+                                {myLast?.status === 'denied' && <Pill>공개 거절됨</Pill>}
+                                {canAskToShare(p, user, people) && (
+                                  <button
+                                    aria-label={`Ask to share ${p.name}`}
+                                    title={`${personName(user.manager_id)}에게 그 사람의 조직(하위 조직)에 공개해 달라고 요청합니다`}
+                                    className="inline-flex items-center gap-1 rounded-chip px-1.5 py-0.5 text-xs font-semibold text-primary hover:bg-sage-light"
+                                    onClick={() => void askShare(p)}
+                                  >
+                                    <Send size={12} /> 공개 요청
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </td>
                         <td
-                          className={cx('font-mono text-xs', isAdmin && 'cursor-text')}
-                          title={isAdmin ? '더블클릭해서 ID 코드 바꾸기 (Task ID 앞부분)' : 'Task ID 앞부분 · 관리자 설정'}
-                          onDoubleClick={() => isAdmin && setEditingCode({ id: p.id, value: p.id_code ?? '' })}
+                          className={cx('font-mono text-xs', canEdit && 'cursor-text')}
+                          title={canEdit ? '더블클릭해서 ID 코드 바꾸기 (Task ID 앞부분)' : 'Task ID 앞부분 · 관리자 설정'}
+                          onDoubleClick={() => canEdit && setEditingCode({ id: p.id, value: p.id_code ?? '' })}
                         >
                           {editingCode?.id === p.id ? (
                             <input
@@ -628,20 +780,24 @@ export function ProjectsPage() {
                             <span data-testid="id-code">{p.id_code ?? '—'}</span>
                           )}
                         </td>
-                        {isAdmin && (
+                        {showActions && (
                           <td className="text-right">
-                            {p.hidden ? (
+                            {p.system_key ? (
+                              <span className="whitespace-nowrap text-xs text-muted" title="기본 항목은 삭제할 수 없습니다">기본 항목</span>
+                            ) : !canDeleteProject(p, user, people) ? (
+                              <span className="text-xs text-muted" title={scope === 'all' ? '전체 프로젝트는 admin만 삭제합니다' : '다른 조직의 프로젝트'}>
+                                <Lock size={13} aria-label="삭제 불가" />
+                              </span>
+                            ) : p.hidden ? (
                               <Button variant="ghost" className="whitespace-nowrap !px-2 !py-1 text-xs" aria-label={`Restore ${p.name}`} onClick={() => void restoreProject(p)}>
                                 <RotateCcw size={14} /> 되돌리기
                               </Button>
-                            ) : p.system_key ? (
-                              <span className="whitespace-nowrap text-xs text-muted" title="기본 항목은 삭제할 수 없습니다">기본 항목</span>
                             ) : (
                               <button
                                 aria-label={`Remove ${p.name}`}
-                                title={p.manual ? '삭제' : '숨기기 (되돌리기 가능)'}
+                                title="삭제 (숨김 · 되돌리기 가능 · 삭제 이력에 남음)"
                                 className="rounded-control p-1.5 text-muted hover:bg-black/5 hover:text-[#9a3a0e]"
-                                onClick={() => (p.manual ? setConfirmDelete(p) : void removeProject(p))}
+                                onClick={() => setConfirmDelete(p)}
                               >
                                 <Trash2 size={15} />
                               </button>
@@ -649,7 +805,8 @@ export function ProjectsPage() {
                           </td>
                         )}
                       </tr>
-                    ))}
+                      )
+                    })}
                   </Fragment>
                 )
               })}
@@ -657,7 +814,7 @@ export function ProjectsPage() {
                 <>
                   {/* NON-WORK: the Daily Log's 점심 · 휴식 · 퇴근 …, a list admins add to (0018); each item its own colour */}
                   <tr data-testid="group-nonwork" className="bg-black/[0.03]">
-                    <td colSpan={isAdmin ? 7 : 6} className="!py-1.5">
+                    <td colSpan={cols} className="!py-1.5">
                       <span className="text-xs font-bold tracking-wide">NON-WORK</span>
                       <span className="ml-2 text-xs text-muted">{nonwork.length}개 · 색은 항목마다 내 색</span>
                     </td>
@@ -673,24 +830,27 @@ export function ProjectsPage() {
                       <td className="font-semibold">{item.name}</td>
                       <td className="text-xs text-muted">—</td>
                       <td className="text-xs text-muted">Non-Work</td>
+                      <td className="text-xs text-muted">전체</td>
                       <td className="text-xs text-muted">—</td>
-                      {isAdmin && (
+                      {showActions && (
                         <td className="text-right">
-                          <button
-                            aria-label={`Remove ${item.name}`}
-                            title="Non-Work 지우기 (이미 적은 기록은 그대로)"
-                            className="rounded-control p-1.5 text-muted hover:bg-black/5 hover:text-[#9a3a0e]"
-                            onClick={() => void removeNonwork(item)}
-                          >
-                            <Trash2 size={15} />
-                          </button>
+                          {isAdmin && (
+                            <button
+                              aria-label={`Remove ${item.name}`}
+                              title="Non-Work 지우기 (이미 적은 기록은 그대로)"
+                              className="rounded-control p-1.5 text-muted hover:bg-black/5 hover:text-[#9a3a0e]"
+                              onClick={() => void removeNonwork(item)}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          )}
                         </td>
                       )}
                     </tr>
                   ))}
                   {isAdmin && (
                     <tr data-testid="nonwork-add">
-                      <td colSpan={7}>
+                      <td colSpan={cols}>
                         <form
                           className="flex items-center gap-2"
                           onSubmit={(e) => {
@@ -713,9 +873,81 @@ export function ProjectsPage() {
         </div>
       </Card>
 
+      {showActions && (
+        <Card
+          title={
+            <span className="inline-flex items-center gap-2">
+              <History size={18} /> 삭제 이력
+            </span>
+          }
+        >
+          <div data-testid="deletion-history">
+            <p className="mb-2 text-xs text-muted">{isAdmin ? '모든 프로젝트의 삭제(숨김)와 되돌림 기록입니다.' : '내 조직 프로젝트의 삭제(숨김)와 되돌림 기록입니다. 전체 프로젝트는 admin이 삭제합니다.'}</p>
+            {(deletionsQ.data ?? []).length === 0 ? (
+              <p className="text-sm text-muted">아직 삭제한 프로젝트가 없습니다.</p>
+            ) : (
+              <div className="overflow-auto">
+                <table className="sheet">
+                  <thead>
+                    <tr>
+                      <th>언제</th>
+                      <th>누가</th>
+                      <th>프로젝트</th>
+                      <th>ID 코드</th>
+                      <th>적용범위</th>
+                      <th>되돌림</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...(deletionsQ.data ?? [])]
+                      .sort((a, b) => b.deleted_at.localeCompare(a.deleted_at))
+                      .map((d) => (
+                        <tr key={d.id} data-testid="deletion-row">
+                          <td className="whitespace-nowrap font-mono text-xs">{when(d.deleted_at)}</td>
+                          <td>{personName(d.deleted_by)}</td>
+                          <td className="font-semibold">{d.name}</td>
+                          <td className="font-mono text-xs">{d.id_code ?? '—'}</td>
+                          <td className="text-xs">{scopeText(d, people)}</td>
+                          <td className="text-xs text-muted">{d.restored_at ? `${when(d.restored_at)} · ${personName(d.restored_by)}` : '—'}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </Card>
+      )}
+
       <div className="mt-4">
         <WorkTypesCard />
       </div>
+
+      {scopeAsk && (
+        <Modal title="하위 조직에도 반영할까요?" onClose={() => setScopeAsk(null)}>
+          <p className="mb-3 text-sm">
+            <strong>{manualProjectRow(scopeAsk.name, scopeAsk.kind).name}</strong> · 누가 이 프로젝트를 쓰게 할까요? 나중에 적용범위 칸에서 바꿀 수 있습니다.
+          </p>
+          <div className="space-y-2" role="radiogroup" aria-label="적용범위">
+            {scopeChoices(user, people).map((c) => (
+              <label key={c.scope} className={cx('flex cursor-pointer items-start gap-2 rounded-control border px-3 py-2', scopeAsk.scope === c.scope ? 'border-primary bg-sage-light' : 'border-line')}>
+                <input type="radio" name="scope" className="mt-1" checked={scopeAsk.scope === c.scope} onChange={() => setScopeAsk({ ...scopeAsk, scope: c.scope })} />
+                <span>
+                  <span className="font-semibold">{c.label}</span>
+                  <span className="block text-xs text-muted">{c.hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {!canOpenToAll(user) && <p className="mt-2 text-xs text-muted">전체 공개는 admin·L3가 합니다. 추가한 뒤 적용범위 칸의 ‘공개 요청’으로 직속 상위자에게 요청할 수 있습니다.</p>}
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setScopeAsk(null)}>
+              취소
+            </Button>
+            <Button onClick={() => void addProject(scopeAsk)}>추가</Button>
+          </div>
+        </Modal>
+      )}
 
       {colorOf && (
         <ColorMenu
@@ -755,8 +987,10 @@ export function ProjectsPage() {
             <strong>{confirmDelete.name}</strong>을(를) 삭제할까요?
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">
-            <li>아직 아무도 기록하지 않았다면 <strong className="text-ink">완전히 삭제</strong>되고 되돌릴 수 없습니다.</li>
-            <li>이미 기록이나 빠른 등록에 쓰였다면 숨김 처리되고, 숨긴 항목 보기에서 되돌릴 수 있습니다.</li>
+            <li>목록과 드롭다운에서 사라집니다 ({scopeText(confirmDelete, people)}). 이미 적은 기록의 프로젝트는 그대로입니다.</li>
+            <li>
+              <strong className="text-ink">삭제 이력</strong>에 누가 언제 지웠는지 남고, 숨긴 항목 보기에서 되돌릴 수 있습니다.
+            </li>
           </ul>
           <div className="mt-5 flex justify-end gap-2">
             <Button variant="outline" onClick={() => setConfirmDelete(null)}>
@@ -805,6 +1039,13 @@ export function ProjectsPage() {
       )}
     </div>
   )
+}
+
+/** 2026-11-30 14:05 (local time) */
+const when = (iso: string) => {
+  const d = new Date(iso)
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`
 }
 
 /** Preview of loading a TeamEmbedded project list file (what changes before anything is saved). */

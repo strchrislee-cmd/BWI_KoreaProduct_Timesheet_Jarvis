@@ -73,6 +73,12 @@ export interface GroupProject {
   owner_id?: string | null
   /** the Task ID code (0019), e.g. ANDO; admins change it in Mapping */
   id_code?: string | null
+  /** who it is for (0020): 나만 · 하위 조직 · 전체 (missing: 전체), see src/domain/projectScope.ts */
+  scope?: 'me' | 'below' | 'all'
+  /** 나만 / 하위 조직: whose (0020; null for 전체) */
+  scope_owner?: string | null
+  /** who added it in the app (0020; null for older and master-sheet rows) */
+  created_by?: string | null
 }
 
 /** a web link (SharePoint document or folder …) on a project page (0016) */

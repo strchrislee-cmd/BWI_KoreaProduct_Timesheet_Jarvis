@@ -27,6 +27,17 @@ import type { Backup, DataStore } from './store'
 import type { ProjectImportPlan } from '../domain/projectFile'
 import { defaultNonworkItems, nonworkNameProblem, sortNonwork, type NonworkItem } from '../domain/nonwork'
 import { defaultIdCode, idCodeProblem, uniqueIdCode } from '../domain/taskIds'
+import {
+  canDeleteProject,
+  canEditProject,
+  canManageProject,
+  canOpenToAll,
+  isAtOrBelow,
+  scopeOf,
+  type ProjectDeletion,
+  type ProjectScope,
+  type ShareRequest,
+} from '../domain/projectScope'
 
 // Demo mode: same behaviour as the Supabase schema, persisted in localStorage.
 const KEY = 'timecrumbs-demo-v1'
@@ -62,6 +73,10 @@ interface DemoState {
   nextTaskNo: number
   /** Non-Work items (Projects → Mapping, admins) */
   nonworkItems: NonworkItem[]
+  /** asking the person above to open a project (0020) */
+  shareRequests: ShareRequest[]
+  /** deletion history of projects (0020) */
+  projectDeletions: ProjectDeletion[]
 }
 
 const uid = () => crypto.randomUUID()
@@ -131,6 +146,8 @@ function seed(): DemoState {
     teamsHint: null,
     nextTaskNo: 1,
     nonworkItems: defaultNonworkItems(),
+    shareRequests: [],
+    projectDeletions: [],
   }
 }
 
@@ -164,7 +181,7 @@ export class LocalStore implements DataStore {
     const legacy = localStorage.getItem(LEGACY_KEY)
     const raw = localStorage.getItem(KEY) ?? legacy
     if (raw) {
-      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'projectLinks' | 'workRequests' | 'teamsHint' | 'nextTaskNo' | 'nonworkItems'>
+      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'projectLinks' | 'workRequests' | 'teamsHint' | 'nextTaskNo' | 'nonworkItems' | 'shareRequests' | 'projectDeletions'>
       // demo data saved by older versions lacks these collections / fields
       const epoch = '2026-01-01T00:00:00.000Z'
       this.state = {
@@ -187,6 +204,8 @@ export class LocalStore implements DataStore {
         teamsHint: saved.teamsHint ?? null,
         nextTaskNo: saved.nextTaskNo ?? 1,
         nonworkItems: saved.nonworkItems ?? defaultNonworkItems(),
+        shareRequests: saved.shareRequests ?? [],
+        projectDeletions: saved.projectDeletions ?? [],
         profiles: saved.profiles.map((p) => ({
           ...p,
           email: ['demo@jarvis.local', 'demo@timecrumbs.local'].includes(p.email) ? DEMO_EMAIL : p.email,
@@ -329,6 +348,30 @@ export class LocalStore implements DataStore {
       }
       // a teammate already asked the demo user (answer it on the Org Chart while the demo level is L2)
       s.accessRequests.push({ id: uid(), requester_id: `${DEMO_TEAM}3`, owner_id: DEMO_USER_ID, status: 'pending', created_at: now, decided_at: null, expires_at: null })
+      // two teammates' own (나만) projects; one asks the demo user to open it (Projects → Mapping, 0020)
+      const order = Math.max(0, ...s.projects.filter((p) => p.kind === 'project').map((p) => p.sort_order))
+      const own = (n: number, name: string, i: number): GroupProject => ({
+        id: uid(),
+        code: null,
+        name,
+        kind: 'project',
+        system_key: null,
+        counts_toward_total: true,
+        sort_order: order + i,
+        status: 'active',
+        hidden: false,
+        manual: true,
+        sheet_name: null,
+        first_seen_import_id: null,
+        last_seen_import_id: null,
+        created_at: now,
+        scope: 'me',
+        scope_owner: `${DEMO_TEAM}${n}`,
+        created_by: `${DEMO_TEAM}${n}`,
+      })
+      const checklist = own(3, '설계 체크리스트', 1)
+      s.projects.push(checklist, own(5, '시험 장비 점검표', 2))
+      s.shareRequests.push({ id: uid(), group_project_id: checklist.id, requested_by: `${DEMO_TEAM}3`, approver_id: DEMO_USER_ID, status: 'pending', result_scope: null, decided_by: null, created_at: now, decided_at: null })
     })
   }
 
@@ -439,7 +482,47 @@ export class LocalStore implements DataStore {
   }
 
   async listProjects() {
-    return this.state.projects.map((p) => ({ ...p }))
+    return this.state.projects.filter((p) => this.canReadProject(p)).map((p) => ({ ...p }))
+  }
+  /** as can_read_project() in 0020: everyone's, yours, your organisation's, the ones below you, the ones used in time you can read */
+  private canReadProject(p: GroupProject) {
+    const me = this.me()
+    const s = scopeOf(p)
+    if (s === 'all' || me.role === 'admin' || p.scope_owner === me.id || p.created_by === me.id) return true
+    const people = this.state.profiles
+    if (s === 'below' && isAtOrBelow(people, me.id, p.scope_owner)) return true
+    if (isAtOrBelow(people, p.scope_owner, me.id) || isAtOrBelow(people, p.created_by, me.id)) return true
+    return this.state.slots.some((x) => x.group_project_id === p.id && this.canRead(x.user_id)) || this.state.kanbanCards.some((c) => c.group_project_id === p.id && this.canRead(c.user_id))
+  }
+  private project(id: string) {
+    const p = this.state.projects.find((x) => x.id === id)
+    if (!p) throw new Error('project not found')
+    return p
+  }
+  /** hiding / showing a project, recorded like the 0020 trigger */
+  private setHidden(s: DemoState, p: GroupProject, hidden: boolean) {
+    if (p.hidden === hidden) return
+    p.hidden = hidden
+    const me = DEMO_USER_ID
+    const now = new Date().toISOString()
+    if (hidden) {
+      s.projectDeletions.push({
+        id: uid(),
+        group_project_id: p.id,
+        name: p.name,
+        id_code: p.id_code ?? null,
+        scope: scopeOf(p),
+        scope_owner: p.scope_owner ?? null,
+        created_by: p.created_by ?? null,
+        deleted_by: me,
+        deleted_at: now,
+        restored_by: null,
+        restored_at: null,
+      })
+    } else {
+      const open = s.projectDeletions.filter((d) => d.group_project_id === p.id && !d.restored_at).sort((a, b) => b.deleted_at.localeCompare(a.deleted_at))[0]
+      if (open) Object.assign(open, { restored_by: me, restored_at: now })
+    }
   }
   async listAliases() {
     return this.state.aliases.map((a) => ({ ...a }))
@@ -453,11 +536,19 @@ export class LocalStore implements DataStore {
   async deleteAlias(id: string) {
     this.mutate((s) => (s.aliases = s.aliases.filter((a) => a.id !== id)))
   }
-  async addProject(input: { name: string; code: string | null; kind: ProjectKind }) {
+  async addProject(input: { name: string; code: string | null; kind: ProjectKind; scope?: ProjectScope }) {
+    // the same steps as add_group_project() in 0020
+    const scope = input.scope ?? 'all'
+    const me = this.me()
+    if (scope === 'all' && !canOpenToAll(me)) throw new Error('전체는 admin과 L3만 정할 수 있습니다. 나만 또는 하위 조직을 고르세요')
     const name = input.name.replace(/\s+/g, ' ').trim()
     if (!name) throw new Error('project name is required')
     const same = this.state.projects.find((p) => projectNameKey(p.name) === projectNameKey(name))
-    if (same) throw new Error(same.hidden ? `숨긴 항목에 같은 이름이 있습니다: ${name} (숨긴 항목 보기 → 되돌리기)` : `이미 있는 프로젝트입니다: ${name}`)
+    if (same) {
+      if (same.hidden) throw new Error(`삭제된 항목에 같은 이름이 있습니다: ${name} (admin·L3가 되돌릴 수 있습니다)`)
+      if (this.canReadProject(same)) throw new Error(`이미 있는 프로젝트입니다: ${name}`)
+      throw new Error(`같은 이름의 프로젝트가 다른 조직에 있습니다: ${name} (다른 이름을 쓰거나 그 조직에 공개를 부탁하세요)`)
+    }
     const order = Math.max(0, ...this.state.projects.filter((p) => p.kind === input.kind).map((p) => p.sort_order)) + 1
     this.mutate((s) =>
       s.projects.push({
@@ -475,25 +566,22 @@ export class LocalStore implements DataStore {
         first_seen_import_id: null,
         last_seen_import_id: null,
         created_at: new Date().toISOString(),
+        scope,
+        scope_owner: scope === 'all' ? null : me.id,
+        created_by: me.id,
       }),
     )
   }
   async removeProject(id: string): Promise<'deleted' | 'hidden'> {
-    const p = this.state.projects.find((x) => x.id === id)
-    if (!p) throw new Error('project not found')
+    // 0020: deleting always hides (restorable), admins and L3s in their own organisation, recorded
+    const p = this.project(id)
     if (p.system_key) throw new Error('built-in rows cannot be removed')
-    const used = this.state.slots.some((x) => x.group_project_id === id) || this.state.templates.some((t) => t.group_project_id === id)
-    if (p.manual && !used) {
-      this.mutate((s) => {
-        s.projects = s.projects.filter((x) => x.id !== id)
-        s.aliases = s.aliases.filter((a) => a.group_project_id !== id)
-      })
-      return 'deleted'
-    }
-    this.mutate((s) => (s.projects.find((x) => x.id === id)!.hidden = true))
+    if (!canDeleteProject(p, this.me(), this.state.profiles)) throw new Error('삭제는 admin과 L3만 합니다 (L3: 자기 조직의 프로젝트, 전체 공개 프로젝트: admin)')
+    this.mutate((s) => this.setHidden(s, p, true))
     return 'hidden'
   }
   async renameProject(id: string, name: string) {
+    if (!canEditProject(this.project(id), this.me(), this.state.profiles)) throw new Error('이 프로젝트의 이름은 바꿀 수 없습니다')
     const clean = name.replace(/\s+/g, ' ').trim()
     if (!clean) throw new Error('project name is required')
     if (this.state.projects.some((p) => p.id !== id && projectNameKey(p.name) === projectNameKey(clean))) throw new Error(`이미 있는 프로젝트입니다: ${clean}`)
@@ -513,9 +601,11 @@ export class LocalStore implements DataStore {
   async importProjectList(plan: ProjectImportPlan) {
     const now = new Date().toISOString()
     this.mutate((s) => {
-      for (const u of plan.updates) {
+      for (const { hidden, ...u } of plan.updates) {
         const p = s.projects.find((x) => x.id === u.id)
-        if (p) Object.assign(p, u)
+        if (!p) continue
+        Object.assign(p, u)
+        if (hidden !== undefined) this.setHidden(s, p, hidden)
       }
       for (const ins of plan.inserts) {
         const { aliases, ...row } = ins
@@ -527,10 +617,70 @@ export class LocalStore implements DataStore {
     })
   }
   async restoreProject(id: string) {
+    const p = this.project(id)
+    if (!canDeleteProject(p, this.me(), this.state.profiles)) throw new Error('되돌리기는 admin과 L3만 합니다')
+    this.mutate((s) => this.setHidden(s, p, false))
+  }
+  async setProjectScope(id: string, scope: ProjectScope) {
+    // the same steps as set_project_scope() in 0020
+    const p = this.project(id)
+    const me = this.me()
+    if (!canManageProject(p, me, this.state.profiles)) throw new Error('적용범위는 프로젝트 주인, 그 위 사람, admin이 바꿉니다')
+    if (scope === 'all' && !canOpenToAll(me)) throw new Error('전체 공개는 admin과 L3만 합니다. 위 사람에게 공개를 요청하세요')
+    const now = new Date().toISOString()
     this.mutate((s) => {
-      const p = s.projects.find((x) => x.id === id)
-      if (p) p.hidden = false
+      Object.assign(p, { scope, scope_owner: scope === 'all' ? null : me.id })
+      if (scope === 'all')
+        for (const r of s.shareRequests)
+          if (r.group_project_id === id && r.status === 'pending') Object.assign(r, { status: 'approved', result_scope: 'all', decided_by: me.id, decided_at: now })
     })
+  }
+  async listShareRequests() {
+    const me = this.me()
+    return this.state.shareRequests.filter((r) => me.role === 'admin' || r.requested_by === me.id || r.approver_id === me.id).map((r) => ({ ...r }))
+  }
+  async requestProjectShare(projectId: string) {
+    const p = this.project(projectId)
+    const me = this.me()
+    if (scopeOf(p) === 'all') throw new Error('이미 전체 공개입니다')
+    if (p.hidden) throw new Error('삭제된 프로젝트입니다')
+    if (!canManageProject(p, me, this.state.profiles)) throw new Error('공개 요청은 프로젝트 주인과 그 위 사람이 합니다')
+    if (canOpenToAll(me)) throw new Error('admin과 L3는 적용범위에서 바로 전체로 바꿉니다')
+    if (this.state.shareRequests.some((r) => r.group_project_id === projectId && r.status === 'pending')) throw new Error('이미 공개를 요청했습니다 (답을 기다리는 중)')
+    this.mutate((s) =>
+      s.shareRequests.push({
+        id: uid(),
+        group_project_id: projectId,
+        requested_by: me.id,
+        approver_id: me.manager_id,
+        status: 'pending',
+        result_scope: null,
+        decided_by: null,
+        created_at: new Date().toISOString(),
+        decided_at: null,
+      }),
+    )
+  }
+  async decideProjectShare(requestId: string, approve: boolean, toAll: boolean) {
+    const r = this.state.shareRequests.find((x) => x.id === requestId)
+    const me = this.me()
+    if (!r || !(r.approver_id === me.id || me.role === 'admin')) throw new Error('요청받은 사람(또는 admin)만 답합니다')
+    if (r.status !== 'pending') throw new Error('이미 답한 요청입니다')
+    if (approve && toAll && !canOpenToAll(me)) throw new Error('전체 공개는 admin과 L3만 합니다')
+    this.mutate((s) => {
+      const p = s.projects.find((x) => x.id === r.group_project_id)
+      if (approve && p && scopeOf(p) !== 'all') Object.assign(p, { scope: toAll ? 'all' : 'below', scope_owner: toAll ? null : me.id })
+      Object.assign(r, { status: approve ? 'approved' : 'denied', result_scope: approve ? (toAll ? 'all' : 'below') : null, decided_by: me.id, decided_at: new Date().toISOString() })
+    })
+  }
+  async listProjectDeletions() {
+    const me = this.me()
+    const people = this.state.profiles
+    if (me.role === 'admin') return this.state.projectDeletions.map((d) => ({ ...d }))
+    if (me.role !== 'l3') return []
+    return this.state.projectDeletions
+      .filter((d) => d.deleted_by === me.id || (d.scope !== 'all' && (isAtOrBelow(people, d.scope_owner, me.id) || isAtOrBelow(people, d.created_by, me.id))))
+      .map((d) => ({ ...d }))
   }
   async latestImport() {
     const last = this.state.imports.at(-1)
@@ -567,6 +717,9 @@ export class LocalStore implements DataStore {
           status: 'active',
           manual: false,
           last_seen_import_id: imp.id,
+          // a project the master sheet takes over is everyone's (0020)
+          scope: 'all',
+          scope_owner: null,
         })
       }
       for (const a of diff.added) {
@@ -703,7 +856,7 @@ export class LocalStore implements DataStore {
     return this.state.kanbanMoves.filter((m) => m.user_id === userId && m.moved_at >= since).map((m) => ({ ...m, note: m.note ?? '' }))
   }
   async setProjectIdCode(projectId: string, code: string) {
-    if (this.me().role !== 'admin') throw new Error('관리자만 ID 코드를 바꿉니다')
+    if (!canEditProject(this.project(projectId), this.me(), this.state.profiles)) throw new Error('이 프로젝트의 ID 코드는 바꿀 수 없습니다')
     const c = code.trim().toUpperCase()
     const problem = idCodeProblem(c, this.state.projects, projectId)
     if (problem) throw new Error(problem)

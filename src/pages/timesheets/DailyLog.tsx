@@ -38,7 +38,7 @@ export function DailyLog() {
   const { store } = useStore()
   const user = useUser()
   const { search } = useLocation()
-  const { date, setDate, engineer, projects, aliases, workTypes, nonwork, latestImport, reloadMaster, profiles, visible, aiEnabled } = useTimesheets()
+  const { date, setDate, engineer, projects, usableProjects, aliases, workTypes, nonwork, latestImport, reloadMaster, profiles, visible, aiEnabled } = useTimesheets()
   const nonworkNames = useMemo(() => nonwork.map((x) => x.name), [nonwork])
   const canEdit = engineer.id === user.id || user.role === 'admin'
 
@@ -116,7 +116,8 @@ export function DailyLog() {
 
   const ctx = useMemo<GridContext>(
     () => ({
-      projects,
+      // the dropdown offers the projects in this person's lists (적용범위); names come from every readable one
+      projects: usableProjects,
       aliases,
       byId,
       workTypes: myWorkTypes,
@@ -127,7 +128,7 @@ export function DailyLog() {
       color: (kind, projectId, label) => categoryColor(kind, projectId ? byId.get(projectId) : undefined, prefs, label),
       nonwork: nonworkNames,
     }),
-    [projects, aliases, byId, myWorkTypes, workTypeById, slots, lunch, engineer.id, date, prefs, nonworkNames],
+    [usableProjects, aliases, byId, myWorkTypes, workTypeById, slots, lunch, engineer.id, date, prefs, nonworkNames],
   )
 
   const colorOfTemplate = (t: TaskTemplate) => templateColor(t, t.group_project_id ? byId.get(t.group_project_id) : undefined, prefs)
@@ -570,7 +571,7 @@ export function DailyLog() {
   const panel = (id: PanelId) => (id === 'log' ? logCard : id === 'today' ? todayPanel : id === 'quick' ? quickPanel : teamPanel)
   const sheet: SheetBase = {
     date,
-    base: { projects, aliases, byId, workTypes: myWorkTypes, workTypeById, color: ctx.color, nonwork: nonworkNames },
+    base: { projects: usableProjects, aliases, byId, workTypes: myWorkTypes, workTypeById, color: ctx.color, nonwork: nonworkNames },
     colors: gridColors,
     options: optionsApi,
     layout: prefs.grid,
@@ -617,7 +618,7 @@ export function DailyLog() {
                     onChange={(e) => e.target.value && void mapLabel(label, e.target.value)}
                   >
                     <option value="">Map to…</option>
-                    {projects
+                    {usableProjects
                       .filter(isSelectable)
                       .map((p) => (
                         <option key={p.id} value={p.id}>

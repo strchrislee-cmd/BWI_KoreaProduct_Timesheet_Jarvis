@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { createContext, useContext, useMemo } from 'react'
+import { createContext, useContext, useEffect, useMemo } from 'react'
 import { NavLink, Outlet, useLocation, useSearchParams } from 'react-router'
 import { TITLE_CLASS } from '../../components/Shell'
 import { ErrorNote, Loading, cx } from '../../components/ui'
@@ -7,6 +7,7 @@ import { useStore, useUser } from '../../data/StoreContext'
 import { readPrefs } from '../../data/preferences'
 import { visibleIds, withoutTestAccounts, type AccessRequest } from '../../domain/org'
 import { sortProjects } from '../../domain/projects'
+import { inScope } from '../../domain/projectScope'
 import { addDays, isoWeek, shortLabel, todayLocal } from '../../domain/time'
 import type { GroupProject, MasterImport, Profile, ProjectAlias, WorkType } from '../../domain/types'
 import { sortWorkTypes } from '../../domain/workTypes'
@@ -29,7 +30,12 @@ interface TimesheetsValue {
   orgReady: boolean
   /** AI 정리 is on (an admin turned it on and set the key in Admin → AI) */
   aiEnabled: boolean
+  /** every project you can read (names of logs, Mapping), in order */
   projects: GroupProject[]
+  /** the ones in the viewed person's lists (적용범위 0020: 전체, theirs, their organisation's) — for pickers */
+  usableProjects: GroupProject[]
+  /** everyone, test accounts included (the Org Chart line for 적용범위) */
+  orgProfiles: Profile[]
   aliases: ProjectAlias[]
   /** MID (중분류) list in the admin's order, hidden ones included */
   workTypes: WorkType[]
@@ -133,6 +139,8 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
       orgReady: requests.ok,
       aiEnabled: !!org?.ai_enabled,
       projects: sortProjects(projects),
+      usableProjects: sortProjects(projects.filter((p) => inScope(p, engineerId, everyone))),
+      orgProfiles: everyone,
       // team aliases + the viewed person's personal ones (theirs decide how their own labels map)
       aliases: aliases.filter((a) => !a.user_id || a.user_id === engineerId),
       workTypes: sortWorkTypes(workTypes),
@@ -141,6 +149,23 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
       reloadMaster: master.reload,
     }
   }, [master.data, master.reload, date, params, setParams, user, canPickEngineer])
+
+  // someone else's change (a project an admin added, a Non-Work item …) shows when you come back to the app
+  const reload = master.reload
+  useEffect(() => {
+    let last = Date.now()
+    const again = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 30_000) return
+      last = Date.now()
+      reload()
+    }
+    window.addEventListener('focus', again)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      window.removeEventListener('focus', again)
+      document.removeEventListener('visibilitychange', again)
+    }
+  }, [reload])
 
   const { week } = isoWeek(date)
 
