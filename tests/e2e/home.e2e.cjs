@@ -213,17 +213,17 @@ const report = createReport({
   const leaveRows = await page.getByTestId('leave-row').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()))
   const home = { widgets: await sizes(), week, leave: leaveRows }
   const c6 = report.check({
-    name: 'Home 기본 위젯 4개 · 업무 기록(이번 주, 오래 걸린 순) · 휴가(나 + 체크한 팀원, 2주)',
-    expected: "위젯 [오늘 내 업무 1×2, 팀 진행 업무 1×2, 업무 기록 2×2, 휴가 2×1] · 이번 주: '설계 검토 18일째 … 1h', '도면 정리 3일째' (끝난 시험 보고서는 이번 주에 없음) · 휴가: 나 11/30–12/01, 서지아 12/02 (한서윤 없음)",
+    name: 'Home 기본 위젯 5개 · 업무 기록(이번 주, 오래 걸린 순) · 휴가(나 + 체크한 팀원, 2주)',
+    expected: "위젯 [오늘 내 업무 1×2, 팀 진행 업무 1×2, 업무 기록 2×2, 휴가 2×1, 퀵링크 2×2] · 이번 주: '설계 검토 18일째 … 1h', '도면 정리 3일째' (끝난 시험 보고서는 이번 주에 없음) · 휴가: 나 11/30–12/01, 서지아 12/02 (한서윤 없음)",
     actual: `위젯 [${home.widgets.join(', ')}] · 이번 주 [${week.join(' / ')}] · 휴가 [${leaveRows.join(' / ')}]`,
     how: 'data-widget · data-w · data-h, work-record 글자 순서, leave-row 글자',
     pass:
-      home.widgets.join('|') === 'today 1×2|team 1×2|worklog 2×2|leave 2×1' &&
+      home.widgets.join('|') === 'today 1×2|team 1×2|worklog 2×2|leave 2×1|quicklinks 2×2' &&
       week.length === 2 && week[0].startsWith('설계 검토') && week[0].includes('18일째') && week[0].includes('1h') && week[1].startsWith('도면 정리') && week[1].includes('3일째') &&
       leaveRows.length === 2 && leaveRows[0].includes('나') && leaveRows[1].includes('서지아') && !leaveRows.some((t) => t.includes('한서윤')),
   })
   await page.mouse.move(700, 10)
-  await report.shot(page, { caption: 'Home: 위젯 4개 — 오늘 내 업무 · 팀 진행 업무 · 업무 기록(이번 주) · 휴가', marks: [{ target: page.locator('[data-widget="worklog"]'), n: c6, label: '업무 기록' }, { target: page.locator('[data-widget="leave"]'), n: c6, label: '휴가' }] })
+  await report.shot(page, { caption: 'Home: 기본 위젯 — 오늘 내 업무 · 팀 진행 업무 · 업무 기록(이번 주) · 휴가 · 퀵링크', marks: [{ target: page.locator('[data-widget="worklog"]'), n: c6, label: '업무 기록' }, { target: page.locator('[data-widget="leave"]'), n: c6, label: '휴가' }] })
   await page.getByRole('group', { name: 'Work period' }).getByRole('button', { name: '이번 달' }).click()
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="work-record"]').length === 3)
   const month = await records()
@@ -255,10 +255,10 @@ const report = createReport({
   await page.mouse.move(700, 10)
   const c8 = report.check({
     name: '배치 편집: 모서리로 크기(칸 단위) · 손잡이로 순서 · × 로 빼기 · + 에 다시 넣을 위젯',
-    expected: "업무 기록 2×2 → 3×3, 휴가가 맨 앞, 팀 진행 업무 빠짐, + 에 '+ 팀 진행 업무'",
+    expected: "업무 기록 2×2 → 3×3, 휴가가 맨 앞, 팀 진행 업무 빠짐 (퀵링크는 그대로 끝에), + 에 '+ 팀 진행 업무'",
     actual: `[${editing.join(', ')}], + [${offered.join(', ')}]`,
     how: 'Resize 업무 기록 끌기(+360px, +170px), Move 휴가를 오늘 내 업무 위로, Remove 팀 진행 업무, widget-add 버튼',
-    pass: editing.join('|') === 'leave 2×1|today 1×2|worklog 3×3' && offered.join('|') === '+ 팀 진행 업무',
+    pass: editing.join('|') === 'leave 2×1|today 1×2|worklog 3×3|quicklinks 2×2' && offered.join('|') === '+ 팀 진행 업무',
   })
   await report.shot(page, { caption: '배치 편집: 점 격자, 손잡이 · 크기 · ×, + 위젯 추가, 저장 / 취소 / 기본 설정으로', marks: [{ target: page.locator('[data-widget="worklog"]'), n: c8, label: '3×3' }, { target: page.getByTestId('widget-add'), n: c8, label: '+ 위젯 추가' }, { target: page.getByTestId('home-layout-toast'), n: c8, label: '저장' }] })
   await page.getByTestId('widget-add').getByRole('button', { name: '+ 팀 진행 업무' }).click()
@@ -275,10 +275,10 @@ const report = createReport({
   const cancelled = await sizes()
   report.check({
     name: '저장하면 새로 고쳐도 유지(사람마다), 취소하면 그대로',
-    expected: "[휴가 2×1, 오늘 내 업무 1×2, 업무 기록 3×3, 팀 진행 업무 1×2], preferences.home 4개, 취소 후에도 같음",
+    expected: "[휴가 2×1, 오늘 내 업무 1×2, 업무 기록 3×3, 퀵링크 2×2, 팀 진행 업무 1×2], preferences.home 5개, 취소 후에도 같음",
     actual: `저장 후 [${saved.join(', ')}], home ${savedPref?.length}개, 취소 후 [${cancelled.join(', ')}]`,
     how: '+ 팀 진행 업무 → 저장 → 새로 고침, profiles.preferences.home, 배치 편집 → Remove 휴가 → 취소',
-    pass: saved.join('|') === 'leave 2×1|today 1×2|worklog 3×3|team 1×2' && savedPref?.length === 4 && cancelled.join('|') === saved.join('|'),
+    pass: saved.join('|') === 'leave 2×1|today 1×2|worklog 3×3|quicklinks 2×2|team 1×2' && savedPref?.length === 5 && cancelled.join('|') === saved.join('|'),
   })
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건${errors.length ? ': ' + errors.join(' | ') : ''}`, how: 'pageerror 수 === 0', pass: errors.length === 0 })

@@ -54,6 +54,7 @@ psql -h "$WORK" -p "$PORT" -U postgres -d postgres -X -q -v ON_ERROR_STOP=1 \
   -f supabase/migrations/0018_team_leave_nonwork.sql \
   -f supabase/migrations/0019_task_ids_rename.sql \
   -f supabase/migrations/0020_project_scope.sql \
+  -f supabase/migrations/0021_quick_links.sql \
   -f tests/db/helpers.sql \
   -f "$WORK/name_keys.sql" \
   -f tests/db/rls.sql -o /dev/null 2>&1 | sed -e 's/^psql:[^ ]* NOTICE:  /  /'

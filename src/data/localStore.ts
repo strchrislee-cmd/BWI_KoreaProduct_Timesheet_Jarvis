@@ -38,6 +38,7 @@ import {
   type ProjectScope,
   type ShareRequest,
 } from '../domain/projectScope'
+import { QUICK_NOTE_MAX, canDeleteQuickNote, canEditQuickLink, quickLinkProblem, type QuickLink, type QuickLinkNote } from '../domain/quickLinks'
 
 // Demo mode: same behaviour as the Supabase schema, persisted in localStorage.
 const KEY = 'timecrumbs-demo-v1'
@@ -77,6 +78,9 @@ interface DemoState {
   shareRequests: ShareRequest[]
   /** deletion history of projects (0020) */
   projectDeletions: ProjectDeletion[]
+  /** Home 퀵링크 and their memos (0021) */
+  quickLinks: QuickLink[]
+  quickLinkNotes: QuickLinkNote[]
 }
 
 const uid = () => crypto.randomUUID()
@@ -148,6 +152,8 @@ function seed(): DemoState {
     nonworkItems: defaultNonworkItems(),
     shareRequests: [],
     projectDeletions: [],
+    quickLinks: [],
+    quickLinkNotes: [],
   }
 }
 
@@ -181,7 +187,7 @@ export class LocalStore implements DataStore {
     const legacy = localStorage.getItem(LEGACY_KEY)
     const raw = localStorage.getItem(KEY) ?? legacy
     if (raw) {
-      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'projectLinks' | 'workRequests' | 'teamsHint' | 'nextTaskNo' | 'nonworkItems' | 'shareRequests' | 'projectDeletions'>
+      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'projectLinks' | 'workRequests' | 'teamsHint' | 'nextTaskNo' | 'nonworkItems' | 'shareRequests' | 'projectDeletions' | 'quickLinks' | 'quickLinkNotes'>
       // demo data saved by older versions lacks these collections / fields
       const epoch = '2026-01-01T00:00:00.000Z'
       this.state = {
@@ -206,6 +212,8 @@ export class LocalStore implements DataStore {
         nonworkItems: saved.nonworkItems ?? defaultNonworkItems(),
         shareRequests: saved.shareRequests ?? [],
         projectDeletions: saved.projectDeletions ?? [],
+        quickLinks: saved.quickLinks ?? [],
+        quickLinkNotes: saved.quickLinkNotes ?? [],
         profiles: saved.profiles.map((p) => ({
           ...p,
           email: ['demo@jarvis.local', 'demo@timecrumbs.local'].includes(p.email) ? DEMO_EMAIL : p.email,
@@ -673,6 +681,63 @@ export class LocalStore implements DataStore {
       Object.assign(r, { status: approve ? 'approved' : 'denied', result_scope: approve ? (toAll ? 'all' : 'below') : null, decided_by: me.id, decided_at: new Date().toISOString() })
     })
   }
+  /** as the 0021 rules: mine, my team's, admins every team's */
+  private canSeeQuickLink(l: QuickLink) {
+    const me = this.me()
+    return l.user_id === me.id || (l.team !== null && (l.team === me.team.trim() || me.role === 'admin'))
+  }
+  private quickLink(id: string) {
+    const l = this.state.quickLinks.find((x) => x.id === id && this.canSeeQuickLink(x))
+    if (!l) throw new Error('link not found')
+    return l
+  }
+  async listQuickLinks() {
+    return this.state.quickLinks.filter((l) => this.canSeeQuickLink(l)).map((l) => ({ ...l }))
+  }
+  async addQuickLink(link: { title: string; description: string; url: string; team: string | null; source_link_id?: string | null }) {
+    const me = this.me()
+    const problem = quickLinkProblem(link)
+    if (problem) throw new Error(problem)
+    if (link.team !== null && (!me.team.trim() || link.team !== me.team.trim())) throw new Error('팀 링크는 Org Chart의 내 팀에만 만듭니다')
+    const sort_order = Math.max(0, ...this.state.quickLinks.filter((l) => l.team === link.team && this.canSeeQuickLink(l)).map((l) => l.sort_order)) + 1
+    const now = new Date().toISOString()
+    this.mutate((s) =>
+      s.quickLinks.push({ id: uid(), user_id: me.id, team: link.team, title: link.title.trim(), description: link.description, url: link.url.trim(), source_link_id: link.source_link_id ?? null, sort_order, created_at: now, updated_at: now }),
+    )
+  }
+  async updateQuickLink(id: string, patch: { title: string; description: string; url: string }) {
+    const l = this.quickLink(id)
+    if (!canEditQuickLink(l, this.me())) throw new Error('만든 사람(팀 링크는 관리자도)만 고칠 수 있습니다')
+    const problem = quickLinkProblem(patch)
+    if (problem) throw new Error(problem)
+    this.mutate(() => Object.assign(l, { title: patch.title.trim(), description: patch.description, url: patch.url.trim(), updated_at: new Date().toISOString() }))
+  }
+  async deleteQuickLink(id: string) {
+    const l = this.quickLink(id)
+    if (!canEditQuickLink(l, this.me())) throw new Error('만든 사람(팀 링크는 관리자도)만 지울 수 있습니다')
+    this.mutate((s) => {
+      s.quickLinks = s.quickLinks.filter((x) => x.id !== id)
+      s.quickLinkNotes = s.quickLinkNotes.filter((n) => n.link_id !== id)
+    })
+  }
+  async listQuickLinkNotes(linkId: string) {
+    this.quickLink(linkId)
+    return this.state.quickLinkNotes.filter((n) => n.link_id === linkId).sort((a, b) => a.created_at.localeCompare(b.created_at)).map((n) => ({ ...n }))
+  }
+  async addQuickLinkNote(linkId: string, body: string) {
+    this.quickLink(linkId)
+    const text = body.trim()
+    if (!text) throw new Error('메모를 적어 주세요')
+    if (text.length > QUICK_NOTE_MAX) throw new Error(`메모는 ${QUICK_NOTE_MAX}자까지입니다`)
+    this.mutate((s) => s.quickLinkNotes.push({ id: uid(), link_id: linkId, user_id: DEMO_USER_ID, body: text, created_at: new Date().toISOString() }))
+  }
+  async deleteQuickLinkNote(id: string) {
+    const n = this.state.quickLinkNotes.find((x) => x.id === id)
+    if (!n) return
+    if (!canDeleteQuickNote(n, this.quickLink(n.link_id), this.me())) throw new Error('메모를 쓴 사람, 링크를 만든 사람, 관리자만 지웁니다')
+    this.mutate((s) => (s.quickLinkNotes = s.quickLinkNotes.filter((x) => x.id !== id)))
+  }
+
   async listProjectDeletions() {
     const me = this.me()
     const people = this.state.profiles

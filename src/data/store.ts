@@ -25,6 +25,7 @@ import type {
 import type { ProjectImportPlan } from '../domain/projectFile'
 import type { NonworkItem } from '../domain/nonwork'
 import type { ProjectDeletion, ProjectScope, ShareRequest } from '../domain/projectScope'
+import type { QuickLink, QuickLinkNote } from '../domain/quickLinks'
 
 /**
  * Everything the UI needs from persistence. Two implementations:
@@ -69,6 +70,17 @@ export interface DataStore {
   decideProjectShare(requestId: string, approve: boolean, toAll: boolean): Promise<void>
   /** Deletion history: admins all of it, L3s their organisation's (others: nothing). */
   listProjectDeletions(): Promise<ProjectDeletion[]>
+
+  /** Home 퀵링크 (0021): my own links and my Org Chart team's (admins: every team's). */
+  listQuickLinks(): Promise<QuickLink[]>
+  /** team: null = mine only, otherwise my own team's name */
+  addQuickLink(link: { title: string; description: string; url: string; team: string | null; source_link_id?: string | null }): Promise<void>
+  /** the maker (admins also a team link) */
+  updateQuickLink(id: string, patch: { title: string; description: string; url: string }): Promise<void>
+  deleteQuickLink(id: string): Promise<void>
+  listQuickLinkNotes(linkId: string): Promise<QuickLinkNote[]>
+  addQuickLinkNote(linkId: string, body: string): Promise<void>
+  deleteQuickLinkNote(id: string): Promise<void>
   /** new sort orders (No) of projects; admins */
   reorderProjects(updates: { id: string; sort_order: number }[]): Promise<void>
   /** Admins: apply a loaded project list file (see planProjectImport). */
@@ -217,6 +229,8 @@ export const BACKUP_TABLES = [
   'nonwork_items',
   'project_share_requests',
   'project_deletions',
+  'quick_links',
+  'quick_link_notes',
 ] as const
 
 export interface Backup {

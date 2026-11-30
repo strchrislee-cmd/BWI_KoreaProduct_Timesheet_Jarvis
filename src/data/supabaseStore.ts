@@ -30,6 +30,7 @@ import type { ProjectImportPlan } from '../domain/projectFile'
 import { defaultNonworkItems, nonworkNameProblem, sortNonwork, type NonworkItem } from '../domain/nonwork'
 import { idCodeProblem } from '../domain/taskIds'
 import type { ProjectDeletion, ProjectScope, ShareRequest } from '../domain/projectScope'
+import { QUICK_NOTE_MAX, quickLinkProblem, type QuickLink, type QuickLinkNote } from '../domain/quickLinks'
 
 type Result<T> = { data: T | null; error: { message: string } | null }
 
@@ -43,6 +44,7 @@ const missingFn = (res: Result<unknown>, name: string) =>
 const missingTable = (res: Result<unknown>, name: string) =>
   !!res.error && /does not exist|could not find the table|schema cache/i.test(res.error.message) && res.error.message.includes(name)
 const NEEDS_0020 = '이 기능은 DB 변경 0020(적용범위)을 실행한 뒤에 쓸 수 있습니다.'
+const NEEDS_0021 = '퀵링크는 DB 변경 0021을 실행한 뒤에 쓸 수 있습니다.'
 
 function must<T>(res: Result<T>): T {
   if (res.error) throw new Error(res.error.message)
@@ -223,6 +225,43 @@ export class SupabaseStore implements DataStore {
     const res = await this.sb.from('project_deletions').select('*').order('deleted_at', { ascending: false })
     if (missingTable(res, 'project_deletions')) return []
     return must<ProjectDeletion[]>(res)
+  }
+
+  async listQuickLinks() {
+    const res = await this.sb.from('quick_links').select('*')
+    if (missingTable(res, 'quick_links')) return []
+    return must<QuickLink[]>(res)
+  }
+  async addQuickLink(link: { title: string; description: string; url: string; team: string | null; source_link_id?: string | null }) {
+    const problem = quickLinkProblem(link)
+    if (problem) throw new Error(problem)
+    const list = await this.listQuickLinks()
+    const sort_order = Math.max(0, ...list.filter((l) => l.team === link.team).map((l) => l.sort_order)) + 1
+    const res = await this.sb.from('quick_links').insert({ ...link, title: link.title.trim(), url: link.url.trim(), source_link_id: link.source_link_id ?? null, sort_order })
+    if (missingTable(res, 'quick_links')) throw new Error(NEEDS_0021)
+    must(res)
+  }
+  async updateQuickLink(id: string, patch: { title: string; description: string; url: string }) {
+    const problem = quickLinkProblem(patch)
+    if (problem) throw new Error(problem)
+    const rows = must<{ id: string }[]>(await this.sb.from('quick_links').update({ title: patch.title.trim(), description: patch.description, url: patch.url.trim() }).eq('id', id).select('id'))
+    if (!rows.length) throw new Error('만든 사람(팀 링크는 관리자도)만 고칠 수 있습니다')
+  }
+  async deleteQuickLink(id: string) {
+    const rows = must<{ id: string }[]>(await this.sb.from('quick_links').delete().eq('id', id).select('id'))
+    if (!rows.length) throw new Error('만든 사람(팀 링크는 관리자도)만 지울 수 있습니다')
+  }
+  async listQuickLinkNotes(linkId: string) {
+    return must<QuickLinkNote[]>(await this.sb.from('quick_link_notes').select('*').eq('link_id', linkId).order('created_at'))
+  }
+  async addQuickLinkNote(linkId: string, body: string) {
+    const text = body.trim()
+    if (!text) throw new Error('메모를 적어 주세요')
+    if (text.length > QUICK_NOTE_MAX) throw new Error(`메모는 ${QUICK_NOTE_MAX}자까지입니다`)
+    must(await this.sb.from('quick_link_notes').insert({ link_id: linkId, body: text }))
+  }
+  async deleteQuickLinkNote(id: string) {
+    must(await this.sb.from('quick_link_notes').delete().eq('id', id))
   }
   async latestImport() {
     return must<MasterImport | null>(

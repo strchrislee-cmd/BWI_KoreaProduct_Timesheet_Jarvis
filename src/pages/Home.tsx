@@ -22,6 +22,7 @@ import { CardDetail } from './timesheets/CardDetail'
 import { LEAVE_LABEL } from './timesheets/Leave'
 import { displayName } from './timesheets/projectUi'
 import { useColorPrefs } from './timesheets/useColorPrefs'
+import { QuickLinksWidget } from './QuickLinksWidget'
 
 /** a teammate with no Daily Log record for this long is shown faded (as on the Kanban board) */
 const STALE_MINUTES = 120
@@ -43,7 +44,8 @@ interface HomeData {
 /**
  * Home (2026-11-29): widgets in a bento grid, like the first Home design. 배치 편집: add (+), remove (×),
  * move (drag the title) and resize (drag the corner, in grid columns × rows); saved per person.
- * Widgets: 오늘 내 업무, 팀 진행 업무, 업무 기록 (longest first in a period), 휴가 (me + checked teammates).
+ * Widgets: 오늘 내 업무, 팀 진행 업무, 업무 기록 (longest first in a period), 휴가 (me + checked teammates),
+ * 퀵링크 (my links and my team's, 2026-11-30).
  */
 export function Home() {
   const tr = useT()
@@ -129,12 +131,23 @@ export function Home() {
   }
 
   const content = (type: WidgetType, d: HomeData) =>
-    type === 'today' ? <TodayWidget d={d} clock={clock} /> : type === 'team' ? <TeamWidget d={d} clock={clock} /> : type === 'worklog' ? <WorkLogWidget d={d} today={today} onChanged={data.reload} /> : <LeaveWidget d={d} today={today} />
+    type === 'today' ? (
+      <TodayWidget d={d} clock={clock} />
+    ) : type === 'team' ? (
+      <TeamWidget d={d} clock={clock} />
+    ) : type === 'worklog' ? (
+      <WorkLogWidget d={d} today={today} onChanged={data.reload} />
+    ) : type === 'quicklinks' ? (
+      <QuickLinksWidget projects={d.projects} profiles={d.profiles} />
+    ) : (
+      <LeaveWidget d={d} today={today} />
+    )
   const linkOf: Record<WidgetType, { to: string; label: string }> = {
     today: { to: `/work?date=${today}`, label: 'Daily Log' },
     team: { to: `/work/kanban?date=${today}`, label: 'Daily Kanban' },
     worklog: { to: `/work/kanban?date=${today}`, label: 'Daily Kanban' },
     leave: { to: `/team/leave?date=${today}`, label: 'Leave' },
+    quicklinks: { to: `/projects?date=${today}`, label: 'Project hub' },
   }
   const missing = missingWidgets(list)
 
