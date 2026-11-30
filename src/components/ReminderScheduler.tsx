@@ -131,14 +131,14 @@ function NotifyPermissionBar() {
       role="dialog"
       aria-label="Allow desktop notifications"
       data-testid="notify-permission"
-      className="glass-strong fixed left-1/2 top-3 z-50 flex max-w-[calc(100vw-16px)] -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-1 rounded-card px-4 py-2 text-sm shadow-xl"
+      className="glass-strong fixed left-1/2 top-3 z-50 flex w-[min(42rem,calc(100vw-16px))] -translate-x-1/2 items-center gap-3 rounded-card px-4 py-2.5 text-sm shadow-xl"
     >
       <Bell size={16} className="shrink-0 text-primary" />
-      <span>
+      <span className="min-w-0 flex-1">
         <b>30분 기록 알림을 PC 알림으로 받을까요?</b>
         <span className="block text-xs text-muted">브라우저에 TeamEmbedded가 열려 있으면, 다른 프로그램을 쓰는 중에도 화면 구석에 떠서 누르거나 닫을 때까지 남아 있습니다.</span>
       </span>
-      <span className="flex gap-1">
+      <span className="flex shrink-0 gap-1">
         <Button className="!px-3 !py-1 text-xs" onClick={() => void allow()}>
           PC 알림 켜기
         </Button>

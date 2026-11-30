@@ -1,0 +1,136 @@
+{
+  "id": "pc-notify",
+  "title": "30분 기록 알림을 PC 알림으로 (허용 묻기 · 남아 있는 알림 · 누르면 앱으로)",
+  "suite": "tests/e2e/notify.e2e.cjs",
+  "request": "알람이 팝업으로 따로 뜨지 않아 브라우저를 켜지 않으면 보이지 않음. 다른 서비스처럼 알림 허용을 물어본 뒤 브라우저에 서비스가 켜져만 있으면 응용프로그램처럼 알려 주게. (결정) 회사 PC는 프로그램 설치가 막혀 있어 앱 설치는 하지 않고 PC 알림만, 알림은 누르거나 닫을 때까지 남게.",
+  "criteria": [
+    "30분 알림이 켜져 있고 이 주소에서 아직 알림을 묻지 않았으면 앱 위쪽에 \"PC 알림 켜기\" — 누르면 허용을 묻고, 허용되면 확인 알림.",
+    "TeamEmbedded를 보고 있지 않을 때(최소화 · 다른 탭 · 다른 프로그램) 정각 · 30분에 시스템 알림: 누르거나 닫을 때까지 남음(requireInteraction), 같은 종류는 새 알림이 바꿔 씀.",
+    "알림을 누르면 TeamEmbedded 창이 앞으로 나오고 그날 Daily Log로. 앱 안 입력 창에서 답하면(나중에 · 저장) 시스템 알림도 닫힘.",
+    "TeamEmbedded를 보고 있을 때는 앱 안 입력 창만(시스템 알림 없음).",
+    "설정 → 알림: 차단되어 있으면 다시 허용하는 방법 안내. 서비스 워커(/sw.js)는 캐시 없이 알림 누르기만 처리."
+  ],
+  "date": "2026-11-30",
+  "commit": "386530e + 커밋 전 변경",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×900, 가짜 시계(2026-11-16 월 10:29:30), 데모 모드, 알림은 기록용 가짜(헤드리스 크로미움은 알림을 허용하지 않음)"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "알림을 아직 묻지 않았으면 앱 위쪽에 \"PC 알림 켜기\"",
+      "expected": "권한 '아직 묻지 않음'에서 'PC 알림으로 받을까요?' 막대와 'PC 알림 켜기' · '나중에'",
+      "actual": "권한 default, 막대 '30분 기록 알림을 PC 알림으로 받을까요?'",
+      "how": "notify-permission 막대, Notification.permission",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 2,
+      "name": "PC 알림 켜기 → 허용, 확인 알림, 막대 사라짐",
+      "expected": "권한 granted, 'PC 알림이 켜졌습니다' 알림, 막대 없음",
+      "actual": "권한 granted, 알림 'TeamEmbedded · PC 알림이 켜졌습니다', 막대 0개",
+      "how": "PC 알림 켜기 → Notification.requestPermission, window.__notes",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 3,
+      "name": "다른 창을 보고 있을 때 정각 · 30분: 남아 있는 시스템 알림 + 앱 안 입력 창",
+      "expected": "'TeamEmbedded · 30분 기록' · '10:00–10:30 업무를 기록해 주세요', 누르거나 닫을 때까지 남음(requireInteraction), tag timecrumbs-reminder, 누르면 /work?date=2026-11-16 · 앱 안 입력 창도",
+      "actual": "'TeamEmbedded · 30분 기록' · '10:00–10:30 업무를 기록해 주세요', 남음 true, tag timecrumbs-reminder, url /work?date=2026-11-16 · 입력 창 1개",
+      "how": "clock.runFor 40초(10:30), 서비스 워커 showNotification 기록, 30-min reminder dialog",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 4,
+      "name": "알림을 누르면 TeamEmbedded가 그날 Daily Log로",
+      "expected": "/team 에서 알림 누름 → /work?date=2026-11-16",
+      "actual": "/work?date=2026-11-16",
+      "how": "서비스 워커가 보내는 'te-open' 메시지, 주소",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 5,
+      "name": "앱 안에서 답하면(나중에) 시스템 알림도 닫힘",
+      "expected": "열려 있던 30분 기록 알림 모두 닫힘",
+      "actual": "[true]",
+      "how": "나중에 → getNotifications({tag}) → close",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 6,
+      "name": "TeamEmbedded를 보고 있을 때는 앱 안 입력 창만",
+      "expected": "11:30 입력 창, 새 시스템 알림 0건",
+      "actual": "입력 창 1개, 새 알림 0건",
+      "how": "window.__focus = true(document.hasFocus), clock.runFor 30분",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 7,
+      "name": "차단되어 있으면 다시 허용하는 방법 · 서비스 워커는 알림 누르기만",
+      "expected": "설정 → 알림에 '자물쇠 → 알림 → 허용 … Windows 설정 → 알림' 안내 · /sw.js 200, notificationclick 처리, 캐시 안 씀",
+      "actual": "안내 '알림이 차단되어 있습니다: 주소창 왼쪽 자물쇠(사이트 정보) → 알림 →…' · /sw.js 200 text/javascript, 누르기 true, 캐시 false",
+      "how": "notification-denied-help, fetch /sw.js",
+      "pass": true,
+      "shot": 3
+    },
+    {
+      "n": 8,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "30분 알림이 켜져 있고 아직 알림을 묻지 않았을 때: 앱 위쪽 \"PC 알림 켜기\"",
+      "marks": [
+        {
+          "n": 1,
+          "label": "PC 알림 켜기"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "다른 창을 보는 동안 10:30: 시스템 알림(화면 구석, 남아 있음)과 앱 안 입력 창이 함께",
+      "marks": [
+        {
+          "n": 3,
+          "label": "앱 안 입력 창"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "file": "shot-03.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "설정 → 알림: 차단되어 있을 때 다시 허용하는 방법",
+      "marks": [
+        {
+          "n": 7,
+          "label": "허용 방법"
+        }
+      ]
+    }
+  ],
+  "passed": 8,
+  "total": 8
+}
