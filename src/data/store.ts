@@ -81,6 +81,11 @@ export interface DataStore {
   listQuickLinkNotes(linkId: string): Promise<QuickLinkNote[]>
   addQuickLinkNote(linkId: string, body: string): Promise<void>
   deleteQuickLinkNote(id: string): Promise<void>
+
+  /** Server push for the 30-minute reminder (0022): this browser's subscription, saved for the signed-in user. */
+  savePushSubscription(sub: { endpoint: string; p256dh: string; auth: string; user_agent: string }): Promise<void>
+  /** Send a test push to my own browsers (server); how many were sent / failed. */
+  sendTestPush(): Promise<{ sent: number; failed: number; errors: string[] }>
   /** new sort orders (No) of projects; admins */
   reorderProjects(updates: { id: string; sort_order: number }[]): Promise<void>
   /** Admins: apply a loaded project list file (see planProjectImport). */

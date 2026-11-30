@@ -9,6 +9,7 @@ import { readQuickSlots, type QuickSlots } from '../domain/quickTasks'
 import { PANEL_OPACITY_DEFAULT, PANEL_OPACITY_MIN } from '../lib/panelOpacity'
 import { readColorPrefs, type ColorPrefs } from '../pages/timesheets/colors'
 import { readHome, type WidgetPlace } from '../domain/homeLayout'
+import { reminderModeOf, type ReminderMode } from '../domain/reminders'
 
 export interface GridPrefs {
   timeWidth: number
@@ -24,8 +25,7 @@ export type BackgroundMode = 'gradient' | 'unsplash' | 'upload'
 export type FlowSpeed = 'slow' | 'normal' | 'fast'
 export type UiStyle = 'blur' | 'liquid'
 /** The 30-minute reminder: off, an input toast (직접 입력), or log the Doing card (Daily Kanban → Log Enable) */
-export type ReminderMode = 'off' | 'input' | 'doing'
-const isReminderMode = (v: unknown): v is ReminderMode => v === 'off' || v === 'input' || v === 'doing'
+export type { ReminderMode } from '../domain/reminders'
 
 export const FLOW_SPEEDS: { value: FlowSpeed; label: string }[] = [
   { value: 'slow', label: '느리게' },
@@ -126,7 +126,7 @@ export function readPrefs(preferences: Profile['preferences']): Prefs {
       wrap: grid.wrap !== false,
     },
     // before one setting: notifications (input toast) and kanbanLog (Log Enable) were separate switches
-    reminder: isReminderMode(p.reminder) ? p.reminder : p.kanbanLog === true ? 'doing' : p.notifications === true ? 'input' : 'off',
+    reminder: reminderModeOf(p),
     background: {
       mode: bg.mode === 'unsplash' || bg.mode === 'upload' ? bg.mode : 'gradient',
       seed: typeof bg.seed === 'string' ? bg.seed : null,

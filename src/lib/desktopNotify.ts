@@ -2,7 +2,7 @@
 // can stay on screen until clicked or closed, like an installed program's; clicking one brings the
 // TeamEmbedded window forward. Falls back to a plain page notification where there is no service worker.
 
-export const REMINDER_TAG = 'timecrumbs-reminder'
+export { REMINDER_TAG } from '../domain/reminders'
 
 export const notifySupported = () => typeof Notification !== 'undefined'
 
@@ -24,9 +24,10 @@ export function registerNotifyWorker(): Promise<ServiceWorkerRegistration | null
 
 /**
  * Show a system notification. `url` (an app path) opens when it is clicked; `sticky` keeps it until it
- * is clicked or closed (where the system allows). Returns false when notifications are not allowed.
+ * is clicked or closed (where the system allows); `key` (e.g. 2026-11-30:27) is not shown twice — the
+ * server's push (public/sw.js) may already have shown that half hour. Returns false when not allowed.
  */
-export async function showDesktopNotification(title: string, o: { body: string; tag: string; url: string; sticky?: boolean; onOpen?: (url: string) => void }): Promise<boolean> {
+export async function showDesktopNotification(title: string, o: { body: string; tag: string; url: string; sticky?: boolean; key?: string; onOpen?: (url: string) => void }): Promise<boolean> {
   if (!notifySupported() || Notification.permission !== 'granted') return false
   const options: NotificationOptions & { renotify?: boolean } = {
     body: o.body,
@@ -34,10 +35,11 @@ export async function showDesktopNotification(title: string, o: { body: string; 
     renotify: true, // a new reminder with the same tag replaces the old one and alerts again
     requireInteraction: !!o.sticky,
     icon: '/favicon.svg',
-    data: { url: o.url },
+    data: { url: o.url, key: o.key ?? null },
   }
   const reg = await registerNotifyWorker()
   if (reg) {
+    if (o.key && (await reg.getNotifications({ tag: o.tag })).some((n) => (n.data as { key?: string } | null)?.key === o.key)) return true
     await reg.showNotification(title, options)
     return true
   }
@@ -66,6 +68,3 @@ export function onNotificationOpen(cb: (url: string) => void): () => void {
   navigator.serviceWorker.addEventListener('message', listener)
   return () => navigator.serviceWorker.removeEventListener('message', listener)
 }
-
-/** the person is not looking at TeamEmbedded right now (minimised, another tab or another program) */
-export const appInBackground = () => document.visibilityState !== 'visible' || !document.hasFocus()

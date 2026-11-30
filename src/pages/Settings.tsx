@@ -19,6 +19,7 @@ import { crossSeconds } from '../lib/flowGradient'
 import { compressImage } from '../lib/files'
 import { FONT_CHOICES, loadFont } from '../lib/fonts'
 import { showDesktopNotification } from '../lib/desktopNotify'
+import { ensurePush, type PushState } from '../lib/push'
 import { SHOW_REMINDER_TOAST } from '../components/ReminderToast'
 import { AUTH_LINK } from '../lib/authLink'
 import { LANG_CHOICES, useT } from '../lib/i18n'
@@ -118,12 +119,13 @@ export function Settings() {
         </Card>
 
         <div className="flex flex-col gap-4">
-          <Card title="Data">
-            <p className="text-sm">
-              Mode: <strong>{store.mode === 'demo' ? 'Demo (this browser only)' : 'Supabase'}</strong>
-            </p>
-            {store.mode === 'demo' && (
-              // demo only: preview what an L1–L3 user sees (with Supabase, admins set levels in Admin)
+          {/* demo only (2026-11-30: the "Mode: Supabase" line is gone — nothing to do with it) */}
+          {store.mode === 'demo' && (
+            <Card title="Data">
+              <p className="text-sm">
+                Mode: <strong>Demo (this browser only)</strong>
+              </p>
+              {/* preview what an L1–L3 user sees (with Supabase, admins set levels in Admin) */}
               <label className="mt-3 block text-sm">
                 <span className="mb-1 block font-semibold text-muted">데모: 등급 바꿔 보기</span>
                 <select
@@ -143,8 +145,6 @@ export function Settings() {
                   ))}
                 </select>
               </label>
-            )}
-            {store.mode === 'demo' && (
               <Button
                 variant="outline"
                 className="mt-3"
@@ -157,8 +157,8 @@ export function Settings() {
               >
                 Reset demo data
               </Button>
-            )}
-          </Card>
+            </Card>
+          )}
           {user.role === 'admin' && <TestDataCard />}
         </div>
         {store.mode === 'supabase' && <PasswordCard />}
@@ -347,10 +347,33 @@ function TestDataCard() {
 
 /** 30-minute browser reminders (A4). */
 function NotificationsCard() {
+  const { store } = useStore()
   const { prefs, update, error } = usePreferences()
   const supported = typeof Notification !== 'undefined'
   const [permission, setPermission] = useState<string>(supported ? Notification.permission : 'unsupported')
   const [msg, setMsg] = useState('')
+  /** the server's push for this browser (2026-11-30) */
+  const [push, setPush] = useState<PushState | null>(null)
+  const [pushMsg, setPushMsg] = useState('')
+  const serverPush = store.mode === 'supabase' && prefs.reminder !== 'off'
+  useEffect(() => {
+    if (serverPush && permission === 'granted') void ensurePush(store).then(setPush)
+  }, [serverPush, permission, store])
+
+  async function reconnect() {
+    setPushMsg('')
+    setPush(null)
+    setPush(await ensurePush(store, true))
+  }
+  async function testPush() {
+    setPushMsg('보내는 중…')
+    try {
+      const r = await store.sendTestPush()
+      setPushMsg(r.sent ? `서버 알림을 보냈습니다 (브라우저 ${r.sent}개${r.failed ? `, 실패 ${r.failed}개: ${r.errors.join(' / ')}` : ''}). 몇 초 안에 화면 구석에 떠야 합니다.` : `보내지 못했습니다: ${r.errors.join(' / ')}`)
+    } catch (e) {
+      setPushMsg((e as Error).message)
+    }
+  }
 
   /** off, or on with a style; turning it on asks the browser for notifications (the in-app popup works either way) */
   async function choose(mode: ReminderMode) {
@@ -384,7 +407,7 @@ function NotificationsCard() {
       <p className="mt-1 text-xs text-muted">
         <strong>직접 입력</strong>: 화면 오른쪽 아래 입력 창에서 바로 기록하거나 <strong>이전 업무 계속</strong>으로 빈 칸을 채웁니다. <strong>Doing 카드로 기록</strong>: Doing 카드를 한 번에 기록하거나 고쳐 적습니다(Daily Kanban의 Log Enable과 같은 설정).
       </p>
-      <p className="mt-1 text-xs text-muted">TeamEmbedded 탭이 열려 있어야 합니다(최소화·다른 탭·다른 프로그램 뒤는 괜찮음). 브라우저 권한이 허용되어 있으면, TeamEmbedded를 보고 있지 않을 때 <strong>PC 알림</strong>이 화면 구석에 떠서 누르거나 닫을 때까지 남고, 누르면 이 창이 앞으로 나옵니다.</p>
+      <p className="mt-1 text-xs text-muted">브라우저 권한이 허용되어 있으면 방금 끝난 30분이 비어 있을 때마다 <strong>PC 알림</strong>이 화면 구석에 떠서 누르거나 닫을 때까지 남고, 누르면 TeamEmbedded 창이 앞으로 나옵니다. 앱을 보고 있으면 앱 안 입력 창도 함께 뜨고, 거기서 답하면 PC 알림도 닫힙니다.</p>
       {permission === 'denied' && (
         <p className="mt-1 text-xs text-[#9a3a0e]" data-testid="notification-denied-help">
           알림이 차단되어 있습니다: 주소창 왼쪽 자물쇠(사이트 정보) → 알림 → 허용, 그리고 Windows 설정 → 시스템 → 알림에서 Chrome · Edge 알림이 켜져 있는지 확인해 주세요.
@@ -393,6 +416,36 @@ function NotificationsCard() {
       <p className="mt-2 text-sm">
         브라우저 권한: <strong data-testid="notification-permission">{status}</strong>
       </p>
+      {serverPush && permission === 'granted' && (
+        <div className="mt-2 rounded-control bg-white/60 px-3 py-2" data-testid="server-push">
+          <p className="text-sm">
+            서버 알림:{' '}
+            <strong data-testid="server-push-state">{!push ? '확인 중…' : push.state === 'on' ? '켜짐 (이 브라우저)' : push.state === 'off' ? '꺼짐' : '연결 안 됨'}</strong>
+          </p>
+          <p className="text-xs text-muted">
+            {push?.state === 'off'
+              ? push.reason
+              : push?.state === 'error'
+                ? `${push.message} — 회사 네트워크가 브라우저 알림 서버를 막으면 연결되지 않습니다. 그때는 TeamEmbedded 탭을 열어 두면 앱이 알립니다.`
+                : 'TeamEmbedded 탭이 잠들거나 닫혀 있어도, 브라우저가 켜져 있으면 서버가 정각 · 30분에 알림을 보냅니다.'}
+          </p>
+          <div className="mt-1 flex flex-wrap gap-2">
+            <Button variant="outline" className="!px-2.5 !py-1 text-xs" onClick={() => void reconnect()}>
+              다시 연결
+            </Button>
+            {push?.state === 'on' && (
+              <Button variant="outline" className="!px-2.5 !py-1 text-xs" onClick={() => void testPush()}>
+                서버 알림 시험
+              </Button>
+            )}
+          </div>
+          {pushMsg && (
+            <p className="mt-1 text-xs" role="status">
+              {pushMsg}
+            </p>
+          )}
+        </div>
+      )}
       <ErrorNote error={error ?? (msg || null)} />
       {prefs.reminder !== 'off' && (
         <Button variant="outline" className="mr-2 mt-2" onClick={() => window.dispatchEvent(new Event(SHOW_REMINDER_TOAST))}>

@@ -1,6 +1,7 @@
 // 2026-11-30: PC (system) notifications for the 30-minute reminder — the app asks to allow them, they
-// go through the service worker, stay until clicked or closed, show only while TeamEmbedded is not in
-// front, close once answered in the app, and a click opens that day's page. Demo mode, fake clock
+// go through the service worker, stay until clicked or closed, show also while you look at TeamEmbedded
+// (2nd round), not twice for a half hour the server's push already showed, close once answered in the
+// app, and a click opens that day's page. Demo mode, fake clock
 // (Mon 2026-11-16; demo hours 07:30–16:30). REPORT=1 writes docs/test-reports/<date>-pc-notify/.
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
@@ -13,12 +14,12 @@ const report = createReport({
   title: '30분 기록 알림을 PC 알림으로 (허용 묻기 · 남아 있는 알림 · 누르면 앱으로)',
   suite: 'tests/e2e/notify.e2e.cjs',
   request:
-    '알람이 팝업으로 따로 뜨지 않아 브라우저를 켜지 않으면 보이지 않음. 다른 서비스처럼 알림 허용을 물어본 뒤 브라우저에 서비스가 켜져만 있으면 응용프로그램처럼 알려 주게. (결정) 회사 PC는 프로그램 설치가 막혀 있어 앱 설치는 하지 않고 PC 알림만, 알림은 누르거나 닫을 때까지 남게.',
+    '알람이 팝업으로 따로 뜨지 않아 브라우저를 켜지 않으면 보이지 않음. 다른 서비스처럼 알림 허용을 물어본 뒤 브라우저에 서비스가 켜져만 있으면 응용프로그램처럼 알려 주게. (결정) 회사 PC는 프로그램 설치가 막혀 있어 앱 설치는 하지 않고 PC 알림만, 알림은 누르거나 닫을 때까지 남게. (2차) 30분이 지나 빈 칸이면 실제로 알람이 오게 — 화면을 보고 있어도 PC 알림, 서버에서도 보냄(웹 푸시).',
   criteria: [
     '30분 알림이 켜져 있고 이 주소에서 아직 알림을 묻지 않았으면 앱 위쪽에 "PC 알림 켜기" — 누르면 허용을 묻고, 허용되면 확인 알림.',
     'TeamEmbedded를 보고 있지 않을 때(최소화 · 다른 탭 · 다른 프로그램) 정각 · 30분에 시스템 알림: 누르거나 닫을 때까지 남음(requireInteraction), 같은 종류는 새 알림이 바꿔 씀.',
     '알림을 누르면 TeamEmbedded 창이 앞으로 나오고 그날 Daily Log로. 앱 안 입력 창에서 답하면(나중에 · 저장) 시스템 알림도 닫힘.',
-    'TeamEmbedded를 보고 있을 때는 앱 안 입력 창만(시스템 알림 없음).',
+    'TeamEmbedded를 보고 있을 때도 빈 칸이면 시스템 알림(2차) — 서버 푸시가 이미 보여 준 30분(같은 날짜:칸)은 다시 띄우지 않음.',
     '설정 → 알림: 차단되어 있으면 다시 허용하는 방법 안내. 서비스 워커(/sw.js)는 캐시 없이 알림 누르기만 처리.',
   ],
 })
@@ -93,13 +94,23 @@ const report = createReport({
   const closed = (await notes()).filter((n) => n.tag === 'timecrumbs-reminder').map((n) => n.closed)
   report.check({ name: '앱 안에서 답하면(나중에) 시스템 알림도 닫힘', expected: '열려 있던 30분 기록 알림 모두 닫힘', actual: `[${closed.join(', ')}]`, how: '나중에 → getNotifications({tag}) → close', pass: closed.length >= 1 && closed.every(Boolean) })
 
-  // in front: the toast only
+  // in front: the PC notification too (2nd round), with the date:slot key
   await page.evaluate(() => (window.__focus = true))
   const before = (await notes()).length
   await page.clock.runFor(30 * 60_000) // → 11:30
   await toast.waitFor()
+  await waitNotes(before + 1)
+  const front = (await notes()).at(-1)
+  report.check({ name: 'TeamEmbedded를 보고 있을 때도 빈 칸이면 PC 알림 + 앱 안 입력 창', expected: "11:30 입력 창, 새 시스템 알림 1건 '11:00–11:30 업무를 기록해 주세요'(key 2026-11-16:22)", actual: `입력 창 ${await toast.count()}개, 새 알림 ${(await notes()).length - before}건 '${front.body}' (key ${front.key})`, how: 'window.__focus = true(document.hasFocus), clock.runFor 30분', pass: (await toast.count()) === 1 && (await notes()).length === before + 1 && front.body === '11:00–11:30 업무를 기록해 주세요' && front.key === '2026-11-16:22' })
+
+  // the server's push already showed 11:30–12:00 (same key): the app does not alert again
+  await toast.getByRole('button', { name: '나중에' }).click()
+  await page.evaluate(() => window.__notes.push({ title: 'TeamEmbedded · 30분 기록', body: '11:30–12:00 업무를 기록해 주세요', tag: 'timecrumbs-reminder', sticky: true, url: '/work?date=2026-11-16', key: '2026-11-16:23', data: { url: '/work?date=2026-11-16', key: '2026-11-16:23' }, closed: false }))
+  const withPush = (await notes()).length
+  await page.clock.runFor(30 * 60_000) // → 12:00
+  await toast.waitFor()
   await new Promise((r) => setTimeout(r, 500))
-  report.check({ name: 'TeamEmbedded를 보고 있을 때는 앱 안 입력 창만', expected: '11:30 입력 창, 새 시스템 알림 0건', actual: `입력 창 ${await toast.count()}개, 새 알림 ${(await notes()).length - before}건`, how: 'window.__focus = true(document.hasFocus), clock.runFor 30분', pass: (await toast.count()) === 1 && (await notes()).length === before })
+  report.check({ name: '서버 푸시가 이미 보여 준 30분은 앱이 다시 띄우지 않음', expected: '12:00 입력 창은 뜨고, 같은 key(2026-11-16:23)의 시스템 알림은 새로 안 생김', actual: `입력 창 ${await toast.count()}개, 새 알림 ${(await notes()).length - withPush}건`, how: '서버 푸시처럼 key 2026-11-16:23 알림을 먼저 넣고 clock.runFor 30분', pass: (await toast.count()) === 1 && (await notes()).length === withPush })
 
   // Settings: blocked → how to allow again; the worker is served
   await page.evaluate(() => localStorage.setItem('__notification_permission', 'denied'))

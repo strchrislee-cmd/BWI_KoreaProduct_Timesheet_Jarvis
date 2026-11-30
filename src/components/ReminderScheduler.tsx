@@ -3,19 +3,21 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { readPrefs } from '../data/preferences'
 import { useStore, useUser } from '../data/StoreContext'
-import { msUntilNextBoundary, reminderFor } from '../domain/reminders'
+import { msUntilNextBoundary, reminderFor, reminderNotice } from '../domain/reminders'
 import { SLOT_MINUTES, timeToSlot, todayLocal } from '../domain/time'
 import { ReminderToast, SHOW_REMINDER_TOAST } from './ReminderToast'
 import { DoingLogToast } from './DoingLogToast'
-import { REMINDER_TAG, appInBackground, closeDesktopNotifications, notifySupported, onNotificationOpen, registerNotifyWorker, showDesktopNotification } from '../lib/desktopNotify'
+import { REMINDER_TAG, closeDesktopNotifications, notifySupported, onNotificationOpen, registerNotifyWorker, showDesktopNotification } from '../lib/desktopNotify'
+import { ensurePush } from '../lib/push'
 import { Button } from './ui'
 
 /**
  * Every :00 / :30, asks to log the half hour that just ended (weekdays, inside the day's working
- * hours, not lunch, not already logged): an input toast in the app (ReminderToast) and, when allowed
- * and TeamEmbedded is not in front (2026-11-30), a system notification that stays until it is clicked
- * or closed and brings the window forward on that day's page. Works while a TeamEmbedded tab is open
- * (it may be minimised or behind other programs). A bar asks once per session to allow notifications.
+ * hours, not lunch, not already logged): an input toast in the app (ReminderToast) and, when allowed, a
+ * system notification that stays until it is clicked or closed and brings the window forward on that
+ * day's page — also while you look at TeamEmbedded (2026-11-30). The server sends the same reminder as a
+ * push (api/push.ts, public/sw.js) so it comes even while the tab sleeps; one half hour alerts once.
+ * A bar asks once per session to allow notifications.
  * Set to "Doing 카드로 기록" (Daily Kanban → Log Enable), the toast asks to log the card in Doing instead (DoingLogToast).
  */
 export function ReminderScheduler() {
@@ -32,6 +34,11 @@ export function ReminderScheduler() {
     void registerNotifyWorker()
     return onNotificationOpen((url) => navigate(url))
   }, [navigate])
+
+  // the server's push reminders for this browser (needs the permission; Supabase only)
+  useEffect(() => {
+    if (enabled && notifySupported() && Notification.permission === 'granted') void ensurePush(store)
+  }, [enabled, store])
 
   useEffect(() => {
     if (!enabled) return
@@ -52,15 +59,11 @@ export function ReminderScheduler() {
           filled: new Set(slots.map((s) => s.slot_index)),
         })
         if (r && !cancelled) setToast({ date, slot: r.slot }) // a newer reminder replaces an unanswered one
-        // a system notification only while TeamEmbedded is not in front (in front, the toast is enough)
-        if (r && !cancelled && appInBackground())
-          await showDesktopNotification(kanbanLog ? 'TeamEmbedded · Daily Kanban 기록' : 'TeamEmbedded · 30분 기록', {
-            body: kanbanLog ? `${r.text} (Doing 업무로 기록하기)` : r.text,
-            tag: REMINDER_TAG,
-            url: kanbanLog ? `/work/kanban?date=${date}` : `/work?date=${date}`,
-            sticky: true,
-            onOpen: (url) => navigate(url),
-          })
+        // the PC notification too, wherever you are looking (not again if the server's push showed it)
+        if (r && !cancelled) {
+          const n = reminderNotice(kanbanLog ? 'doing' : 'input', r, date)
+          await showDesktopNotification(n.title, { body: n.body, tag: n.tag, url: n.url, key: n.key, sticky: true, onOpen: (url) => navigate(url) })
+        }
       } catch {
         // a failed check just skips this reminder
       }
@@ -112,6 +115,7 @@ const LATER_KEY = 'te-notify-later'
  * for this browser session.
  */
 function NotifyPermissionBar() {
+  const { store } = useStore()
   const [permission, setPermission] = useState(() => (notifySupported() ? Notification.permission : 'unsupported'))
   const [later, setLater] = useState(() => {
     try {
@@ -124,7 +128,10 @@ function NotifyPermissionBar() {
   async function allow() {
     const p = await Notification.requestPermission()
     setPermission(p)
-    if (p === 'granted') await showDesktopNotification('TeamEmbedded · PC 알림이 켜졌습니다', { body: '30분마다 기록할 시간이면 이렇게 화면 구석에 알려 드립니다.', tag: 'te-notify-on', url: '/work' })
+    if (p === 'granted') {
+      await showDesktopNotification('TeamEmbedded · PC 알림이 켜졌습니다', { body: '30분마다 기록할 시간이면 이렇게 화면 구석에 알려 드립니다.', tag: 'te-notify-on', url: '/work' })
+      void ensurePush(store)
+    }
   }
   return (
     <div

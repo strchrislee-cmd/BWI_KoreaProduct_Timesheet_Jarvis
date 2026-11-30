@@ -1,11 +1,11 @@
 // Headless Chromium never grants notifications. For the browser tests: a fake Notification (the
 // permission is kept per site in localStorage, like a browser), and the service worker's
-// showNotification / getNotifications recorded in window.__notes. Reminders notify only while
-// TeamEmbedded is not in front (2026-11-30): window.__focus = true puts it in front (default: behind).
+// showNotification / getNotifications recorded in window.__notes (with their data, e.g. the reminder's
+// date:slot key). window.__focus = true puts TeamEmbedded in front (default: behind).
 module.exports.fakeNotifications = () => {
   window.__notes = []
   window.__asked = 0
-  const keep = (title, opts) => window.__notes.push({ title, body: opts?.body, tag: opts?.tag, sticky: !!opts?.requireInteraction, url: opts?.data?.url, closed: false })
+  const keep = (title, opts) => window.__notes.push({ title, body: opts?.body, tag: opts?.tag, sticky: !!opts?.requireInteraction, url: opts?.data?.url, key: opts?.data?.key ?? null, data: opts?.data ?? null, closed: false })
   class FakeNotification {
     static get permission() {
       return localStorage.getItem('__notification_permission') || 'default'

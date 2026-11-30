@@ -738,6 +738,12 @@ export class LocalStore implements DataStore {
     this.mutate((s) => (s.quickLinkNotes = s.quickLinkNotes.filter((x) => x.id !== id)))
   }
 
+  // demo: no server, so no server push
+  async savePushSubscription() {}
+  async sendTestPush(): Promise<{ sent: number; failed: number; errors: string[] }> {
+    throw new Error('데모 모드에는 서버 알림이 없습니다')
+  }
+
   async listProjectDeletions() {
     const me = this.me()
     const people = this.state.profiles

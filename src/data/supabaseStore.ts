@@ -31,6 +31,7 @@ import { defaultNonworkItems, nonworkNameProblem, sortNonwork, type NonworkItem 
 import { idCodeProblem } from '../domain/taskIds'
 import type { ProjectDeletion, ProjectScope, ShareRequest } from '../domain/projectScope'
 import { QUICK_NOTE_MAX, quickLinkProblem, type QuickLink, type QuickLinkNote } from '../domain/quickLinks'
+import { currentPushEndpoint } from '../lib/push'
 
 type Result<T> = { data: T | null; error: { message: string } | null }
 
@@ -45,6 +46,7 @@ const missingTable = (res: Result<unknown>, name: string) =>
   !!res.error && /does not exist|could not find the table|schema cache/i.test(res.error.message) && res.error.message.includes(name)
 const NEEDS_0020 = '이 기능은 DB 변경 0020(적용범위)을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0021 = '퀵링크는 DB 변경 0021을 실행한 뒤에 쓸 수 있습니다.'
+const NEEDS_0022 = '서버 알림은 DB 변경 0022를 실행한 뒤에 쓸 수 있습니다.'
 
 function must<T>(res: Result<T>): T {
   if (res.error) throw new Error(res.error.message)
@@ -91,6 +93,13 @@ export class SupabaseStore implements DataStore {
     if (error) throw new Error(error.message)
   }
   async signOut() {
+    // this browser stops getting my server reminders (best effort: a shared PC is not reminded for me)
+    try {
+      const endpoint = await currentPushEndpoint()
+      if (endpoint) await this.sb.rpc('delete_push_subscription', { p_endpoint: endpoint })
+    } catch {
+      // signing out never fails on this
+    }
     await this.sb.auth.signOut()
   }
   onAuthChange(cb: () => void) {
@@ -262,6 +271,15 @@ export class SupabaseStore implements DataStore {
   }
   async deleteQuickLinkNote(id: string) {
     must(await this.sb.from('quick_link_notes').delete().eq('id', id))
+  }
+
+  async savePushSubscription(sub: { endpoint: string; p256dh: string; auth: string; user_agent: string }) {
+    const res = await this.sb.rpc('save_push_subscription', { p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth, p_user_agent: sub.user_agent })
+    if (missingFn(res, 'save_push_subscription')) throw new Error(NEEDS_0022)
+    must(res)
+  }
+  async sendTestPush() {
+    return this.callApi<{ sent: number; failed: number; errors: string[] }>('/api/push?action=test', {}, '서버 알림을 보내지 못했습니다')
   }
   async latestImport() {
     return must<MasterImport | null>(

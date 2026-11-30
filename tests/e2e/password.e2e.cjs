@@ -145,6 +145,7 @@ const PROFILE = {
   await reset.goto(BASE + '/settings')
   await reset.getByLabel('New password', { exact: true }).waitFor()
   expect((await reset.getByTestId('set-password-prompt').count()) === 0, 'prompt only right after the link')
+  expect((await reset.getByText('Mode:').count()) === 0, 'Settings shows no "Mode: Supabase" line (2026-11-30)')
   expect(resetErrors.length === 0, `no page errors after the link (${resetErrors.join(' | ')})`)
   await reset.close()
 
