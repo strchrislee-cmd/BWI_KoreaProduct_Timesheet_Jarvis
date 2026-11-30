@@ -33,13 +33,12 @@
 - 전에 Home 배치를 저장한 사람은 배치 편집 → **+ 퀵링크**로 넣음(저장하지 않은 사람은 기본으로 보임).
 
 ## 30분 알림: 보고 있을 때도 PC 알림 + 서버 알림(웹 푸시) — 2026-11-30 개발 ([작업 기록](./worklog/2026-11-30.md) 6)
-- 사용자: Supabase SQL Editor에서 `0022_push.sql`, 이어서 `0023_push_schedule.sql`(pg_cron · pg_net 확장 사용) 실행 → 운영 확인 → 배포.
+- `0022_push.sql` · `0023_push_schedule.sql` 실행 · 운영 확인 · 배포 완료(2026-11-30, 0024와 함께).
 - 배포 후: 각자 te.chris0102.com을 한 번 열면(알림 허용 상태) 그 브라우저가 서버 알림에 등록됨. Settings → 알림 → **서버 알림 시험**으로 확인.
 - 서버 알림을 멈추려면 SQL Editor에서 `select cron.unschedule('teamembedded-reminders');`.
 
 ## Project mapping: L3도 더블클릭으로 이름 · ID 코드 · No 수정 — 2026-11-30 개발 ([작업 기록](./worklog/2026-11-30.md) 7)
-- 사용자: Supabase SQL Editor에서 `0024_l3_edit_projects.sql` 실행(0022 · 0023과 같이 해도 됨) → 운영 확인 → 배포.
-- 0024 전에 배포되면 L3의 이름 · ID 코드 · No 저장이 DB에서 거절됨(화면에 오류 표시, 데이터는 그대로).
+- `0024_l3_edit_projects.sql` 실행 · 운영 확인 · 배포 완료(2026-11-30).
 
 ## 그 다음 (후보, 로드맵)
 - 위키와 설계 규칙 · 체크리스트, 위키 질문 창구, 해시태그, Obsidian 연동, Wrike 읽기 전용, FMEA 조치 추적, 활동 피드.
