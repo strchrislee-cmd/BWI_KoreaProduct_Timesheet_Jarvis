@@ -24,7 +24,7 @@ import { displayName } from './projectUi'
 import { useTimesheets } from './TimesheetsLayout'
 import { useColorPrefs } from './useColorPrefs'
 import { syncKanban } from '../../data/kanbanSync'
-import { EMPTY_TASK_CONFIRM, QUICK_SLOTS, QUICK_TASKS, quickTaskName, slotOf } from '../../domain/quickTasks'
+import { EMPTY_TASK_CONFIRM, QUICK_SLOTS, QUICK_TASKS, quickTaskFor, quickTaskName, slotOf } from '../../domain/quickTasks'
 import { QuickSlotTabs } from './QuickSlotTabs'
 import { withPersonalColors } from '../../domain/workTypes'
 import { orgRows } from '../../domain/org'
@@ -114,6 +114,12 @@ export function DailyLog() {
     return set
   }, [engineer.lunch_start, engineer.lunch_end])
 
+  // quick-add items of all four presets, the one in use first (a row takes the first that matches)
+  const quickOrder = useMemo(() => {
+    const first = (t: TaskTemplate) => (slotOf(prefs.quickSlots, t.id) === prefs.quickSlots.active ? 0 : 1)
+    return [...templates].sort((a, b) => first(a) - first(b) || a.sort_order - b.sort_order)
+  }, [templates, prefs.quickSlots])
+
   const ctx = useMemo<GridContext>(
     () => ({
       // the dropdown offers the projects in this person's lists (적용범위); names come from every readable one
@@ -127,8 +133,16 @@ export function DailyLog() {
       blank: (index) => ({ user_id: engineer.id, work_date: date, slot_index: index, kind: 'work', group_project_id: null, label: '', description: '', details: '', focus: null, work_type_id: null }),
       color: (kind, projectId, label) => categoryColor(kind, projectId ? byId.get(projectId) : undefined, prefs, label),
       nonwork: nonworkNames,
+      // my own log: a Task that is one of my quick-add items shows as a chip in that item's colour
+      quickColor:
+        engineer.id === user.id
+          ? (s) => {
+              const t = quickTaskFor(quickOrder, s)
+              return t ? templateColor(t, t.group_project_id ? byId.get(t.group_project_id) : undefined, prefs) : null
+            }
+          : undefined,
     }),
-    [usableProjects, aliases, byId, myWorkTypes, workTypeById, slots, lunch, engineer.id, date, prefs, nonworkNames],
+    [usableProjects, aliases, byId, myWorkTypes, workTypeById, slots, lunch, engineer.id, user.id, date, prefs, nonworkNames, quickOrder],
   )
 
   const colorOfTemplate = (t: TaskTemplate) => templateColor(t, t.group_project_id ? byId.get(t.group_project_id) : undefined, prefs)

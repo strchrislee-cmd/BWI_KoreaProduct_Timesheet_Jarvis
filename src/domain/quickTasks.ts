@@ -42,3 +42,23 @@ export function readQuickSlots(v: unknown): QuickSlots {
 
 /** asked before saving a row whose Task is empty */
 export const EMPTY_TASK_CONFIRM = `Task(업무)가 비어 있습니다. 그래도 ${QUICK_TASKS}에 저장할까요?\n목록에는 "${EMPTY_TASK_LABEL}"으로 보입니다.`
+
+const sameText = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
+
+/**
+ * The quick-add item a logged row is (2026-11-30): same Project (or Non-Work item) and same Task — the Type does
+ * not matter. Rows without a Task are none. `templates` in the order to prefer (e.g. the preset in use first);
+ * the Daily Log shows such a Task as a chip in that item's colour, so a repeated task is plain to see.
+ */
+export function quickTaskFor<T extends Pick<TaskTemplate, 'kind' | 'group_project_id' | 'label' | 'description'>>(
+  templates: T[],
+  slot: { kind: TaskTemplate['kind']; group_project_id: string | null; label: string; description: string },
+): T | undefined {
+  if (!slot.description.trim()) return undefined
+  return templates.find(
+    (t) =>
+      t.kind === slot.kind &&
+      (t.kind === 'work' ? !!t.group_project_id && t.group_project_id === slot.group_project_id : sameText(t.label, slot.label)) &&
+      sameText(t.description, slot.description),
+  )
+}

@@ -583,7 +583,16 @@ export function DailyGrid({
         </span>
       )
     }
-    if (col === 'task') return s?.description ?? ''
+    if (col === 'task') {
+      // a quick-add item (same Project and Task): a chip in its colour, like the Quick add list
+      const quick = s?.description.trim() ? ctx.quickColor?.(s) : null
+      if (!quick) return s?.description ?? ''
+      return (
+        <span className="rounded-chip px-1.5 py-0.5 text-[12.5px] font-medium [box-decoration-break:clone]" style={{ backgroundColor: chipBg(quick) }} data-testid="quick-chip" title={`${QUICK_TASKS} 업무`}>
+          {s!.description}
+        </span>
+      )
+    }
     if (!s) return <span className="text-muted/60">—</span>
     const text = cellText(s, 'category', ctx.byId)
     if (s.kind === 'work' && !s.group_project_id) return <span className="font-semibold text-[#9a3a0e]">{text ? `⚠ ${text}` : '⚠ 카테고리 없음'}</span>

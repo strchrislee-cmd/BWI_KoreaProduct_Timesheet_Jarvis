@@ -51,6 +51,8 @@ export interface GridContext {
   color: (kind: SlotKind, projectId: string | null, label?: string) => string
   /** Non-Work item names (Projects → Mapping), in order */
   nonwork: string[]
+  /** your own log: the colour of the quick-add item a row is (same Project and Task), else null — its Task shows as a chip */
+  quickColor?: (slot: TimeSlot) => string | null
 }
 
 export const LUNCH_LABEL = '점심'

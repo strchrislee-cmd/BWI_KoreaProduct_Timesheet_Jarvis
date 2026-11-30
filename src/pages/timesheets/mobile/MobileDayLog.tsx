@@ -92,7 +92,17 @@ export function MobileDayLog({
                   {lunch && <span className="ml-1 text-xs font-normal">(기본)</span>}
                 </span>
                 {s?.work_type_id && <span className="block truncate text-xs font-semibold text-ink/70">{cellText(s, 'mid', ctx.byId, ctx.workTypeById)}</span>}
-                {s?.description && <span className="block truncate text-xs text-ink/80">{s.description}</span>}
+                {s?.description && (
+                  <span className="block truncate text-xs text-ink/80">
+                    {ctx.quickColor?.(s) ? (
+                      <span className="rounded-chip px-1.5 py-0.5 font-semibold" style={{ backgroundColor: chipBg(ctx.quickColor(s)!) }} data-testid="quick-chip">
+                        {s.description}
+                      </span>
+                    ) : (
+                      s.description
+                    )}
+                  </span>
+                )}
                 {s?.details && <span className="block truncate text-xs text-muted">{s.details}</span>}
               </span>
               {isNow && <span className="rounded-chip bg-now px-1.5 font-mono text-[10px] font-bold text-white">{now!.time}</span>}

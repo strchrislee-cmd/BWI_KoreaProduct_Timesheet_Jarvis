@@ -1,0 +1,58 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Daily Log: Quick add 업무의 Task를 그 항목 색의 칩으로 검증 보고서</title><meta name="claude:viewport-fit-sides" content="cover"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap"><style>
+:root {
+  /* QA sheet: summary band, a table of test cases, then the evidence; red marks match the screenshots */
+  --bg: #F6F7F8; --surface: #FFFFFF; --ink: #1B2228; --muted: #5E6A73; --line: #DDE2E6;
+  --pass: #1E7B4D; --pass-bg: #E3F3EA; --fail: #B4232B; --fail-bg: #FBE6E7; --mark: #E5484D; --accent: #1F4D3A;
+  --font: 'IBM Plex Sans KR', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171B; --surface: #1A2126; --ink: #E7ECEF; --muted: #9AA7B0; --line: #2C363D;
+  --pass: #5FD39A; --pass-bg: #173528; --fail: #FF8A8F; --fail-bg: #3A1D20; --accent: #8FD1B2; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171B; --surface: #1A2126; --ink: #E7ECEF; --muted: #9AA7B0; --line: #2C363D;
+  --pass: #5FD39A; --pass-bg: #173528; --fail: #FF8A8F; --fail-bg: #3A1D20; --accent: #8FD1B2; color-scheme: dark }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--font) }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px }
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; margin: 0 }
+h1 { font-size: 1.9rem; font-weight: 700 }
+h2 { font-size: 1.25rem; font-weight: 700 }
+.eyebrow { font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+.head { display: grid; gap: 10px }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 13px }
+.meta code, td code, .assert { font-family: var(--mono); font-size: 12.5px }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font: 700 12px/20px var(--mono); letter-spacing: .03em }
+.pill.pass { background: var(--pass-bg); color: var(--pass) } .pill.fail { background: var(--fail-bg); color: var(--fail) }
+.summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px }
+.summary strong { font-size: 1.5rem; font-variant-numeric: tabular-nums }
+.req { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)) }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; min-width: 0 }
+.box p { margin: 6px 0 0; max-width: 68ch } .box ol { margin: 8px 0 0; padding-left: 1.3em; display: grid; gap: 4px }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px }
+table { border-collapse: collapse; width: 100%; min-width: 860px; font-size: 13.5px }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; letter-spacing: .04em; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0 }
+td { padding: 10px 12px; border-top: 1px solid var(--line); vertical-align: top }
+td.n { font: 700 13px var(--mono); color: var(--mark); width: 44px } td.n a { color: inherit; text-decoration: none }
+tr.fail td { background: var(--fail-bg) }
+.shots { display: grid; gap: 22px }
+figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; scroll-margin-top: 16px }
+figure img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--line) }
+figcaption { padding: 12px 16px; display: grid; gap: 6px }
+.marks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted) }
+.badge { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--mark); color: #fff; font: 700 12px/22px var(--mono); margin-right: 4px }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px }
+summary { cursor: pointer; font-weight: 600 }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 12px 0 4px } dt { font-weight: 600 } dd { margin: 0; color: var(--muted) }
+a { color: var(--accent) } a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.list { display: grid; gap: 12px } .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between }
+@media (max-width: 640px) { dl { grid-template-columns: 1fr } h1 { font-size: 1.5rem } }
+</style></head><body><div class="wrap">
+<header class="head"><a href="../index.html" class="eyebrow">← 검증 보고서 목록</a><p class="eyebrow">검증 보고서 · E2E</p><h1>Daily Log: Quick add 업무의 Task를 그 항목 색의 칩으로</h1>
+<div class="meta"><span>날짜 2026-11-30</span><span>커밋 <code>2185ae3 + 커밋 전 변경</code></span><span>스위트 <code>tests/e2e/quickchip.e2e.cjs</code></span><span>Chromium 157.0.8103.78 · 1440×900 (휴대폰 390×844), 데모 모드, 가상의 업무 이름</span><span>데모 모드(가상 데이터)</span></div></header>
+<section class="summary" aria-label="결과 요약"><span class="pill pass">PASS</span><strong>5 / 5</strong><span>테스트 케이스 통과 · 증적 화면 2장</span></section>
+<section class="req"><div class="box"><h2>요청</h2><p>Quick add로 배치한 업무는 Task에 같은 색을 입힌 카드처럼(Project · Type 칩처럼, 오른쪽 Quick add 목록처럼) 보여 주기. 반복 업무임을 분명히 알려 주는 느낌이 안정감을 줌. (결정) Project와 Task가 Quick add 항목과 같은 줄, 1Q~4Q 네 프리셋 모두와 비교.</p></div><div class="box"><h2>인수 기준</h2><ol><li>Project와 Task가 Quick add 항목과 같은 줄은 Task가 칩으로 — 색은 Quick add 목록의 그 항목 색과 같음(Type은 상관없음).</li><li>지금 쓰는 프리셋이 아니어도(2Q 등) 같으면 칩. 같지 않은 업무는 지금처럼 글자.</li><li>Quick add 항목을 눌러 채운 줄은 바로 칩, Task를 다른 글로 고치면 글자로 돌아감.</li><li>휴대폰 목록에서도 같은 칩.</li></ol></div></section>
+<section style="display:grid;gap:12px"><h2>테스트 케이스</h2><div class="tablewrap"><table><thead><tr><th>#</th><th>테스트 케이스</th><th>기대 결과</th><th>실제 결과</th><th>판정 근거 (Assertion)</th><th>결과</th><th>증적</th></tr></thead><tbody><tr class=""><td class="n"><a href="#shot-1" title="증적 보기">1</a></td><td>Quick add 업무는 Task가 그 항목 색의 칩 — 아닌 업무는 글자</td><td>09:00 'INT | Daily_Scrum' 칩(Quick add 목록과 같은 색), 10:00 '이메일 및 일반업무' 칩, 09:30 '제품 회의' 글자, 11:00 같은 Task라도 다른 Project면 글자</td><td>09:00 1 (색 같음 true), 10:00 1, 09:30 0, 11:00 0</td><td><code>quick-chip 수, 칩 배경색 === Quick add 목록 칩 배경색</code></td><td><span class="pill pass">PASS</span></td><td><a href="#shot-1">화면 1</a></td></tr><tr class=""><td class="n">2</td><td>다른 프리셋(2Q)의 항목도 칩</td><td>10:30 '분기 리뷰'(2Q 항목) 칩, 보라 계열</td><td>칩 1, 배경 color(srgb 0.817176 0.746353 0.869882)</td><td><code>quickSlots.of q3 = 1 (2Q), quick-chip 수</code></td><td><span class="pill pass">PASS</span></td><td>—</td></tr><tr class=""><td class="n">3</td><td>Quick add를 눌러 채운 줄은 바로 칩, Task를 고치면 글자</td><td>13:00 'INT | Daily_Scrum' 칩 · 09:00을 'INT | 임시 회의'로 고치면 칩 없음</td><td>13:00 'INT | Daily_Scrum' · 09:00 칩 0, 'INT | 임시 회의'</td><td><code>13:00 선택 → Quick add 1번 누름, 09:00 Task 더블클릭 → 새 글 → Enter</code></td><td><span class="pill pass">PASS</span></td><td>—</td></tr><tr class=""><td class="n"><a href="#shot-2" title="증적 보기">4</a></td><td>휴대폰 목록에서도 같은 칩</td><td>10:00 줄의 '이메일 및 일반업무'가 칩</td><td>칩 1개</td><td><code>listitem data-slot=20 안의 quick-chip</code></td><td><span class="pill pass">PASS</span></td><td><a href="#shot-2">화면 2</a></td></tr><tr class=""><td class="n">5</td><td>페이지 오류 없음</td><td>0건</td><td>0건</td><td><code>pageerror 수 === 0</code></td><td><span class="pill pass">PASS</span></td><td>—</td></tr></tbody></table></div></section>
+<section class="shots"><h2>증적 (주석 스크린샷)</h2><p style="margin:0;color:var(--muted)">빨간 테두리와 번호는 표의 테스트 케이스 번호입니다. 그 요소를 확인해 판정했습니다.</p><figure id="shot-1"><img src="shot-01.jpg" alt="Daily Log: Quick add 업무의 Task가 Quick add 목록과 같은 색의 칩" loading="lazy" width="1440" height="900"><figcaption><strong>화면 1. Daily Log: Quick add 업무의 Task가 Quick add 목록과 같은 색의 칩</strong><div class="marks"><span><span class="badge">1</span>Quick add 업무는 Task가 그 항목 색의 칩 — 아닌 업무는 글자</span><span><span class="badge">1</span>Quick add 업무는 Task가 그 항목 색의 칩 — 아닌 업무는 글자</span></div></figcaption></figure><figure id="shot-2"><img src="shot-02.jpg" alt="휴대폰: Quick add 업무의 Task 칩" loading="lazy" width="390" height="844" style="max-width:390px;margin-inline:auto"><figcaption><strong>화면 2. 휴대폰: Quick add 업무의 Task 칩</strong><div class="marks"><span><span class="badge">4</span>휴대폰 목록에서도 같은 칩</span></div></figcaption></figure></section>
+<details><summary>용어</summary><dl><dt>테스트 리포트 (Test Report)</dt><dd>무엇을 어떻게 확인했고 결과가 어땠는지 정리한 검증 보고서. 이 문서.</dd><dt>테스트 케이스 (Test Case)</dt><dd>확인 항목 하나. 표의 한 줄.</dd><dt>인수 기준 (Acceptance Criteria)</dt><dd>요청이 &quot;다 됐다&quot;고 볼 조건. 테스트 케이스는 여기서 나온다.</dd><dt>기대 결과 / 실제 결과 (Expected / Actual)</dt><dd>나와야 하는 것과 실제로 나온 것. 판정 근거의 조건을 만족하면 PASS.</dd><dt>단언 (Assertion)</dt><dd>판정 조건을 코드로 쓴 것. 표의 &quot;판정 근거&quot; 열.</dd><dt>증적 (Test Evidence)</dt><dd>통과를 보여 주는 증거. 여기서는 주석 스크린샷.</dd><dt>주석 스크린샷 (Annotated Screenshot)</dt><dd>확인한 요소에 빨간 테두리와 테스트 케이스 번호를 그린 화면.</dd><dt>E2E 테스트 (End-to-End)</dt><dd>실제 브라우저(Chromium)로 사용자처럼 눌러 보며 확인하는 테스트. 이 보고서의 테스트.</dd><dt>단위 테스트 (Unit Test)</dt><dd>함수 하나를 따로 확인하는 테스트(npm test).</dd><dt>회귀 테스트 (Regression Test)</dt><dd>새 기능 때문에 예전 기능이 깨지지 않았는지 전체를 다시 돌리는 것(npm run test:e2e).</dd><dt>추적성 (Traceability)</dt><dd>요청 ↔ 테스트 ↔ 커밋을 서로 찾아갈 수 있게 연결해 두는 것. 머리말의 커밋·스위트 정보.</dd></dl></details>
+</div></body></html>
