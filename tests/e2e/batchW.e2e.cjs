@@ -22,28 +22,9 @@ const report = createReport({
   ],
 })
 
-// headless Chromium has no notifications: a stub that records what would be shown; permission starts
-// unasked and is granted when asked (kept in localStorage across page loads)
-const fakeNotification = () => {
-  window.__notes = []
-  window.__asked = 0
-  class FakeNotification {
-    static get permission() {
-      return localStorage.getItem('__notification_permission') || 'default'
-    }
-    static async requestPermission() {
-      window.__asked++
-      localStorage.setItem('__notification_permission', 'granted')
-      return 'granted'
-    }
-    constructor(title, opts) {
-      window.__notes.push({ title, body: opts?.body })
-      window.__lastNote = this
-    }
-    close() {}
-  }
-  window.Notification = FakeNotification
-}
+// headless Chromium has no notifications: a shared stub (fakeNotify.cjs) that records what would be shown;
+// permission starts unasked and is granted when asked; TeamEmbedded counts as behind other windows
+const { fakeNotifications: fakeNotification, clickLastNotification } = require('./fakeNotify.cjs')
 
 ;(async () => {
   const browser = await chromium.launch()
@@ -214,7 +195,7 @@ const fakeNotification = () => {
   await page.mouse.move(700, 10)
   await report.shot(page, { caption: '11:00, Daily Log 화면에서도 같은 팝업 (Doing: 견적서 작성). 위 칸에 기록된 09:30·10:00', marks: [{ target: popup, n: c4 + 1, label: '어디서나' }, { target: cell(20, 'task'), n: c4 + 1, label: '수정으로 기록' }] })
   // working in another app: pressing the browser notification brings the tab forward on the Daily Kanban, popup still open
-  await page.evaluate(() => window.__lastNote.onclick())
+  await page.evaluate(clickLastNotification)
   await page.getByTestId('kanban-board').waitFor()
   const clicked = { url: new URL(page.url()).pathname, popup: await popup.count(), note: (await notes()).slice(-1)[0] }
   await popup.getByRole('button', { name: '건너뛰기' }).click()

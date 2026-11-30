@@ -6,24 +6,8 @@ let step = 0
 const ok = (m) => console.log(`  ✓ ${++step}. ${m}`)
 const expect = (c, m) => { if (!c) throw new Error('FAILED: ' + m); ok(m) }
 
-// headless Chromium does not grant notifications: stub Notification like batch.e2e.cjs (A4)
-const fakeNotification = () => {
-  window.__notes = []
-  class FakeNotification {
-    static get permission() {
-      return localStorage.getItem('__notification_permission') || 'default'
-    }
-    static async requestPermission() {
-      localStorage.setItem('__notification_permission', 'granted')
-      return 'granted'
-    }
-    constructor(title, opts) {
-      window.__notes.push({ title, body: opts?.body })
-    }
-    close() {}
-  }
-  window.Notification = FakeNotification
-}
+// headless Chromium does not grant notifications: a shared stub (fakeNotify.cjs); TeamEmbedded counts as behind other windows
+const { fakeNotifications: fakeNotification } = require('./fakeNotify.cjs')
 
 ;(async () => {
   const browser = await chromium.launch()

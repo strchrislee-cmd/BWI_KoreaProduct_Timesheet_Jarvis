@@ -243,24 +243,8 @@ async function drag(page, from, to) {
 
   // ═══ A4 notifications: fake clock + stubbed Notification ═══
   const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: 'Asia/Seoul', reducedMotion: 'reduce' }) // fake clock + runFor would replay every animation frame
-  await ctx2.addInitScript(() => {
-    window.__notes = []
-    class FakeNotification {
-      // browsers remember the permission per site → keep it across reloads
-      static get permission() {
-        return localStorage.getItem('__notification_permission') || 'default'
-      }
-      static async requestPermission() {
-        localStorage.setItem('__notification_permission', 'granted')
-        return 'granted'
-      }
-      constructor(title, opts) {
-        window.__notes.push({ title, body: opts?.body })
-      }
-      close() {}
-    }
-    window.Notification = FakeNotification
-  })
+  // a shared stub (fakeNotify.cjs): permission kept per site, service-worker notifications recorded, TeamEmbedded behind other windows
+  await ctx2.addInitScript(require('./fakeNotify.cjs').fakeNotifications)
   const p2 = await ctx2.newPage()
   watch(p2)
   await p2.clock.install({ time: new Date('2026-11-16T09:50:00+09:00') }) // Monday

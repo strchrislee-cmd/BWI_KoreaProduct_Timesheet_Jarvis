@@ -18,6 +18,7 @@ import type { Profile, Role } from '../domain/types'
 import { crossSeconds } from '../lib/flowGradient'
 import { compressImage } from '../lib/files'
 import { FONT_CHOICES, loadFont } from '../lib/fonts'
+import { showDesktopNotification } from '../lib/desktopNotify'
 import { SHOW_REMINDER_TOAST } from '../components/ReminderToast'
 import { AUTH_LINK } from '../lib/authLink'
 import { LANG_CHOICES, useT } from '../lib/i18n'
@@ -383,7 +384,12 @@ function NotificationsCard() {
       <p className="mt-1 text-xs text-muted">
         <strong>직접 입력</strong>: 화면 오른쪽 아래 입력 창에서 바로 기록하거나 <strong>이전 업무 계속</strong>으로 빈 칸을 채웁니다. <strong>Doing 카드로 기록</strong>: Doing 카드를 한 번에 기록하거나 고쳐 적습니다(Daily Kanban의 Log Enable과 같은 설정).
       </p>
-      <p className="mt-1 text-xs text-muted">TeamEmbedded 탭이 열려 있어야 합니다(최소화·다른 탭은 괜찮음).</p>
+      <p className="mt-1 text-xs text-muted">TeamEmbedded 탭이 열려 있어야 합니다(최소화·다른 탭·다른 프로그램 뒤는 괜찮음). 브라우저 권한이 허용되어 있으면, TeamEmbedded를 보고 있지 않을 때 <strong>PC 알림</strong>이 화면 구석에 떠서 누르거나 닫을 때까지 남고, 누르면 이 창이 앞으로 나옵니다.</p>
+      {permission === 'denied' && (
+        <p className="mt-1 text-xs text-[#9a3a0e]" data-testid="notification-denied-help">
+          알림이 차단되어 있습니다: 주소창 왼쪽 자물쇠(사이트 정보) → 알림 → 허용, 그리고 Windows 설정 → 시스템 → 알림에서 Chrome · Edge 알림이 켜져 있는지 확인해 주세요.
+        </p>
+      )}
       <p className="mt-2 text-sm">
         브라우저 권한: <strong data-testid="notification-permission">{status}</strong>
       </p>
@@ -394,7 +400,7 @@ function NotificationsCard() {
         </Button>
       )}
       {supported && permission === 'granted' && (
-        <Button variant="outline" className="mt-2" onClick={() => new Notification('TeamEmbedded · 테스트 알림', { body: '알림이 정상적으로 동작합니다.' })}>
+        <Button variant="outline" className="mt-2" onClick={() => void showDesktopNotification('TeamEmbedded · 테스트 알림', { body: '알림이 정상적으로 동작합니다. 누르거나 닫을 때까지 남아 있습니다.', tag: 'te-notify-test', url: '/settings', sticky: true })}>
           테스트 알림
         </Button>
       )}
