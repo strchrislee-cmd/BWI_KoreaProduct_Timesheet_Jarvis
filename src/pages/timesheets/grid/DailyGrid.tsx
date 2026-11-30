@@ -689,7 +689,16 @@ export function DailyGrid({
                     onDoubleClick={openEditor}
                   >
                     <span
-                      className={cx('relative z-[1] min-w-0', size.wrap ? 'whitespace-pre-wrap break-words' : 'truncate', active && !editing && col !== 'details' && 'pr-5')}
+                      className={cx(
+                        'relative z-[1] min-w-0',
+                        size.wrap ? 'whitespace-pre-wrap break-words' : 'truncate',
+                        active && !editing && col !== 'details' && 'pr-5',
+                        // the now line runs behind the text: the text gets the row's colour under it (the
+                        // selection tint when selected), and the last column keeps clear of the time label
+                        isNow && 'rounded-[3px] [box-decoration-break:clone]',
+                        isNow && (selected ? 'bg-[color-mix(in_srgb,rgb(31,77,58)_12%,white)]' : 'bg-white'),
+                        isNow && c === COLS.length - 1 && 'mr-10',
+                      )}
                       title={size.wrap ? undefined : cellText(s, col, ctx.byId, ctx.workTypeById) || undefined}
                     >
                       {renderCell(col, s, lunchDefault)}

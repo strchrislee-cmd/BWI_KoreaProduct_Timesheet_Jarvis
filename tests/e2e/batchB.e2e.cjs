@@ -302,6 +302,19 @@ const expect = (cond, msg) => {
   const top = await line.evaluate((el) => el.offsetTop / el.closest('[role="row"]').offsetHeight)
   expect(Math.abs(top - 17 / 30) < 0.03, 'B6 line sits 17/30 of the way into the row')
   expect((await css(p2.locator('[data-slot="20"] > div').nth(1), 'color')) === 'rgb(229, 72, 77)', 'B6 current time label highlighted')
+  // 2026-11-30: the line runs behind the text (the text has the row colour under it) and the time label keeps clear of the last column
+  await p2.locator('[data-slot="20"] [role="gridcell"]').last().dblclick()
+  await p2.keyboard.type('아주 긴 업무 내용을 적어서 마지막 칸 오른쪽 끝까지 글자가 이어지는지 확인하는 문장입니다 '.repeat(2))
+  await p2.keyboard.press('Enter')
+  await p2.waitForTimeout(300)
+  const guard = await line.evaluate((el) => {
+    const row = el.closest('[role="row"]')
+    const spans = [...row.querySelectorAll('[role="gridcell"] > span:first-child')]
+    const label = el.querySelector('span:last-child').getBoundingClientRect()
+    const last = spans.at(-1).getBoundingClientRect()
+    return { masked: spans.every((s) => getComputedStyle(s).backgroundColor !== 'rgba(0, 0, 0, 0)'), gap: Math.round(label.left - last.right), lines: Math.round(last.height / 16) }
+  })
+  expect(guard.masked && guard.gap >= 0 && guard.lines >= 2, `B6 the now line runs behind the text and the time label keeps clear of long text (gap ${guard.gap}px, ${guard.lines} lines)`)
   if (SHOTS) await p2.screenshot({ path: path.join(SHOTS, 'b_02_now_line.png') })
   await p2.clock.runFor(60_000)
   await p2.waitForFunction(() => document.querySelector('[data-testid="now-line"]')?.textContent.includes('10:18'))
