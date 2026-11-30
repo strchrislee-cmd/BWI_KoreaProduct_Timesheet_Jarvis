@@ -1,0 +1,118 @@
+{
+  "id": "l3-edit",
+  "title": "Project mapping: L3도 더블클릭으로 이름 · ID 코드 · No 수정",
+  "suite": "tests/e2e/l3edit.e2e.cjs",
+  "request": "Project Mapping에서 Admin과 L3만 추가할 수 있게 되어 있는데, 수정도 가능하게 — 더블클릭하면 수정. (결정) L3는 admin처럼 모든 프로젝트(전체 포함)의 이름 · ID 코드 · No를 고침. 삭제 규칙은 그대로.",
+  "criteria": [
+    "L3: 전체 프로젝트의 이름을 더블클릭 → 고쳐서 저장.",
+    "L3: ID 코드를 더블클릭 → 바꿈.",
+    "L3: No를 더블클릭 → 번호를 바꾸면 같은 대분류 안에서 그 자리로 옮겨짐.",
+    "L3: 안내 문구와 열 머리의 🔒가 바뀜(더블클릭 안내 보임). 전체 프로젝트 삭제는 여전히 잠김(admin).",
+    "L2 · L1: 전체 프로젝트는 지금처럼 잠김(더블클릭하면 관리자 설정 안내, 편집 칸 없음)."
+  ],
+  "date": "2026-11-30",
+  "commit": "fe34307",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×1000, 데모 모드, 단계마다 데모 레벨 바꿈"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "L3: 더블클릭 안내가 보이고 열 머리 🔒가 없음",
+      "expected": "'No와 이름은 더블클릭해서 고칠 수 있습니다' 안내, 잠금 안내에 'L3는 모든 프로젝트(전체 포함)의 이름 · ID 코드 · No', 머리 🔒 0",
+      "actual": "안내 1, 잠금 안내 'L3는 모든 프로젝트(전체 포함)의 이름 · ID 코드 · No를 더블클릭해서 고칠 수 있습니다. 삭제는 내…', 머리 🔒 0",
+      "how": "데모 레벨 L3 → Project mapping",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 2,
+      "name": "L3가 전체 프로젝트 이름을 더블클릭해서 고침",
+      "expected": "'00.Timelog--Training & Self Development 교육 및 자기계발' → '00.Timelog--Training 교육'",
+      "actual": "새 이름 행 1개, 옛 이름 행 0개",
+      "how": "이름 더블클릭 → Project name 입력 → Enter",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 3,
+      "name": "L3가 ID 코드를 바꿈",
+      "expected": "ID 코드 'TRNG'",
+      "actual": "TRNG 표시 1",
+      "how": "ID 코드 더블클릭 → 입력 → Enter",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 4,
+      "name": "L3가 No를 더블클릭해서 바꿈 (같은 대분류 안에서 옮겨짐)",
+      "expected": "No 7 → 1, 표의 첫 줄",
+      "actual": "No 7 → 1, 첫 줄 '00.Timelog--Training 교육'",
+      "how": "No 더블클릭 → 1 → Enter",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 5,
+      "name": "L3: 전체 프로젝트 삭제는 여전히 잠김",
+      "expected": "삭제 불가 🔒 1 · Remove 버튼 0",
+      "actual": "🔒 1 · Remove 0",
+      "how": "삭제 칸",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 6,
+      "name": "L2: 전체 프로젝트는 지금처럼 잠김",
+      "expected": "더블클릭 → 관리자 설정 안내, 이름 · No 편집 칸 0, 머리 🔒 1",
+      "actual": "이름 칸 0 · No 칸 0 · 머리 🔒 1",
+      "how": "데모 레벨 L2 → 이름 · No 더블클릭",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 7,
+      "name": "L1: 전체 프로젝트는 지금처럼 잠김",
+      "expected": "더블클릭 → 관리자 설정 안내, 이름 · No 편집 칸 0, 머리 🔒 1",
+      "actual": "이름 칸 0 · No 칸 0 · 머리 🔒 1",
+      "how": "데모 레벨 L1 → 이름 · No 더블클릭",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 8,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 1000,
+      "caption": "L3: 전체 프로젝트의 이름 · ID 코드 · No를 더블클릭으로 고친 뒤 (삭제는 잠김)",
+      "marks": [
+        {
+          "n": 2,
+          "label": "이름"
+        },
+        {
+          "n": 3,
+          "label": "ID 코드"
+        },
+        {
+          "n": 4,
+          "label": "No"
+        }
+      ]
+    }
+  ],
+  "passed": 8,
+  "total": 8
+}
