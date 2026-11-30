@@ -76,7 +76,8 @@ export function canManageProject(p: Scoped, me: Person, profiles: Person[]): boo
 
 /** Rename it / change its ID code: as above, and its creator. */
 export function canEditProject(p: Scoped, me: Person, profiles: Person[]): boolean {
-  return canManageProject(p, me, profiles) || (scopeOf(p) !== 'all' && p.created_by === me.id)
+  // L3s edit every project like admins (0024)
+  return me.role === 'l3' || canManageProject(p, me, profiles) || (scopeOf(p) !== 'all' && p.created_by === me.id)
 }
 
 /** Delete (hide) and restore it: admins; L3s the projects of their own organisation that are not everyone's. Built-in rows never. */

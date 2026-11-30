@@ -60,6 +60,13 @@ describe('project scope (적용범위, 0020)', () => {
     expect(canEditProject(proj('all', null, 'a'), who('a'), team)).toBe(false)
   })
 
+  it('L3s edit (name, ID code) every project like admins, 전체 and other lines included (0024); deleting does not change', () => {
+    expect(users((id) => canEditProject(proj('all', null), who(id), team))).toEqual(['admin', 'lead', 'other'])
+    expect(users((id) => canEditProject(proj('me', 'x'), who(id), team))).toEqual(['admin', 'lead', 'other', 'x'])
+    expect(canDeleteProject(proj('all', null), who('lead'), team)).toBe(false)
+    expect(canDeleteProject(proj('me', 'x'), who('lead'), team)).toBe(false)
+  })
+
   it('who deletes: admins; L3s their own organisation, not 전체; never built-in rows', () => {
     const own = proj('me', 'a')
     expect(users((id) => canDeleteProject(own, who(id), team))).toEqual(['admin', 'lead'])

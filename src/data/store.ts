@@ -86,7 +86,7 @@ export interface DataStore {
   savePushSubscription(sub: { endpoint: string; p256dh: string; auth: string; user_agent: string }): Promise<void>
   /** Send a test push to my own browsers (server); how many were sent / failed. */
   sendTestPush(): Promise<{ sent: number; failed: number; errors: string[] }>
-  /** new sort orders (No) of projects; admins */
+  /** new sort orders (No) of projects; admins and L3s (0024) */
   reorderProjects(updates: { id: string; sort_order: number }[]): Promise<void>
   /** Admins: apply a loaded project list file (see planProjectImport). */
   importProjectList(plan: ProjectImportPlan): Promise<void>

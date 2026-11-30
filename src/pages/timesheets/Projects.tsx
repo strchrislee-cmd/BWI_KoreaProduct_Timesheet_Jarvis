@@ -49,6 +49,8 @@ export function ProjectsPage() {
   const user = useUser()
   const { projects, usableProjects, orgProfiles: people, aliases, nonwork, latestImport, reloadMaster } = useTimesheets()
   const isAdmin = user.role === 'admin'
+  /** L3s edit every project's name, ID code and No like admins (0024) */
+  const editsAll = isAdmin || user.role === 'l3'
   /** the last column: delete / restore (admins and L3s) */
   const showActions = canSeeDeletions(user)
   const cols = showActions ? 8 : 7
@@ -455,7 +457,7 @@ export function ProjectsPage() {
             <span className="w-full text-xs text-muted">
               추가하면 <b>적용범위</b>를 묻습니다: 나만 · 하위 조직(나와 Org Chart에서 내 아래 사람들) · 전체(admin·L3). 직접 추가한 항목은 나중에 마스터 시트에 같은 이름으로 들어오면 자동으로 합쳐지고 전체가 됩니다(NEW 표시 없음). Timelog는 이름 앞에 <code>00.Timelog--</code>가 붙습니다.
             </span>
-            {isAdmin && (
+            {editsAll && (
               <span className="w-full text-xs text-muted">
                 <b>No</b>와 <b>이름</b>은 더블클릭해서 고칠 수 있습니다. No를 바꾸면 같은 대분류 안에서 그 자리로 옮겨집니다. 마스터 시트에서 온 이름을 바꿔도 원래 시트 이름을 기억해, 예전 시트를 다시 올려도 같은 항목으로 맞춰집니다.
               </span>
@@ -466,9 +468,18 @@ export function ProjectsPage() {
           <p className="mb-3 flex items-start gap-2 rounded-control bg-black/[0.04] px-3 py-2 text-sm text-muted" data-testid="admin-lock-note">
             <Lock size={15} className="mt-0.5 shrink-0" />
             <span>
-              내가 만들었거나 내 조직의 프로젝트(나만 · 하위 조직)는 이름과 ID 코드를 더블클릭해서 고치고, 적용범위를 바꿀 수 있습니다. 위로 넓히려면 <b className="text-ink">공개 요청</b>을
-              보내세요(직속 상위자가 승인). 삭제는 <b className="text-ink">admin과 L3</b>만 합니다. 전체 프로젝트, No 순서, 마스터 시트, 🔒 팀 별칭은 관리자 설정입니다. 색과{' '}
-              <b className="text-ink">내 별칭</b>은 나에게만 적용되는 개인 설정입니다.
+              {editsAll ? (
+                <>
+                  L3는 모든 프로젝트(전체 포함)의 <b className="text-ink">이름 · ID 코드 · No</b>를 더블클릭해서 고칠 수 있습니다. 삭제는 내 조직 프로젝트만 하고, 전체 프로젝트 삭제, 마스터 시트, 🔒 팀
+                  별칭은 관리자 설정입니다.
+                </>
+              ) : (
+                <>
+                  내가 만들었거나 내 조직의 프로젝트(나만 · 하위 조직)는 이름과 ID 코드를 더블클릭해서 고치고, 적용범위를 바꿀 수 있습니다. 위로 넓히려면 <b className="text-ink">공개 요청</b>을
+                  보내세요(직속 상위자가 승인). 삭제는 <b className="text-ink">admin과 L3</b>만 합니다. 전체 프로젝트, No 순서, 마스터 시트, 🔒 팀 별칭은 관리자 설정입니다.
+                </>
+              )}{' '}
+              색과 <b className="text-ink">내 별칭</b>은 나에게만 적용되는 개인 설정입니다.
             </span>
           </p>
         )}
@@ -536,13 +547,13 @@ export function ProjectsPage() {
                 <th>
                   <span className="inline-flex items-center gap-1">
                     {tr('Group Project')}
-                    {!isAdmin && <Lock size={12} className="text-muted" aria-label="관리자 설정" />}
+                    {!editsAll && <Lock size={12} className="text-muted" aria-label="관리자 설정" />}
                   </span>
                 </th>
                 <th>{tr('Local aliases')}</th>
                 <th>{tr('Status')}</th>
                 <th title="누가 쓰는지: 나만 · 하위 조직(그 사람과 Org Chart에서 그 아래) · 전체">적용범위</th>
-                <th className="w-20" title="Task ID 앞부분 (예: ANDO-0003). 더블클릭해서 바꿈 (전체 프로젝트는 관리자)">ID 코드</th>
+                <th className="w-20" title="Task ID 앞부분 (예: ANDO-0003). 더블클릭해서 바꿈 (전체 프로젝트는 admin·L3)">ID 코드</th>
                 {showActions && <th className="w-28" />}
               </tr>
             </thead>
@@ -583,9 +594,9 @@ export function ProjectsPage() {
                           </span>
                         </td>
                         <td
-                          className={cx('num font-mono text-xs text-muted', isAdmin && !p.hidden && 'cursor-text')}
-                          title={!usableIds.has(p.id) ? '내 목록에 없는 프로젝트 (내 아래 사람의 것)' : isAdmin ? (p.hidden ? undefined : '더블클릭해서 번호 바꾸기') : '관리자 설정 · 수정 불가'}
-                          onDoubleClick={() => (isAdmin ? !p.hidden && setEditingNo({ id: p.id, value: String(noOf.get(p.id)) }) : locked())}
+                          className={cx('num font-mono text-xs text-muted', editsAll && !p.hidden && 'cursor-text')}
+                          title={!usableIds.has(p.id) ? '내 목록에 없는 프로젝트 (내 아래 사람의 것)' : editsAll ? (p.hidden ? undefined : '더블클릭해서 번호 바꾸기') : '관리자 설정 · 수정 불가'}
+                          onDoubleClick={() => (editsAll ? !p.hidden && usableIds.has(p.id) && setEditingNo({ id: p.id, value: String(noOf.get(p.id)) }) : locked())}
                         >
                           {editingNo?.id === p.id ? (
                             <input

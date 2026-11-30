@@ -196,6 +196,9 @@ export class SupabaseStore implements DataStore {
     must(await this.sb.from('group_projects').update({ name: clean }).eq('id', id))
   }
   async reorderProjects(updates: { id: string; sort_order: number }[]) {
+    const res = await this.sb.rpc('reorder_group_projects', { p_updates: updates })
+    if (!missingFn(res, 'reorder_group_projects')) return void must(res)
+    // before 0024: admins only, row by row
     for (const u of updates) must(await this.sb.from('group_projects').update({ sort_order: u.sort_order }).eq('id', u.id))
   }
   async importProjectList(plan: ProjectImportPlan) {

@@ -599,6 +599,8 @@ export class LocalStore implements DataStore {
     })
   }
   async reorderProjects(updates: { id: string; sort_order: number }[]) {
+    const role = this.me().role
+    if (role !== 'admin' && role !== 'l3') throw new Error('프로젝트 순서(No)는 admin과 L3만 바꿉니다')
     this.mutate((s) => {
       for (const u of updates) {
         const p = s.projects.find((x) => x.id === u.id)

@@ -964,3 +964,25 @@ select set_config('request.jwt.claims', '{"role":"anon"}', false);
 select pg_temp.expect_error($$select save_push_subscription('https://push.example.com/send/z', 'a', 'b', '')$$, 'anon cannot save a subscription');
 select set_config('request.jwt.claims', '', false);
 reset role;
+
+-- ── 0024 L3s edit every project like admins (name, ID code, No); deleting stays 0020's ──
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000e');
+select rename_group_project(id, '일반업무 (공통)') from group_projects where system_key = 'general';
+select pg_temp.check((select name from group_projects where system_key = 'general') = '일반업무 (공통)', 'an L3 renames a project for everyone');
+select set_project_id_code(id, 'gen2') from group_projects where system_key = 'general';
+select pg_temp.check((select id_code from group_projects where system_key = 'general') = 'GEN2', '… and changes its ID code');
+select reorder_group_projects(jsonb_build_array(jsonb_build_object('id', id, 'sort_order', 99))) from group_projects where system_key = 'general';
+select pg_temp.check((select sort_order from group_projects where system_key = 'general') = 99, '… and its No (order)');
+select pg_temp.expect_error($$select remove_group_project((select id from group_projects where system_key is null and scope = 'all' and not hidden limit 1))$$, 'an L3 still does not delete a project for everyone');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000f');
+select pg_temp.expect_error($$select rename_group_project((select id from group_projects where system_key = 'general'), 'x')$$, 'an L2 does not rename a project for everyone');
+select pg_temp.expect_error($$select reorder_group_projects(jsonb_build_array(jsonb_build_object('id', (select id from group_projects where system_key = 'general'), 'sort_order', 1)))$$, 'an L2 does not change the No');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
+select reorder_group_projects(jsonb_build_array(jsonb_build_object('id', id, 'sort_order', 1))) from group_projects where system_key = 'general';
+select pg_temp.check((select sort_order from group_projects where system_key = 'general') = 1, 'admins change the No through the same function');
+reset role;
