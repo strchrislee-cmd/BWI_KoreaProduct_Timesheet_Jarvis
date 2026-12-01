@@ -301,7 +301,19 @@ export function CardDetail({
                   </p>
                 )}
                 <div className="flex gap-1">
-                  <Button className="!px-2.5 !py-1 text-xs" disabled={!mergeTo} onClick={() => mergeTo && void run(() => onMerge(mergeTo))}>
+                  <Button
+                    className="!px-2.5 !py-1 text-xs"
+                    disabled={!mergeTo}
+                    onClick={() =>
+                      mergeTo &&
+                      void run(async () => {
+                        await onMerge(mergeTo)
+                        // the detail now shows the card it was merged into
+                        setMergeOpen(false)
+                        setMergeTo(null)
+                      })
+                    }
+                  >
                     합치기
                   </Button>
                   <Button

@@ -1,0 +1,197 @@
+{
+  "id": "card-merge",
+  "title": "다른 카드와 합치기 (Type이 바뀐 같은 업무) · Non-Work(출근 08:55)는 카드 없음",
+  "suite": "tests/e2e/cardmerge.e2e.cjs",
+  "request": "두 카드는 실제로 같은 카드(같은 프로젝트 · 같은 Task, Type만 개발-신규 / 지원-생산). 합치는 방법? 출근은 업무 기록에서 빠져야 하고 Non-Work는 카드를 만들지 말 것. (결정) 카드 상세의 \"다른 카드와 합치기\" 버튼, 합친 기록이 남고 프로젝트 이력에서는 Type별 카드가 그대로 남아 Type이 오간 것을 추적. 같은 프로젝트끼리만. Project 없이 Task가 Non-Work 이름(+시각)뿐인 줄은 카드를 만들지 않고, 이미 생긴 카드는 자동으로 지움.",
+  "criteria": [
+    "Project 칸이 비고 Task가 \"출근 08:55\"인 줄은 카드를 만들지 않고, 전에 생긴 그런 카드는 보드를 열 때 지워짐.",
+    "카드 상세 → 다른 카드와 합치기 → 같은 프로젝트의 다른 Type 카드 고르기 → 합치기: 보드에 카드 한 장.",
+    "합친 카드의 상세: 두 Type의 기록이 함께(합친 쪽 기록에 Type 표시), Task ID 모두, \"합친 기록\" 줄.",
+    "Home 업무 기록에도 한 장(시간은 두 Type 합계), 출근 카드는 없음.",
+    "프로젝트 페이지 카드 이력: Type별 카드가 따로 남고 \"→ 개발-신규 카드에 합침\" / \"← 지원-생산 카드를 합침\" 표시.",
+    "합치기 취소: 보드에 다시 두 장, 합친 기록에 \"취소\" 시각. Daily Log 기록은 처음부터 끝까지 그대로."
+  ],
+  "date": "2026-12-01",
+  "commit": "f9c50ef + 커밋 전 변경",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×900, 가짜 시계(2026-11-27 16:40), 데모 모드, 가상의 업무 이름"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "\"출근 08:55\"(Project 없음)은 카드를 만들지 않고, 전에 생긴 카드는 보드를 열 때 지워짐",
+      "expected": "출근 카드 0장 (Daily Log의 출근 줄은 그대로)",
+      "actual": "출근 카드 0장, Daily Log 출근 줄 1개, 보드 0장",
+      "how": "localStorage kanbanCards · slots, kanban-card[data-title]",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 2,
+      "name": "같은 일이 Type만 달라 카드 두 장",
+      "expected": "'센서 보드 개발' 개발-신규 1장 · 지원-생산 1장",
+      "actual": "개발-신규 1장 · 지원-생산 1장",
+      "how": "kanban-card[data-title] + card-type",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 3,
+      "name": "다른 카드와 합치기: 같은 프로젝트의 다른 Type 카드만 고를 수 있고, 무엇이 바뀌는지 알려 줌",
+      "expected": "고를 수 있는 카드 '개발-신규 · 센서 보드 개발' 하나, 설명에 'Daily Log 기록과 Type은 그대로' · '프로젝트 이력에는 Type별 카드가 따로'",
+      "actual": "[개발-신규 · 센서 보드 개발] · '이 카드(지원-생산)를 개발-신규 카드에 합칩니다. Daily Log 기록과 Type은 그대로이고, 보드 · 업무 기록 · 카…'",
+      "how": "Merge into 라디오, merge-explain",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 4,
+      "name": "합친 카드의 상세: 두 Type의 기록 · Task ID 모두 · 합친 기록",
+      "expected": "합친 카드로 창이 바뀌고(고르기 칸 닫힘) 기록 2.5시간(개발-신규 1h + 지원-생산 1.5h, 지원-생산 기록에 Type 표시), Task ID 2개(MTG-…), '지원-생산 카드를 개발-신규 카드에 합침'",
+      "actual": "고르기 칸 닫힘, 2.5시간, Type 표시 [지원-생산], Task ID [MTG-0002 센서 보드 개발 / MTG-0001 센서 보드 개발], '11/27 16:40 지원-생산 카드를 개발-신규 카드에 합침 합치기 취소'",
+      "how": "detail-hours, history-own-type, detail-task-id, merge-record",
+      "pass": true,
+      "shot": 3
+    },
+    {
+      "n": 5,
+      "name": "보드에 카드 한 장 (합친 쪽 Type으로)",
+      "expected": "개발-신규 1장 · 지원-생산 0장",
+      "actual": "개발-신규 1장 · 지원-생산 0장",
+      "how": "kanban-card + card-type",
+      "pass": true,
+      "shot": 4
+    },
+    {
+      "n": 6,
+      "name": "Home 업무 기록: 한 장, 두 Type 시간 합계, 출근 없음",
+      "expected": "'센서 보드 개발' 1줄 2.5h · 출근 0줄",
+      "actual": "1줄 2.5h · 출근 0줄",
+      "how": "work-record[data-title], work-record-hours",
+      "pass": true,
+      "shot": 5
+    },
+    {
+      "n": 7,
+      "name": "프로젝트 카드 이력: Type별 카드가 따로 남고 합친 표시",
+      "expected": "카드 2장, '→ 개발-신규 카드에 합침 · …' 과 '← 지원-생산 카드를 합침 · …'",
+      "actual": "2장, [← 지원-생산 카드를 합침 · 11/27 / → 개발-신규 카드에 합침 · 11/27]",
+      "how": "project-card[data-title], project-card-merge",
+      "pass": true,
+      "shot": 6
+    },
+    {
+      "n": 8,
+      "name": "합치기 취소: 다시 두 장, 기록은 남고(취소 시각), Daily Log는 처음부터 그대로",
+      "expected": "개발-신규 1장 · 지원-생산 1장, 합친 기록 줄에 \"취소\", Daily Log 칸 변화 없음",
+      "actual": "개발-신규 1장 · 지원-생산 1장, '11/27 16:40 지원-생산 카드를 개발-신규 카드에 합침 · 11/27 16:40 취소', Daily Log 그대로, 합친 기록 1건",
+      "how": "kanban-card, merge-record, localStorage slots · kanbanMerges",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 9,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "합치기 전: 같은 업무가 Type만 달라 카드 두 장",
+      "marks": [
+        {
+          "n": 2,
+          "label": "개발-신규"
+        },
+        {
+          "n": 2,
+          "label": "지원-생산"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "카드 상세 → 다른 카드와 합치기: 합칠 카드 고르기와 설명",
+      "marks": [
+        {
+          "n": 3,
+          "label": "합치기"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "file": "shot-03.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "합친 카드의 상세: 두 Type의 기록(지원-생산 표시) · Task ID 두 개 · 합친 기록",
+      "marks": [
+        {
+          "n": 4,
+          "label": "합친 기록"
+        },
+        {
+          "n": 4,
+          "label": "원래 Type"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "file": "shot-04.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "합친 뒤: 보드에 한 장",
+      "marks": [
+        {
+          "n": 5,
+          "label": "한 장"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "file": "shot-05.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Home 업무 기록: 합친 카드 한 줄(2.5h), 출근 카드 없음",
+      "marks": [
+        {
+          "n": 6,
+          "label": "업무 기록"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "file": "shot-06.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "프로젝트 페이지 카드 이력: Type별 카드 그대로 + 합친 표시",
+      "marks": [
+        {
+          "n": 7,
+          "label": "합침"
+        },
+        {
+          "n": 7,
+          "label": "합침"
+        }
+      ]
+    }
+  ],
+  "passed": 9,
+  "total": 9
+}

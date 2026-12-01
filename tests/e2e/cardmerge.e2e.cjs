@@ -122,12 +122,13 @@ const report = createReport({
   const tags = await detail.getByTestId('history-own-type').allInnerTexts()
   const ids = await detail.getByTestId('detail-task-id').allInnerTexts()
   const hours = await detail.getByTestId('detail-hours').innerText()
+  const pickerGone = (await detail.getByRole('radiogroup', { name: 'Merge into' }).count()) === 0 && (await detail.getByTestId('merge-explain').count()) === 0
   const c3 = report.check({
     name: '합친 카드의 상세: 두 Type의 기록 · Task ID 모두 · 합친 기록',
-    expected: "기록 2.5시간(개발-신규 1h + 지원-생산 1.5h, 지원-생산 기록에 Type 표시), Task ID 2개(MTG-…), '지원-생산 카드를 개발-신규 카드에 합침'",
-    actual: `${hours}, Type 표시 [${tags.join(', ')}], Task ID [${ids.map((t) => t.replace(/\s+/g, ' ')).join(' / ')}], '${record}'`,
+    expected: "합친 카드로 창이 바뀌고(고르기 칸 닫힘) 기록 2.5시간(개발-신규 1h + 지원-생산 1.5h, 지원-생산 기록에 Type 표시), Task ID 2개(MTG-…), '지원-생산 카드를 개발-신규 카드에 합침'",
+    actual: `고르기 칸 ${pickerGone ? '닫힘' : '열림'}, ${hours}, Type 표시 [${tags.join(', ')}], Task ID [${ids.map((t) => t.replace(/\s+/g, ' ')).join(' / ')}], '${record}'`,
     how: 'detail-hours, history-own-type, detail-task-id, merge-record',
-    pass: hours === '2.5시간' && tags.length === 1 && tags[0] === '지원-생산' && ids.length === 2 && ids.every((t) => /^MTG-\d{4}/.test(t)) && record.includes('지원-생산 카드를 개발-신규 카드에 합침'),
+    pass: pickerGone && hours === '2.5시간' && tags.length === 1 && tags[0] === '지원-생산' && ids.length === 2 && ids.every((t) => /^MTG-\d{4}/.test(t)) && record.includes('지원-생산 카드를 개발-신규 카드에 합침'),
   })
   await report.shot(page, { caption: '합친 카드의 상세: 두 Type의 기록(지원-생산 표시) · Task ID 두 개 · 합친 기록', marks: [{ target: detail.getByTestId('merge-records'), n: c3, label: '합친 기록' }, { target: detail.getByTestId('history-own-type').first(), n: c3, label: '원래 Type' }] })
   await page.keyboard.press('Escape')
