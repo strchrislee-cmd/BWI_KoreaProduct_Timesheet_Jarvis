@@ -65,7 +65,8 @@ const report = createReport({
   const dockH = Math.round((await dock.boundingBox()).height)
   report.check({ name: '커진 아이콘이 옆 아이콘을 가리지 않음', expected: '아이콘끼리 겹침 0px 이하, Dock 높이 그대로', actual: `겹침 최대 ${overlap}px, Dock 높이 ${Math.round(box.height)} → ${dockH}px`, how: '앞 아이콘 right − 다음 아이콘 left ≤ 0 && |높이 차| ≤ 1', pass: overlap <= 0 && Math.abs(dockH - box.height) <= 1 })
   const links = await dock.getByRole('link').count()
-  report.check({ name: '홈 · 내 업무 · 팀 · 프로젝트 · 설정 · 관리 · 도움말, 앱 이름과 사용자', expected: '아이콘 7개(관리자) + TeamEmbedded', actual: `아이콘 ${links}개${(await dock.innerText()).includes('TeamEmbedded') ? ' + TeamEmbedded' : ''}`, how: "links === 7 && text 에 'TeamEmbedded'", pass: links === 7 && (await dock.innerText()).includes('TeamEmbedded') })
+  // 게시판 joined the Dock on 2026-12-01
+  report.check({ name: '홈 · 내 업무 · 팀 · 프로젝트 · 게시판 · 설정 · 관리 · 도움말, 앱 이름과 사용자', expected: '아이콘 8개(관리자) + TeamEmbedded', actual: `아이콘 ${links}개${(await dock.innerText()).includes('TeamEmbedded') ? ' + TeamEmbedded' : ''}`, how: "links === 8 && text 에 'TeamEmbedded'", pass: links === 8 && (await dock.innerText()).includes('TeamEmbedded') })
   await report.shot(page, { caption: 'Dock이 나타난 상태에서 Timesheets 아이콘에 마우스', marks: [{ target: dock, n: c3, label: '아래 가운데' }, { target: icon, n: c4 }] })
   await dock.getByRole('link', { name: 'Settings · Hephaestus' }).click()
   await page.waitForURL(/\/settings$/)

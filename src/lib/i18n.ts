@@ -22,6 +22,7 @@ const KO = {
   'Team (menu)': '팀',
   More: '더보기',
   'Project hub': '프로젝트 허브',
+  'My projects': '내 프로젝트',
   Requests: '요청',
   'PM view': 'PM 보기',
   'Weekly report': '주간 보고',

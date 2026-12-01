@@ -351,7 +351,7 @@ export function CardDetail({
 }
 
 /** "이동 기록을 남기시겠습니까?" — 예: the reason is kept with the move; 아니오: only the time and from → to */
-export function MoveNoteDialog({ title, project, from, to, onConfirm, onCancel }: { title: string; project: string; from: KanbanStatus; to: KanbanStatus; onConfirm: (note: string) => void; onCancel: () => void }) {
+export function MoveNoteDialog({ title, project, from, to, onConfirm, onCancel }: { title: string; project: string; from: KanbanStatus | null; to: KanbanStatus; onConfirm: (note: string) => void; onCancel: () => void }) {
   const [note, setNote] = useState('')
   return (
     <Modal title="이동 기록을 남기시겠습니까?" onClose={onCancel}>
@@ -368,7 +368,7 @@ export function MoveNoteDialog({ title, project, from, to, onConfirm, onCancel }
           {project && <span className="text-muted"> · {title}</span>}
           <br />
           <span className="font-semibold">
-            {KANBAN_LABEL[from]} → {KANBAN_LABEL[to]}
+            {from ? KANBAN_LABEL[from] : '여러 상태'} → {KANBAN_LABEL[to]}
           </span>
           <span className="text-muted"> · {new Date().toTimeString().slice(0, 5)}</span>
         </p>

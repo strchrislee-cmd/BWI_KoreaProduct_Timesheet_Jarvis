@@ -86,7 +86,9 @@ const GROUPS: Record<MenuGroup, { title: TextKey; tabs: { to: string; label: Tex
     title: 'Projects',
     tabs: [
       // the hub and each project's page (/projects/<id>)
-      { to: '/projects', label: 'Project hub', active: (p) => p.startsWith('/projects') && !p.startsWith('/projects/mapping') },
+      { to: '/projects', label: 'Project hub', active: (p) => p.startsWith('/projects') && !p.startsWith('/projects/mapping') && !p.startsWith('/projects/mine') },
+      // your own cards by project (2026-12-01)
+      { to: '/projects/mine', label: 'My projects' },
       { to: '/projects/mapping', label: 'Mapping' },
     ],
   },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boardColumns, cardHistory, cardKey, collapseCards, dayBoard, dayCount, doingSince, lastLoggedEnd, periodActivity, planKanbanSync, replayDay, taskKey, teamBlocks, nextSortOrder, type KanbanCard, type KanbanMove } from '../src/domain/kanban'
+import { boardColumns, cardHistory, cardKey, collapseCards, dayBoard, dayCount, doingSince, draftCandidates, lastLoggedEnd, periodActivity, planKanbanSync, replayDay, taskKey, teamBlocks, nextSortOrder, type KanbanCard, type KanbanMove } from '../src/domain/kanban'
 import { personColor, personColorKey } from '../src/pages/timesheets/colors'
 import { readPrefs } from '../src/data/preferences'
 import type { TimeSlot } from '../src/domain/types'
@@ -19,6 +19,61 @@ const card = (id: string, status: KanbanCard['status'], p: Partial<KanbanCard>):
   updated_at: '',
   done_at: null,
   ...p,
+})
+
+describe('drafts: cards made while a row was being written (2026-12-01)', () => {
+  const at = (hm: string) => new Date(`2026-12-01T${hm}:00`).toISOString()
+  const task = (p: Partial<KanbanCard>) => ({ group_project_id: 'p', label: '', work_type_id: null, description: '', ...p })
+
+  it('Project, then Type, then Task: the first card takes over each step and keeps its Task ID', () => {
+    // 1) Project chosen: a card for Project · (no Type) · (no Task)
+    const one = planKanbanSync([], [slot(19, { group_project_id: 'p' })], 20)
+    expect(one.create).toEqual([{ task: task({}), status: 'doing' }])
+    // 2) Type chosen: that card (a draft now) becomes Project · Type — no second card
+    const d1 = card('d1', 'doing', { ...task({}), created_at: at('10:10'), task_no: 1 })
+    const two = planKanbanSync([d1], [slot(19, { group_project_id: 'p', work_type_id: 't' })], 20, [], ['d1'])
+    expect(two.create).toEqual([])
+    expect(two.retarget).toEqual([{ id: 'd1', task: task({ work_type_id: 't' }), status: 'doing' }])
+    expect(two.remove).toEqual([])
+    expect(two.moves).toEqual([])
+    // 3) Task written: the same card again
+    const three = planKanbanSync([{ ...d1, work_type_id: 't' }], [slot(19, { group_project_id: 'p', work_type_id: 't', description: '주간 회의' })], 20, [], ['d1'])
+    expect(three.retarget).toEqual([{ id: 'd1', task: task({ work_type_id: 't', description: '주간 회의' }), status: 'doing' }])
+    expect(three.create).toEqual([])
+  })
+
+  it('a draft of another project is removed (the Task ID belongs to its project); the oldest of two drafts is the one kept', () => {
+    const other = planKanbanSync([card('q1', 'doing', { ...task({ group_project_id: 'q' }), created_at: at('10:10') })], [slot(19, { group_project_id: 'p' })], 20, [], ['q1'])
+    expect(other.create).toEqual([{ task: task({}), status: 'doing' }])
+    expect(other.remove).toEqual(['q1'])
+    const two = [card('late', 'wait', { ...task({ work_type_id: 't' }), created_at: at('10:11'), task_no: 2 }), card('early', 'doing', { ...task({}), created_at: at('10:10'), task_no: 1 })]
+    const plan = planKanbanSync(two, [slot(19, { group_project_id: 'p', work_type_id: 't', description: '도면' })], 20, [], ['late', 'early'])
+    expect(plan.retarget.map((r) => r.id)).toEqual(['early'])
+    expect(plan.remove).toEqual(['late'])
+  })
+
+  it('a draft that becomes a task of an earlier half hour waits; the card of the task now stays Doing', () => {
+    const now = card('n', 'doing', { description: '지금 일' })
+    const d = card('d', 'doing', { ...task({}), created_at: at('10:10') })
+    const plan = planKanbanSync([now, d], [slot(18, { group_project_id: 'p', description: '앞의 일' }), slot(20, { description: '지금 일' })], 20, [], ['d'])
+    expect(plan.retarget).toEqual([{ id: 'd', task: task({ description: '앞의 일' }), status: 'wait' }])
+    expect(plan.moves).toEqual([])
+  })
+
+  it('candidates: made by the Daily Log today, never moved or made by hand, not in the day', () => {
+    const now = new Date('2026-12-01T10:12:00')
+    const move = (card_id: string, from: KanbanCard['status'] | null, reason: 'log' | 'manual'): KanbanMove => ({ id: 1, card_id, user_id: 'u', from_status: from, to_status: 'wait', reason, moved_at: at('10:10') })
+    const cards = [
+      card('draft', 'wait', { ...task({}), created_at: at('10:10') }),
+      card('yesterday', 'wait', { ...task({ description: '어제' }), created_at: new Date('2026-11-30T17:00:00').toISOString() }),
+      card('byHand', 'backlog', { ...task({ description: '손으로' }), created_at: at('10:10') }),
+      card('moved', 'done', { ...task({ description: '옮김' }), created_at: at('10:10') }),
+      card('logged', 'doing', { ...task({ description: '오늘 줄' }), created_at: at('10:10') }),
+    ]
+    const moves = [move('draft', null, 'log'), move('byHand', null, 'manual'), move('moved', null, 'log'), move('moved', 'wait', 'manual'), move('logged', null, 'log')]
+    const day = [slot(20, { group_project_id: 'p', description: '오늘 줄' })]
+    expect(draftCandidates(cards, moves, day, now).map((c) => c.id)).toEqual(['draft'])
+  })
 })
 
 describe('Daily Kanban from the Daily Log', () => {

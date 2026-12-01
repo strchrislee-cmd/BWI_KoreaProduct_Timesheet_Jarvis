@@ -67,11 +67,11 @@ const report = createReport({
     rows: await page.getByTestId('hub-row').count(),
   }
   const c1 = report.check({
-    name: '프로젝트 묶음: 프로젝트 허브 · 매핑 탭, 허브 목록에 4주 시간과 참여 인원',
-    expected: `탭 [Project hub, Mapping], '회의' 프로젝트 줄: 시간 ${expectHours}h · 참여 ${expectPeople}명 (저장된 30분 기록 ${from} ~ ${DAY}로 계산)`,
+    name: '프로젝트 묶음: 프로젝트 허브 · 내 프로젝트 · 매핑 탭, 허브 목록에 4주 시간과 참여 인원',
+    expected: `탭 [Project hub, My projects, Mapping], '회의' 프로젝트 줄: 시간 ${expectHours}h · 참여 ${expectPeople}명 (저장된 30분 기록 ${from} ~ ${DAY}로 계산)`,
     actual: `탭 [${hub.tabs.join(', ')}], 줄 ${hub.rows}개, '${meetingName}': ${hub.hours} · 참여 ${hub.people}`,
     how: 'main nav 탭, hub-row 의 hub-hours · 참여 칸, localStorage slots 합계와 비교',
-    pass: hub.tabs.join('|') === 'Project hub|Mapping' && hub.hours === `${expectHours}h` && hub.people === String(expectPeople) && expectHours >= 1,
+    pass: hub.tabs.join('|') === 'Project hub|My projects|Mapping' && hub.hours === `${expectHours}h` && hub.people === String(expectPeople) && expectHours >= 1,
   })
   await page.mouse.move(700, 10)
   await report.shot(page, { caption: '프로젝트 허브: 4주 시간 · 참여 인원 · 담당자 · 링크 (볼 수 있는 사람 기준)', marks: [{ target: meetingRow, n: c1, label: '회의 프로젝트' }] })

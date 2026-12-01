@@ -1,4 +1,4 @@
-import { planKanbanSync, taskKey, type KanbanCard, type KanbanStatus, type KanbanTask, type MoveReason } from '../domain/kanban'
+import { isTaskSlot, planKanbanSync, slotTask, taskKey, type KanbanCard, type KanbanStatus, type KanbanTask, type MoveReason } from '../domain/kanban'
 import { requestProblem, type NewRequest, type WorkRequest } from '../domain/requests'
 import type { TeamsEvent } from '../domain/teams'
 import { canPropose, canRequest, GRANT_HOURS, visibleIds, wouldLoop, type AccessRequest } from '../domain/org'
@@ -1173,6 +1173,17 @@ export class LocalStore implements DataStore {
       s.kanbanCards = s.kanbanCards.filter((c) => c.id !== id)
       s.kanbanMoves = s.kanbanMoves.filter((m) => m.card_id !== id)
     })
+  }
+  async updateKanbanTask(id: string, task: KanbanTask) {
+    this.mutate((s) => {
+      const c = s.kanbanCards.find((x) => x.id === id)
+      if (!c) throw new Error('Card not found')
+      if (s.kanbanCards.some((x) => x.id !== id && x.user_id === c.user_id && taskKey(x) === taskKey({ ...task, group_project_id: c.group_project_id }))) throw new Error('This task already has a card')
+      Object.assign(c, { label: task.label, work_type_id: task.work_type_id, description: task.description, updated_at: new Date().toISOString() })
+    })
+  }
+  async taskHasSlots(userId: string, task: KanbanTask) {
+    return this.state.slots.some((s) => s.user_id === userId && isTaskSlot(s) && taskKey(slotTask(s)) === taskKey(task))
   }
 
   async listTemplates(userId: string) {

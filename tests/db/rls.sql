@@ -696,6 +696,12 @@ select pg_temp.check(pg_temp.affected($$update group_projects set id_code = 'MIN
 insert into kanban_cards (id, user_id, group_project_id, description, status) select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000c', id, '', 'doing' from group_projects where system_key = 'meeting';
 insert into kanban_cards (id, user_id, group_project_id, description, status) select '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-00000000000c', id, '발표자료 작성', 'wait' from group_projects where system_key = 'meeting';
 select pg_temp.check((select project_no from kanban_cards where id = '00000000-0000-0000-0000-0000000000a2') = (select project_no from kanban_cards where id = '00000000-0000-0000-0000-0000000000a1') + 1, 'the next task row of a project gets the next number');
+-- a card made while a row was being written takes over the finished task of the same project (2026-12-01): its Type and Task change, its number stays
+insert into kanban_cards (id, user_id, group_project_id, description, status) select '00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-00000000000c', id, '', 'wait' from group_projects where system_key = 'general';
+with b as (select project_no p from kanban_cards where id = '00000000-0000-0000-0000-0000000000a3'),
+  u as (update kanban_cards set work_type_id = (select id from work_types where name = '회의-INT'), description = '주간 보고 준비' where id = '00000000-0000-0000-0000-0000000000a3' returning project_no p)
+select pg_temp.check((select count(*) from u) = 1 and (select p from u) = (select p from b), 'your own card takes another Type and Task of its project and keeps its Task ID number');
+delete from kanban_cards where id = '00000000-0000-0000-0000-0000000000a3';
 insert into time_slots (user_id, work_date, slot_index, group_project_id, description) select '00000000-0000-0000-0000-00000000000c', '2026-11-27', i, gp.id, '' from group_projects gp, generate_series(20, 22) i where gp.system_key = 'meeting';
 insert into time_slots (user_id, work_date, slot_index, group_project_id, description) select '00000000-0000-0000-0000-00000000000c', '2026-11-27', 23, gp.id, '' from group_projects gp where gp.system_key = 'general';
 insert into kanban_moves (card_id, user_id, from_status, to_status) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000c', 'wait', 'doing');

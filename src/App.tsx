@@ -16,6 +16,7 @@ import { LeavePage } from './pages/timesheets/Leave'
 import { ProjectsPage } from './pages/timesheets/Projects'
 import { ProjectHub } from './pages/timesheets/ProjectHub'
 import { ProjectPage } from './pages/timesheets/ProjectPage'
+import { MyProjects } from './pages/timesheets/MyProjects'
 import { PmView } from './pages/timesheets/PmView'
 import { RequestsPage } from './pages/timesheets/Requests'
 import { WeeklyReportPage } from './pages/timesheets/WeeklyReportPage'
@@ -86,6 +87,8 @@ export function App() {
         <Route path="projects" element={<TimesheetsLayout group="projects" />}>
           <Route index element={<ProjectHub />} />
           <Route path="mapping" element={<ProjectsPage />} />
+          <Route path="mine" element={<MyProjects />} />
+          <Route path="mine/:projectKey" element={<MyProjects />} />
           <Route path=":projectId" element={<ProjectPage />} />
         </Route>
         <Route path="board" element={board(<BoardList />)} />

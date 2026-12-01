@@ -133,6 +133,10 @@ export interface DataStore {
   /** `note`: the reason written for a move by hand (needs migration 0015) */
   moveKanbanCard(card: KanbanCard, to: KanbanStatus, sortOrder: number, reason: MoveReason, note?: string): Promise<void>
   deleteKanbanCard(id: string): Promise<void>
+  /** a draft card takes over another task of the same project (its Type, Task; keeps its Task ID) — 2026-12-01 */
+  updateKanbanTask(id: string, task: KanbanTask): Promise<void>
+  /** whether any half hour of your Daily Log (any day) names this Project · Type · Task */
+  taskHasSlots(userId: string, task: KanbanTask): Promise<boolean>
   /** column changes of a person's cards since `since` (ISO time), oldest first */
   listKanbanMoves(userId: string, since: string): Promise<KanbanMove[]>
 

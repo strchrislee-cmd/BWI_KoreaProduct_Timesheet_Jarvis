@@ -4,7 +4,7 @@
 // The board shows one card per Project · Type (collapseCards): its title is the task worked on last, and
 // its tasks and contents over time are its history (cardHistory). Pure helpers, tested in tests/kanban.test.ts.
 import { isNonworkText } from './labels'
-import { addDays } from './time'
+import { addDays, todayLocal } from './time'
 import type { TimeSlot } from './types'
 
 export const KANBAN_STATUSES = ['backlog', 'todo', 'wait', 'doing', 'donecheck', 'done'] as const
@@ -101,33 +101,45 @@ export interface KanbanPlan {
   create: { task: KanbanTask; status: KanbanStatus }[]
   /** existing cards that change column */
   moves: { id: string; to: KanbanStatus }[]
-  /** cards that are not tasks (Non-Work-only, e.g. '출근 08:55', made before 2026-12-01): removed */
+  /** cards that are not tasks (Non-Work-only, e.g. '출근 08:55', made before 2026-12-01), and drafts nothing took over: removed */
   remove: string[]
+  /** a draft card that becomes a new task of the same project: it keeps its Task ID (2026-12-01) */
+  retarget: { id: string; task: KanbanTask; status: KanbanStatus }[]
 }
 
 /**
  * What the Daily Log of one day does to the board.
  * `nowSlot`: the current half hour when the day is today, else null (a past or future day only adds
  * cards for new tasks; it does not change what is Doing).
+ * `drafts`: cards made while a row was being written (see draftCandidates) — Project chosen, then Type, then
+ * Task each saved the row and made a card. A new task takes over a draft of the same project instead of
+ * getting a card (and a Task ID) of its own; drafts nothing takes over are removed.
  */
-export function planKanbanSync(cards: KanbanCard[], daySlots: TimeSlot[], nowSlot: number | null, nonwork: readonly string[] = []): KanbanPlan {
+export function planKanbanSync(cards: KanbanCard[], daySlots: TimeSlot[], nowSlot: number | null, nonwork: readonly string[] = [], drafts: readonly string[] = []): KanbanPlan {
   const remove = cards.filter((c) => isNonworkTask(c, nonwork)).map((c) => c.id)
   cards = cards.filter((c) => !remove.includes(c.id))
+  // the oldest draft first: its Task ID is the one kept
+  const spare = cards.filter((c) => drafts.includes(c.id)).sort((a, b) => a.created_at.localeCompare(b.created_at) || (a.task_no ?? 0) - (b.task_no ?? 0))
+  cards = cards.filter((c) => !drafts.includes(c.id))
   const byKey = new Map(cards.map((c) => [taskKey(c), c]))
   const tasks = daySlots.filter((s) => isTaskSlot(s) && !isNonworkTask(s, nonwork)).sort((a, b) => a.slot_index - b.slot_index)
   // the task being done now: the latest logged half hour that has started
   const started = nowSlot === null ? [] : tasks.filter((s) => s.slot_index <= nowSlot)
   const current = started.length ? taskKey(slotTask(started[started.length - 1])) : null
 
-  const plan: KanbanPlan = { create: [], moves: [], remove }
+  const plan: KanbanPlan = { create: [], moves: [], remove, retarget: [] }
   const seen = new Set<string>()
   for (const s of tasks) {
     const task = slotTask(s)
     const key = taskKey(task)
     if (seen.has(key) || byKey.has(key)) continue
     seen.add(key)
-    plan.create.push({ task, status: key === current ? 'doing' : 'wait' })
+    const status: KanbanStatus = key === current ? 'doing' : 'wait'
+    const i = spare.findIndex((d) => (d.group_project_id ?? null) === (task.group_project_id ?? null))
+    if (i >= 0) plan.retarget.push({ id: spare.splice(i, 1)[0].id, task, status })
+    else plan.create.push({ task, status })
   }
+  remove.push(...spare.map((d) => d.id))
   if (current) {
     const card = byKey.get(current)
     const becomesDoing = card ? card.status !== 'doing' : true
@@ -136,6 +148,18 @@ export function planKanbanSync(cards: KanbanCard[], daySlots: TimeSlot[], nowSlo
     if (becomesDoing) for (const c of cards) if (c.status === 'doing' && taskKey(c) !== current) plan.moves.push({ id: c.id, to: 'wait' })
   }
   return plan
+}
+
+/**
+ * Cards that may be drafts (2026-12-01): made by the Daily Log today, never moved or made by hand, and not
+ * in this day's log. The caller also checks that no other day of the log has them before passing them on as drafts.
+ */
+export function draftCandidates(cards: KanbanCard[], moves: KanbanMove[], daySlots: TimeSlot[], now: Date): KanbanCard[] {
+  const today = todayLocal(now)
+  const inDay = new Set(daySlots.filter(isTaskSlot).map((s) => taskKey(slotTask(s))))
+  const byLog = new Set(moves.filter((m) => m.from_status === null && m.reason === 'log').map((m) => m.card_id))
+  const byHand = new Set(moves.filter((m) => m.reason === 'manual').map((m) => m.card_id))
+  return cards.filter((c) => !!c.created_at && todayLocal(new Date(c.created_at)) === today && byLog.has(c.id) && !byHand.has(c.id) && !inDay.has(taskKey(c)))
 }
 
 /** one recorded column change (kanban_moves) */
