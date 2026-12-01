@@ -26,6 +26,7 @@
 4. **코드 내려받기** (마이그레이션 SQL 파일이 필요)
    - https://github.com/strchrislee-cmd/BWI_KoreaProduct_Timesheet_Jarvis/archive/refs/heads/claude/wizardly-wozniak-og2kdd.zip
    - 다운로드 폴더에 압축 풀기 → `BWI_KoreaProduct_Timesheet_Jarvis-claude-wizardly-wozniak-og2kdd` 폴더가 생깁니다.
+   - **이전하는 날, 1단계 직전에 새로 받으세요.** 예전에 받은 압축에는 그 뒤에 생긴 DB 변경(예: 2026-12-01의 `0029_team_news.sql`)이 없어서 새 프로젝트에서 빠집니다. 예전 폴더가 있으면 지우고 다시 받습니다. 받은 뒤 `supabase\migrations` 폴더에 `0029_team_news.sql`이 있는지 확인.
 5. **연결 주소 2개** (옛 · 새 프로젝트 각각)
    - 각 프로젝트 대시보드 위쪽 **Connect** → **Session pooler** 의 URI를 복사 (Direct connection이 아니라 **Session pooler**).
    - 모양: `postgresql://postgres.프로젝트ID:[YOUR-PASSWORD]@aws-…-지역.pooler.supabase.com:5432/postgres`
