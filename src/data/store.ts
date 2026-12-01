@@ -129,13 +129,17 @@ export interface DataStore {
   deleteTemplate(id: string): Promise<void>
 
   // Daily Kanban (one card per Project · Type · Task; every column change is kept in kanban_moves)
-  listKanban(userId: string): Promise<KanbanCard[]>
+  /** a person's cards; deleted ones (0030) only with `withDeleted` (the Daily Log sync must know them) */
+  listKanban(userId: string, withDeleted?: boolean): Promise<KanbanCard[]>
   /** resolves to the new card's id; records its first move (into `status`) */
   addKanbanCard(card: KanbanTask & { user_id: string; status: KanbanStatus; sort_order: number }, reason: MoveReason): Promise<string>
   /** to another column (recorded as a move) or to another place in the same column */
   /** `note`: the reason written for a move by hand (needs migration 0015) */
   moveKanbanCard(card: KanbanCard, to: KanbanStatus, sortOrder: number, reason: MoveReason, note?: string): Promise<void>
+  /** removes the card rows for good (cards the Daily Log made by itself: drafts, Non-Work); a person deletes with setKanbanCardsDeleted */
   deleteKanbanCard(id: string): Promise<void>
+  /** 카드 삭제 / 되돌리기 (0030): your own card rows leave your screens (or come back); the project page keeps them as 삭제됨 */
+  setKanbanCardsDeleted(ids: string[], deleted: boolean): Promise<void>
   /** a draft card takes over another task of the same project (its Type, Task; keeps its Task ID) — 2026-12-01 */
   updateKanbanTask(id: string, task: KanbanTask): Promise<void>
   /** whether any half hour of your Daily Log (any day) names this Project · Type · Task */
@@ -228,7 +232,7 @@ export interface DataStore {
   deleteProjectLink(id: string): Promise<void>
   /** the half hours logged on projects by everyone you can see, in a period (or on one project) */
   listProjectSlots(from: string, to: string, projectId?: string): Promise<TimeSlot[]>
-  /** the Kanban cards of one project, of everyone you can see */
+  /** the Kanban cards of one project, of everyone you can see (deleted ones too, 0030) */
   listProjectKanban(projectId: string): Promise<KanbanCard[]>
   // 2단계 PM (0017): 긴급 업무 요청 (anyone → anyone; the person answers), Teams, weekly report polish
   /** requests you sent or got, and those of people whose time you may read */

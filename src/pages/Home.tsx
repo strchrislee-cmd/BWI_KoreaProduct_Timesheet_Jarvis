@@ -25,6 +25,7 @@ import { displayName } from './timesheets/projectUi'
 import { useColorPrefs } from './timesheets/useColorPrefs'
 import { NoticesWidget } from './board/NoticesWidget'
 import { NewsWidget } from './NewsWidget'
+import { projectKeyOf } from '../domain/myProjects'
 import { QuickLinksWidget } from './QuickLinksWidget'
 
 /** a teammate with no Daily Log record for this long is shown faded (as on the Kanban board) */
@@ -448,7 +449,26 @@ function WorkLogWidget({ d, today, onChanged }: { d: HomeData; today: string; on
           age={{ n: dayCount(firstDay(open), today), stale: dayCount(firstDay(open), today) > 7 && open.status !== 'done' && open.status !== 'donecheck' }}
           canMove={false}
           onMove={() => {}}
-          onDelete={() => {}}
+          canDelete
+          onDelete={() => {
+            const ids = open.memberIds
+            setOpenKey(null)
+            // 카드 삭제 (0030): off 업무 기록 (and the board); the project page keeps it as 삭제됨
+            void store.setKanbanCardsDeleted(ids, true).then(onChanged, (e: Error) => alert(e.message))
+          }}
+          links={
+            <>
+              <span className="text-[11px] font-semibold text-muted">이동</span>
+              {open.group_project_id && (
+                <Link to={`/projects/${open.group_project_id}?date=${today}`} className="rounded-chip bg-white/80 px-2 py-1 text-xs font-semibold text-primary shadow-sm hover:bg-white" data-testid="go-project">
+                  프로젝트 페이지 →
+                </Link>
+              )}
+              <Link to={`/projects/mine/${encodeURIComponent(projectKeyOf(open))}?date=${today}`} className="rounded-chip bg-white/80 px-2 py-1 text-xs font-semibold text-primary shadow-sm hover:bg-white" data-testid="go-my-project">
+                내 프로젝트 →
+              </Link>
+            </>
+          }
           onClose={() => setOpenKey(null)}
           onRename={async (rowId, name) => {
             await store.renameTask(rowId, name)
@@ -472,12 +492,17 @@ function WorkLogWidget({ d, today, onChanged }: { d: HomeData; today: string; on
           }}
         />
       )}
-      <div role="group" aria-label="Work period" className="mb-2 inline-flex rounded-control bg-black/[0.05] p-0.5 text-xs">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+      <div role="group" aria-label="Work period" className="inline-flex rounded-control bg-black/[0.05] p-0.5 text-xs">
         {PERIODS.map((p) => (
           <button key={p.value} type="button" aria-pressed={period === p.value} className={cx('rounded-[8px] px-2 py-0.5 font-semibold', period === p.value ? 'bg-white text-primary shadow-sm' : 'text-muted')} onClick={() => setPeriod(p.value)}>
             {p.label}
           </button>
         ))}
+      </div>
+      <Link to={`/projects/mine?date=${today}`} className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline" data-testid="worklog-my-projects">
+        내 프로젝트 <ArrowRight size={12} />
+      </Link>
       </div>
       {!rows ? (
         <Loading />

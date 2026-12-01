@@ -229,7 +229,8 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
           pool = pool.map((r) => (r.id === id ? { ...r, status: to, sort_order: sortOrder } : r))
         }
     })
-  const removeAll = (list: KanbanGroup[]) => run(async () => void (await Promise.all(list.flatMap((g) => g.memberIds.map((id) => store.deleteKanbanCard(id))))))
+  /** 카드 삭제 (0030): off your screens; the project page keeps the cards as 삭제됨 */
+  const removeAll = (list: KanbanGroup[]) => run(() => store.setKanbanCardsDeleted(list.flatMap((g) => g.memberIds), true))
   const toggle = (k: string, on: boolean) =>
     setPicked((s) => {
       const n = new Set(s)
@@ -323,7 +324,7 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
         <Modal title="기록 없는 카드 지우기" onClose={() => setRemoving(null)}>
           <div className="space-y-3 text-sm" data-testid="remove-cards">
             <p>
-              Daily Log에 한 번도 기록되지 않은 카드 <b>{removing.length}장</b>을 지웁니다. 이동 기록도 함께 지워지고 되돌릴 수 없습니다.
+              Daily Log에 한 번도 기록되지 않은 카드 <b>{removing.length}장</b>을 삭제합니다. Daily Kanban · Home 업무 기록 · 내 프로젝트에서 빠지고, 프로젝트 페이지 카드 이력에는 ‘삭제됨’으로 남습니다(되돌리기 가능).
             </p>
             <ul className="max-h-40 list-disc overflow-auto pl-5 text-xs text-muted">
               {removing.map((c) => (

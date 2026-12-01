@@ -1158,3 +1158,23 @@ select set_config('request.jwt.claims', '{"role":"anon"}', false);
 select pg_temp.expect_error($$select count(*) from team_news$$, 'anon cannot read news');
 select set_config('request.jwt.claims', '', false);
 reset role;
+
+-- ── 0030 카드 삭제: the owner deletes (deleted_at) and brings back; the card's news goes with it ──
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+insert into kanban_cards (id, user_id, label, description, status) values ('00000000-0000-0000-0000-0000000000f7', '00000000-0000-0000-0000-00000000000c', '품질', '잘못 누른 카드', 'wait');
+insert into kanban_moves (card_id, user_id, from_status, to_status, reason) values ('00000000-0000-0000-0000-0000000000f7', '00000000-0000-0000-0000-00000000000c', null, 'wait', 'log');
+select pg_temp.check(exists (select 1 from team_news where card_id = '00000000-0000-0000-0000-0000000000f7'), 'a new card has its 새 업무 news');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check(pg_temp.affected($$update kanban_cards set deleted_at = now() where id = '00000000-0000-0000-0000-0000000000f7'$$) = 0, 'someone else (even the L2 above) does not delete my card');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check(pg_temp.affected($$update kanban_cards set deleted_at = now() where id = '00000000-0000-0000-0000-0000000000f7'$$) = 1, 'the owner deletes their card (it stays, marked deleted)');
+select pg_temp.check((select deleted_at is not null from kanban_cards where id = '00000000-0000-0000-0000-0000000000f7') and not exists (select 1 from team_news where card_id = '00000000-0000-0000-0000-0000000000f7'), '… and its news goes away');
+select pg_temp.check(pg_temp.affected($$update kanban_cards set deleted_at = null where id = '00000000-0000-0000-0000-0000000000f7'$$) = 1, 'the owner brings it back');
+select pg_temp.check((select deleted_at is null from kanban_cards where id = '00000000-0000-0000-0000-0000000000f7'), '… and it is a live card again');
+delete from kanban_cards where id = '00000000-0000-0000-0000-0000000000f7';
+reset role;

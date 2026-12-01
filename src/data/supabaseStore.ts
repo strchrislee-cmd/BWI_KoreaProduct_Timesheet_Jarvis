@@ -54,6 +54,7 @@ const NEEDS_0025 = '카드 합치기는 DB 변경 0025를 실행한 뒤에 쓸 �
 const NEEDS_0027 = '게시판은 DB 변경 0027을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0028 = '게시판 사진은 DB 변경 0028(사진 저장소)을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0029 = '팀 링크로 전환 · 새로운 소식은 DB 변경 0029를 실행한 뒤에 쓸 수 있습니다.'
+const NEEDS_0030 = '카드 삭제는 DB 변경 0030을 실행한 뒤에 쓸 수 있습니다.'
 
 function must<T>(res: Result<T>): T {
   if (res.error) throw new Error(res.error.message)
@@ -443,20 +444,30 @@ export class SupabaseStore implements DataStore {
     }
   }
   /** Kanban rows by one column; with the Task ID (0017), or without it before 0017 is run */
-  private async kanbanBy(column: 'user_id' | 'group_project_id', value: string) {
+  private async kanbanBy(column: 'user_id' | 'group_project_id', value: string, withDeleted: boolean) {
     const cols = 'id, user_id, group_project_id, label, work_type_id, description, status, sort_order, created_at, updated_at, done_at'
     const read = async (select: string) => (await this.sb.from('kanban_cards').select(select).eq(column, value).order('sort_order')) as unknown as Result<KanbanCard[]>
-    let res = await read(`${cols}, task_no, project_no`)
+    // before 0030 there is no deleted_at (nothing is deleted then), before 0019 no project_no, before 0017 no task_no
+    let res = await read(`${cols}, task_no, project_no, deleted_at`)
+    if (res.error && /deleted_at/.test(res.error.message)) res = await read(`${cols}, task_no, project_no`)
     if (res.error && /project_no/.test(res.error.message)) res = await read(`${cols}, task_no`)
-    if (res.error && /task_no/.test(res.error.message)) return must(await read(cols))
-    return must(res)
+    if (res.error && /task_no/.test(res.error.message)) res = await read(cols)
+    const rows = must(res)
+    return withDeleted ? rows : rows.filter((r) => !r.deleted_at)
   }
   async listProjectKanban(projectId: string) {
-    return this.kanbanBy('group_project_id', projectId)
+    return this.kanbanBy('group_project_id', projectId, true)
   }
 
-  async listKanban(userId: string) {
-    return this.kanbanBy('user_id', userId)
+  async listKanban(userId: string, withDeleted = false) {
+    return this.kanbanBy('user_id', userId, withDeleted)
+  }
+  async setKanbanCardsDeleted(ids: string[], deleted: boolean) {
+    if (!ids.length) return
+    const res = await this.sb.from('kanban_cards').update({ deleted_at: deleted ? new Date().toISOString() : null }).in('id', ids).select('id')
+    if (res.error && /deleted_at/.test(res.error.message)) throw new Error(NEEDS_0030)
+    const rows = must<{ id: string }[]>(res)
+    if (rows.length < ids.length) throw new Error('내 카드만 지우거나 되돌릴 수 있습니다')
   }
   async renameTask(cardId: string, description: string) {
     const res = await this.sb.rpc('rename_task', { p_card: cardId, p_description: description })

@@ -1216,9 +1216,18 @@ export class LocalStore implements DataStore {
     throw new Error('데모 모드에서는 AI 다듬기를 쓸 수 없습니다 (Supabase에 연결된 사이트에서 됩니다).')
   }
 
-  async listKanban(userId: string) {
+  async listKanban(userId: string, withDeleted = false) {
     if (!this.canRead(userId)) return []
-    return this.state.kanbanCards.filter((c) => c.user_id === userId).map((c) => ({ ...c }))
+    return this.state.kanbanCards.filter((c) => c.user_id === userId && (withDeleted || !c.deleted_at)).map((c) => ({ ...c }))
+  }
+  async setKanbanCardsDeleted(ids: string[], deleted: boolean) {
+    const rows = this.state.kanbanCards.filter((c) => ids.includes(c.id))
+    if (rows.length < ids.length || rows.some((c) => c.user_id !== DEMO_USER_ID)) throw new Error('내 카드만 지우거나 되돌릴 수 있습니다')
+    this.mutate((s) => {
+      for (const c of s.kanbanCards) if (ids.includes(c.id)) c.deleted_at = deleted ? new Date().toISOString() : null
+      // as the 0030 trigger: a deleted card's news goes with it
+      if (deleted) s.teamNews = s.teamNews.filter((n) => !n.card_id || !ids.includes(n.card_id))
+    })
   }
   async addKanbanCard(card: KanbanTask & { user_id: string; status: KanbanStatus; sort_order: number }, reason: MoveReason) {
     if (!card.group_project_id && !card.label.trim() && !card.description.trim()) throw new Error('A card needs a project or a Task')

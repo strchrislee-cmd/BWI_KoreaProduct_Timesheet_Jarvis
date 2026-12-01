@@ -36,6 +36,8 @@ export interface KanbanCard {
   task_no?: number | null
   /** the number within its project (0019): the Task ID is the project code + this, e.g. ANDO-0003 */
   project_no?: number | null
+  /** 카드 삭제 (0030): gone from your own screens, kept on the project page as 삭제됨 */
+  deleted_at?: string | null
 }
 
 export type KanbanTask = Pick<KanbanCard, 'group_project_id' | 'label' | 'work_type_id' | 'description'>
@@ -121,7 +123,9 @@ export function planKanbanSync(cards: KanbanCard[], daySlots: TimeSlot[], nowSlo
   // the oldest draft first: its Task ID is the one kept
   const spare = cards.filter((c) => drafts.includes(c.id)).sort((a, b) => a.created_at.localeCompare(b.created_at) || (a.task_no ?? 0) - (b.task_no ?? 0))
   cards = cards.filter((c) => !drafts.includes(c.id))
+  // a deleted card (0030) still owns its task: logging it again makes no new card and moves nothing
   const byKey = new Map(cards.map((c) => [taskKey(c), c]))
+  const live = cards.filter((c) => !c.deleted_at)
   const tasks = daySlots.filter((s) => isTaskSlot(s) && !isNonworkTask(s, nonwork)).sort((a, b) => a.slot_index - b.slot_index)
   // the task being done now: the latest logged half hour that has started
   const started = nowSlot === null ? [] : tasks.filter((s) => s.slot_index <= nowSlot)
@@ -142,10 +146,10 @@ export function planKanbanSync(cards: KanbanCard[], daySlots: TimeSlot[], nowSlo
   remove.push(...spare.map((d) => d.id))
   if (current) {
     const card = byKey.get(current)
-    const becomesDoing = card ? card.status !== 'doing' : true
-    if (card && becomesDoing) plan.moves.push({ id: card.id, to: 'doing' })
+    const becomesDoing = card ? !!card.deleted_at || card.status !== 'doing' : true
+    if (card && !card.deleted_at && becomesDoing) plan.moves.push({ id: card.id, to: 'doing' })
     // only when Doing changes: whatever was Doing before waits now
-    if (becomesDoing) for (const c of cards) if (c.status === 'doing' && taskKey(c) !== current) plan.moves.push({ id: c.id, to: 'wait' })
+    if (becomesDoing) for (const c of live) if (c.status === 'doing' && taskKey(c) !== current) plan.moves.push({ id: c.id, to: 'wait' })
   }
   return plan
 }
@@ -159,7 +163,7 @@ export function draftCandidates(cards: KanbanCard[], moves: KanbanMove[], daySlo
   const inDay = new Set(daySlots.filter(isTaskSlot).map((s) => taskKey(slotTask(s))))
   const byLog = new Set(moves.filter((m) => m.from_status === null && m.reason === 'log').map((m) => m.card_id))
   const byHand = new Set(moves.filter((m) => m.reason === 'manual').map((m) => m.card_id))
-  return cards.filter((c) => !!c.created_at && todayLocal(new Date(c.created_at)) === today && byLog.has(c.id) && !byHand.has(c.id) && !inDay.has(taskKey(c)))
+  return cards.filter((c) => !c.deleted_at && !!c.created_at && todayLocal(new Date(c.created_at)) === today && byLog.has(c.id) && !byHand.has(c.id) && !inDay.has(taskKey(c)))
 }
 
 /** one recorded column change (kanban_moves) */

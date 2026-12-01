@@ -16,6 +16,9 @@ export const MOVE_ORDER: KanbanStatus[] = [...KANBAN_STATUSES.filter((s) => s !=
  * cards, moving it, deleting it and (2026-11-29) changing a Task's name. Used by Daily Kanban and
  * the Home 업무 기록 widget.
  */
+/** what 카드 삭제 does (0030), asked before deleting */
+export const DELETE_NOTE = '이 카드를 삭제할까요?\nDaily Kanban · Home 업무 기록 · 내 프로젝트에서 빠지고, 프로젝트 페이지 카드 이력에는 ‘삭제됨’으로 남습니다(되돌리기 가능). Daily Log 기록은 그대로입니다.'
+
 export function CardDetail({
   card,
   from,
@@ -36,6 +39,9 @@ export function CardDetail({
   onMerge,
   onUndoMerge,
   mergedNote,
+  canDelete,
+  onRestore,
+  links,
 }: {
   card: KanbanGroup
   from: string
@@ -61,6 +67,12 @@ export function CardDetail({
   onUndoMerge?: (mergeId: string) => Promise<void>
   /** the project's history: this card is shown as another card (merged into it) */
   mergedNote?: string
+  /** your own card where it cannot be moved (Home 업무 기록): 카드 삭제 only */
+  canDelete?: boolean
+  /** a deleted card (0030) of yours: 되돌리기 */
+  onRestore?: () => void
+  /** buttons to other pages (Home: 프로젝트 페이지 · 내 프로젝트) */
+  links?: React.ReactNode
 }) {
   const { store } = useStore()
   const raw = useAsync(() => store.listSlots(card.user_id, from, to), [store, card.user_id, from, to])
@@ -72,6 +84,9 @@ export function CardDetail({
   const [mergeTo, setMergeTo] = useState<string | null>(null)
   const [mergeError, setMergeError] = useState<Error | null>(null)
   const when = (iso: string) => `${new Date(iso).toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })} ${new Date(iso).toTimeString().slice(0, 5)}`
+  const deleted = !!card.deleted_at
+  /** 카드 삭제 (0030) asks first: the card leaves your screens, the project page keeps it */
+  const askDelete = () => confirm(DELETE_NOTE) && onDelete()
   async function run(f: () => Promise<void>) {
     try {
       setMergeError(null)
@@ -140,7 +155,11 @@ export function CardDetail({
           )}
           <div className="mt-1 flex flex-wrap items-center gap-1">
             {chips}
-            <span className="rounded-chip bg-black/[0.06] px-1.5 py-0.5 text-[11px] font-semibold">{KANBAN_LABEL[card.status]}</span>
+            {card.deleted_at ? (
+              <span className="rounded-chip bg-[#fee2e2] px-1.5 py-0.5 text-[11px] font-semibold text-[#9a3a0e]">삭제됨</span>
+            ) : (
+              <span className="rounded-chip bg-black/[0.06] px-1.5 py-0.5 text-[11px] font-semibold">{KANBAN_LABEL[card.status]}</span>
+            )}
             {age && <span className={cx('text-[11px] font-semibold', age.stale ? 'text-[#c2410c]' : 'text-muted')}>{age.n}일째</span>}
             {card.status === 'done' && card.done_at && (
               <span className="text-[11px] font-semibold text-muted" data-testid="detail-done">
@@ -266,7 +285,7 @@ export function CardDetail({
             {moves.data && !journey.length && <li className="text-xs text-muted">이 기간 이동 기록이 없습니다.</li>}
           </ol>
         </div>
-        {onMerge && mergeTargets && (
+        {onMerge && mergeTargets && !deleted && (
           <div className="border-t border-black/10 pt-3" data-testid="merge-area">
             {!mergeOpen ? (
               <button
@@ -332,7 +351,26 @@ export function CardDetail({
             <ErrorNote error={mergeError} />
           </div>
         )}
-        {canMove && (
+        {links && <div className="flex flex-wrap items-center gap-2 border-t border-black/10 pt-3" data-testid="detail-links">{links}</div>}
+        {deleted && (
+          <div className="flex flex-wrap items-center gap-2 rounded-control bg-black/[0.05] px-3 py-2 text-xs" data-testid="detail-deleted">
+            <span className="font-semibold">삭제한 카드</span>
+            <span className="text-muted">{when(card.deleted_at!)} · 보드 · Home 업무 기록 · 내 프로젝트에는 보이지 않습니다</span>
+            {onRestore && (
+              <Button variant="outline" className="ml-auto !px-2.5 !py-1 text-xs" onClick={onRestore}>
+                되돌리기
+              </Button>
+            )}
+          </div>
+        )}
+        {!deleted && canDelete && !canMove && (
+          <div className="flex justify-end border-t border-black/10 pt-3">
+            <button type="button" className="rounded-chip px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50" onClick={askDelete}>
+              카드 삭제
+            </button>
+          </div>
+        )}
+        {canMove && !deleted && (
           <div role="menu" aria-label="Card menu" className="flex flex-wrap gap-1 border-t border-black/10 pt-3">
             <span className="self-center px-1 text-[11px] font-semibold text-muted">이동</span>
             {MOVE_ORDER.filter((s) => s !== card.status).map((s) => (
@@ -340,7 +378,7 @@ export function CardDetail({
                 → {KANBAN_LABEL[s]}
               </button>
             ))}
-            <button type="button" role="menuitem" className="ml-auto rounded-chip px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50" onClick={onDelete}>
+            <button type="button" role="menuitem" className="ml-auto rounded-chip px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50" onClick={askDelete}>
               카드 삭제
             </button>
           </div>

@@ -76,13 +76,14 @@ export function ProjectPage() {
   const weeks = Array.from({ length: WEEKS }, (_, k) => addDays(firstWeek, 7 * k))
   const maxWeek = Math.max(1, ...weeks.map((w) => byWeek.get(w) ?? 0))
   const byId = new Map(cardRows.map((c) => [c.id, c]))
-  const cards = collapseCards(cardRows)
+  // deleted cards (0030) stay in the project's history, as their own cards marked 삭제됨, after the others
+  const cards = [...collapseCards(cardRows.filter((c) => !c.deleted_at)), ...collapseCards(cardRows.filter((c) => !!c.deleted_at))]
     .map((g) => {
       const start = g.memberIds.map((id) => byId.get(id)?.created_at ?? g.created_at).sort()[0]
       return { g, days: dayCount(todayLocal(new Date(start)), date) }
     })
-    .sort((a, b) => Number(a.g.status === 'done') - Number(b.g.status === 'done') || b.days - a.days)
-  const keyOf = (g: KanbanCard) => `${g.user_id}#${cardKey(g)}`
+    .sort((a, b) => Number(!!a.g.deleted_at) - Number(!!b.g.deleted_at) || Number(a.g.status === 'done') - Number(b.g.status === 'done') || b.days - a.days)
+  const keyOf = (g: KanbanCard) => `${g.user_id}#${cardKey(g)}${g.deleted_at ? '#deleted' : ''}`
   const open = openKey ? cards.find(({ g }) => keyOf(g) === openKey) : undefined
   const projectsById = new Map(projects.map((p) => [p.id, p]))
   const types = withPersonalColors(workTypes, prefs.categoryColors)
@@ -224,8 +225,16 @@ export function ProjectPage() {
           }}
           onDelete={() => {
             setOpenKey(null)
-            void run(async () => void (await Promise.all(open.g.memberIds.map((id) => store.deleteKanbanCard(id)))))
+            void run(() => store.setKanbanCardsDeleted(open.g.memberIds, true))
           }}
+          onRestore={
+            open.g.deleted_at && open.g.user_id === user.id
+              ? () => {
+                  setOpenKey(null)
+                  void run(() => store.setKanbanCardsDeleted(open.g.memberIds, false))
+                }
+              : undefined
+          }
           onClose={() => setOpenKey(null)}
           typeName={typeName}
           mergedNote={mergeNote(open.g) ?? undefined}
@@ -257,14 +266,16 @@ export function ProjectPage() {
         {cards.length ? (
           <ul className="flex flex-wrap gap-2" aria-label="Project cards">
             {cards.map(({ g, days }) => {
-              const stuck = days > STUCK_DAYS && g.status !== 'done' && g.status !== 'donecheck'
+              const gone = !!g.deleted_at
+              const stuck = !gone && days > STUCK_DAYS && g.status !== 'done' && g.status !== 'donecheck'
               return (
                 <li
-                  key={g.id}
+                  key={keyOf(g)}
                   data-testid="project-card"
                   data-title={g.description || EMPTY_TASK_LABEL}
                   data-status={g.status}
-                  className={cx('w-[14rem] rounded-control bg-white/95 px-2.5 py-1.5 text-[12px] shadow-sm ring-1 ring-black/10', stuck && 'ring-2 ring-[#fb923c]', g.status === 'done' && 'opacity-60')}
+                  data-deleted={gone ? 'true' : undefined}
+                  className={cx('w-[14rem] rounded-control bg-white/95 px-2.5 py-1.5 text-[12px] shadow-sm ring-1 ring-black/10', stuck && 'ring-2 ring-[#fb923c]', g.status === 'done' && 'opacity-60', gone && 'opacity-50')}
                 >
                   <div className="flex items-center gap-1">
                     <span className="min-w-0 flex-1 truncate font-semibold">{g.description || EMPTY_TASK_LABEL}</span>
@@ -281,7 +292,13 @@ export function ProjectPage() {
                   <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted">
                     <span className="truncate">{nameOf(g.user_id)}</span>
                     {typeChip(g)}
-                    <span className="rounded-chip bg-black/[0.06] px-1">{KANBAN_LABEL[g.status]}</span>
+                    {gone ? (
+                      <span className="rounded-chip bg-[#fee2e2] px-1 font-semibold text-[#9a3a0e]" data-testid="project-card-deleted" title="보드 · Home 업무 기록 · 내 프로젝트에서 삭제한 카드">
+                        삭제됨
+                      </span>
+                    ) : (
+                      <span className="rounded-chip bg-black/[0.06] px-1">{KANBAN_LABEL[g.status]}</span>
+                    )}
                     <b className={cx('ml-auto shrink-0', stuck ? 'text-[#c2410c]' : '')}>{days}일째</b>
                   </div>
                   {mergeNote(g) && (

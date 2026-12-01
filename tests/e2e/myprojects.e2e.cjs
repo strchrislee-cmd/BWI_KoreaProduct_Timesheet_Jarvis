@@ -22,7 +22,7 @@ const report = createReport({
     '프로젝트 메뉴에 "내 프로젝트" 탭. 목록: 내 카드가 있는 프로젝트마다 Backlog · ToDo · Hold · Doing · DoneCheck · Done 개수, 기록 없음, 내 시간, 합계 줄.',
     '숫자를 누르면 그 프로젝트의 내 카드가 그 상태로 걸러져 열림. 카드마다 Type · 상태 · 시간(또는 "기록 없음") · n일째, 오른쪽에 "선택".',
     '카드 두 장 선택 → Done으로 옮기기 → "이동 기록을 남기시겠습니까?" 한 번 → 두 카드 모두 Done, 이동 기록에 같은 이유.',
-    '"기록 없음" 필터 → 모두 선택 → "기록 없는 카드 N장 지우기" → 확인 → 지워지고 목록의 기록 없음 숫자도 줄어듦.',
+    '"기록 없음" 필터 → 모두 선택 → "기록 없는 카드 N장 지우기" → 확인 → 삭제되고(프로젝트 페이지엔 삭제됨) 목록의 기록 없음 숫자도 줄어듦.',
   ],
 })
 
@@ -217,11 +217,11 @@ const report = createReport({
   await meetRow.waitFor()
   const after = { none: await cellOf(meetRow, 'none') }
   report.check({
-    name: '확인 → 기록 없는 카드가 지워지고, 목록의 기록 없음 숫자도 사라짐 (기록 있는 카드는 그대로)',
-    expected: "'(내용 없음)' 카드 없음, 기록 있는 '고객 회의 준비' · '협력사 회의'는 남음, 화면의 카드 0장, 목록 회의 줄 기록 없음 '—'",
-    actual: `mp-orphan ${s4.kanbanCards.some((c) => c.id === 'mp-orphan') ? '남음' : '지워짐'}, mp-a · mp-b ${['mp-a', 'mp-b'].every((id) => s4.kanbanCards.some((c) => c.id === id)) ? '남음' : '없음'}, 화면 ${leftTiles}장, 기록 없음 ${before.none} → ${after.none}`,
+    name: '확인 → 기록 없는 카드가 삭제되고(프로젝트 페이지엔 삭제됨, 0030), 목록의 기록 없음 숫자도 사라짐 (기록 있는 카드는 그대로)',
+    expected: "'(내용 없음)' 카드는 삭제 표시(deleted_at), 기록 있는 '고객 회의 준비' · '협력사 회의'는 그대로, 화면의 카드 0장, 목록 회의 줄 기록 없음 '—'",
+    actual: `mp-orphan ${s4.kanbanCards.find((c) => c.id === 'mp-orphan')?.deleted_at ? '삭제 표시' : '그대로'}, mp-a · mp-b ${['mp-a', 'mp-b'].every((id) => s4.kanbanCards.some((c) => c.id === id && !c.deleted_at)) ? '그대로' : '바뀜'}, 화면 ${leftTiles}장, 기록 없음 ${before.none} → ${after.none}`,
     how: '기록 없는 카드 지우기 → 확인 창 지우기, localStorage kanbanCards, /projects/mine 다시 열기',
-    pass: !s4.kanbanCards.some((c) => c.id === 'mp-orphan') && ['mp-a', 'mp-b'].every((id) => s4.kanbanCards.some((c) => c.id === id)) && leftTiles === 0 && after.none === '—',
+    pass: !!s4.kanbanCards.find((c) => c.id === 'mp-orphan')?.deleted_at && ['mp-a', 'mp-b'].every((id) => s4.kanbanCards.some((c) => c.id === id && !c.deleted_at)) && leftTiles === 0 && after.none === '—',
   })
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건${errors.length ? ': ' + errors.join(' | ') : ''}`, how: 'pageerror 수 === 0', pass: errors.length === 0 })

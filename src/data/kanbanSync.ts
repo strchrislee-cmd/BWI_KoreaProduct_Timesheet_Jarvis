@@ -18,7 +18,8 @@ let queue: Promise<unknown> = Promise.resolve()
  */
 export function syncKanban(store: DataStore, userId: string, daySlots: TimeSlot[], nowSlot: number | null, nonwork: readonly string[] = []): Promise<boolean> {
   const run = queue.then(async () => {
-    const all = await store.listKanban(userId)
+    // deleted cards (0030) too: their task stays deleted when logged again, never a new card
+    const all = await store.listKanban(userId, true)
     // the draft check never stops the sync: without it the board just keeps the extra cards
     const drafts = await draftsOf(store, userId, all, daySlots).catch((e) => (console.warn('Daily Kanban draft check failed', e), [] as string[]))
     const plan = planKanbanSync(all, daySlots, nowSlot, nonwork, drafts)

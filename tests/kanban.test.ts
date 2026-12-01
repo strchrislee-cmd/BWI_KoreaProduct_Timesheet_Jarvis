@@ -21,6 +21,23 @@ const card = (id: string, status: KanbanCard['status'], p: Partial<KanbanCard>):
   ...p,
 })
 
+describe('카드 삭제 (0030): a deleted card keeps its task', () => {
+  it("logging a deleted card's task again makes no new card and moves nothing; the card that was Doing waits", () => {
+    const gone = card('gone', 'wait', { group_project_id: 'p', description: '잘못 만든 카드', deleted_at: '2026-12-01T07:00:00Z' })
+    const doing = card('doing', 'doing', { group_project_id: 'p', description: '설계' })
+    const plan = planKanbanSync([gone, doing], [slot(20, { group_project_id: 'p', description: '잘못 만든 카드' })], 20)
+    expect(plan.create).toEqual([])
+    expect(plan.moves).toEqual([{ id: 'doing', to: 'wait' }])
+  })
+
+  it('a deleted card is never taken for a draft', () => {
+    const now = new Date('2026-12-01T10:12:00')
+    const at = new Date('2026-12-01T10:10:00').toISOString()
+    const moves: KanbanMove[] = [{ id: 1, card_id: 'gone', user_id: 'u', from_status: null, to_status: 'wait', reason: 'log', moved_at: at }]
+    expect(draftCandidates([card('gone', 'wait', { group_project_id: 'p', created_at: at, deleted_at: at })], moves, [], now)).toEqual([])
+  })
+})
+
 describe('drafts: cards made while a row was being written (2026-12-01)', () => {
   const at = (hm: string) => new Date(`2026-12-01T${hm}:00`).toISOString()
   const task = (p: Partial<KanbanCard>) => ({ group_project_id: 'p', label: '', work_type_id: null, description: '', ...p })

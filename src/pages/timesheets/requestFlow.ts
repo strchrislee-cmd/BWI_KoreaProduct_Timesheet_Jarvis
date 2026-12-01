@@ -2,7 +2,7 @@
 // 지금 시작 → what was Doing goes on Hold ("interrupted") and the requested task becomes Doing;
 // 일정 잡기 → the task goes to ToDo; 연기 → only the answer. The other person is told in Teams.
 import type { DataStore } from '../../data/store'
-import { nextSortOrder } from '../../domain/kanban'
+import { nextSortOrder, taskKey } from '../../domain/kanban'
 import { acceptPlan, type WorkRequest } from '../../domain/requests'
 
 export type Answer = 'start' | 'schedule' | 'defer'
@@ -11,7 +11,12 @@ export async function answerRequest(store: DataStore, me: string, r: WorkRequest
   if (answer === 'defer') {
     await store.answerRequest(r.id, 'deferred', note, null)
   } else {
-    const cards = await store.listKanban(me)
+    // a deleted card of the same task (0030) comes back: taking the request on makes it work again
+    const all = await store.listKanban(me, true)
+    const key = taskKey({ group_project_id: r.group_project_id, label: r.label, work_type_id: r.work_type_id, description: r.task })
+    const gone = all.find((c) => !!c.deleted_at && taskKey(c) === key)
+    if (gone) await store.setKanbanCardsDeleted([gone.id], false)
+    const cards = all.flatMap((c) => (c.id === gone?.id ? [{ ...c, deleted_at: null }] : c.deleted_at ? [] : [c]))
     const plan = acceptPlan(r, cards, answer === 'start')
     for (const c of plan.hold) await store.moveKanbanCard(c, 'wait', nextSortOrder(cards, 'wait'), 'manual', `긴급 요청으로 중단: ${r.task}`)
     let cardId: string

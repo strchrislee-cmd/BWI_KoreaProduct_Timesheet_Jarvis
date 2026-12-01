@@ -17,6 +17,7 @@ import {
   isTaskSlot,
   lastLoggedEnd,
   nextSortOrder,
+  taskKey,
   periodActivity,
   replayDay,
   teamBlocks,
@@ -42,7 +43,7 @@ import { useTimesheets } from './TimesheetsLayout'
 import { useColorPrefs } from './useColorPrefs'
 import { KanbanFlow } from './KanbanFlow'
 import { taskIdText } from '../../domain/taskIds'
-import { CardDetail, MOVE_ORDER, MoveNoteDialog } from './CardDetail'
+import { CardDetail, DELETE_NOTE, MOVE_ORDER, MoveNoteDialog } from './CardDetail'
 
 /** what a column is for (tooltip on its title) */
 const COLUMN_HINT: Record<KanbanStatus, string> = {
@@ -342,7 +343,8 @@ export function DailyKanban() {
     setMenuFor(null)
     if (g.status !== to) setPending({ card: g, to })
   }
-  const deleteCard = (g: KanbanGroup) => run(async () => Promise.all(g.memberIds.map((id) => store.deleteKanbanCard(id))))
+  /** 카드 삭제 (0030): off the board, Home 업무 기록 and 내 프로젝트; the project page keeps it as 삭제됨 */
+  const deleteCard = (g: KanbanGroup) => run(() => store.setKanbanCardsDeleted(g.memberIds, true))
   /** 다른 카드와 합치기: this card is shown as the chosen card from now on (the detail follows it) */
   async function mergeCard(g: KanbanGroup, targetId: string) {
     const target = groups.find((x) => x.id === targetId)
@@ -487,7 +489,7 @@ export function DailyKanban() {
             <button type="button" role="menuitem" className="block w-full rounded-chip px-2 py-1 text-left hover:bg-black/5" onClick={() => (setMenuFor(null), setDetail(c))}>
               상세 보기
             </button>
-            <button type="button" role="menuitem" className="block w-full rounded-chip px-2 py-1 text-left text-red-700 hover:bg-red-50" onClick={() => (setMenuFor(null), void deleteCard(c))}>
+            <button type="button" role="menuitem" className="block w-full rounded-chip px-2 py-1 text-left text-red-700 hover:bg-red-50" onClick={() => (setMenuFor(null), confirm(DELETE_NOTE) && void deleteCard(c))}>
               카드 삭제
             </button>
           </div>
@@ -892,7 +894,12 @@ export function DailyKanban() {
                           onCancel={() => setAdding(false)}
                           onAdd={(task) =>
                             void run(async () => {
-                              await store.addKanbanCard({ ...task, user_id: user.id, status: 'backlog', sort_order: nextSortOrder(cards, 'backlog') }, 'manual')
+                              // the same task as a deleted card (0030): that card comes back to Backlog
+                              const gone = (await store.listKanban(user.id, true)).find((c) => !!c.deleted_at && taskKey(c) === taskKey(task))
+                              if (gone) {
+                                await store.setKanbanCardsDeleted([gone.id], false)
+                                if (gone.status !== 'backlog') await store.moveKanbanCard({ ...gone, deleted_at: null }, 'backlog', nextSortOrder(cards, 'backlog'), 'manual')
+                              } else await store.addKanbanCard({ ...task, user_id: user.id, status: 'backlog', sort_order: nextSortOrder(cards, 'backlog') }, 'manual')
                               setAdding(false)
                             })
                           }

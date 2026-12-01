@@ -1,0 +1,131 @@
+{
+  "id": "card-delete",
+  "title": "카드 삭제(프로젝트 페이지엔 삭제됨) · 카드 상세에서 프로젝트 페이지 · 내 프로젝트로 이동",
+  "suite": "tests/e2e/carddelete.e2e.cjs",
+  "request": "잘못 클릭해서 생긴 카드(시스템 오류의 잔재). 카드 삭제를 만들고, 삭제하면 프로젝트 세부내역에는 보이지만 홈 업무 기록에서는 보이지 않게. 홈 업무 기록의 카드 상세에 해당 프로젝트로 이동 버튼, 업무 기록 안에 My Project로 이동. (결정) 삭제하면 내 화면(보드 · 업무 기록 · 내 프로젝트)에서 모두 사라지고 프로젝트 페이지에는 삭제됨으로(되돌리기), 보드의 카드 삭제도 같은 방식, 다시 적어도 삭제된 채로, 이동 버튼은 프로젝트 페이지 · 내 프로젝트 둘 다.",
+  "criteria": [
+    "Home 업무 기록의 카드 상세: 프로젝트 페이지 → · 내 프로젝트 → 버튼, 카드 삭제(확인 창).",
+    "삭제하면 Home 업무 기록 · Daily Kanban · 내 프로젝트에서 빠지고, 저장소에는 삭제 시각과 함께 남음.",
+    "프로젝트 페이지 카드 이력에는 흐리게 \"삭제됨\", 카드 상세에 삭제한 카드 안내와 되돌리기 → 되돌리면 업무 기록에 다시.",
+    "삭제한 카드의 업무를 Daily Log에 다시 적어도 새 카드가 생기지 않고 삭제된 채로.",
+    "업무 기록 안의 \"내 프로젝트\" 링크 → 내 프로젝트."
+  ],
+  "date": "2026-12-01",
+  "commit": "0305645 + 커밋 전 변경",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×900, 가짜 시계(2026-11-27 금 10:40), 데모 모드(관리자), 가상의 업무 이름"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "Home 업무 기록의 카드 상세: 프로젝트 페이지 → · 내 프로젝트 → 버튼과 카드 삭제",
+      "expected": "프로젝트 페이지 → /projects/dae0a120-b651-47c4-8082-10d01c0e88f0, 내 프로젝트 → /projects/mine/dae0a120-b651-47c4-8082-10d01c0e88f0, '카드 삭제' 버튼",
+      "actual": "프로젝트 페이지 → /projects/dae0a120-b651-47c4-8082-10d01c0e88f0?date=2026-11-27, 내 프로젝트 → /projects/mine/dae0a120-b651-47c4-8082-10d01c0e88f0?date=2026-11-27, 카드 삭제 1개",
+      "how": "work-record … → card-detail, go-project · go-my-project href",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 2,
+      "name": "카드 삭제(확인 창) → Home 업무 기록 · Daily Kanban · 내 프로젝트에서 빠지고, 저장소에는 삭제 시각과 함께 남음",
+      "expected": "확인 창에 '프로젝트 페이지 카드 이력에는 삭제됨으로 남습니다', 업무 기록 0줄, 보드 0장, 내 프로젝트 0장, 카드 1개(deleted_at 있음)",
+      "actual": "확인 창 \"이 카드를 삭제할까요? Daily Kanban · Home 업무 기록 · 내 프로젝트에서 빠지고, 프로젝트 페이지 카드 이력에…\", 업무 기록 0줄, 보드 0장, 내 프로젝트 0장, 카드 1개(deleted_at 있음)",
+      "how": "카드 삭제 → dialog 수락, work-record · kanban-card · my-card 수, localStorage kanbanCards",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 3,
+      "name": "프로젝트 페이지 카드 이력: 흐리게 \"삭제됨\", 카드 상세에 삭제한 카드 안내와 되돌리기(이동 메뉴 없음)",
+      "expected": "카드 data-deleted=true, '삭제됨' 표시, 상세에 '삭제한 카드 … 되돌리기', 이동 메뉴 0",
+      "actual": "data-deleted=true, 카드 \"잘못 누른 카드 Demo User 삭제됨 2일째\", 상세 \"삭제한 카드 11/27 10:40 · 보드 · Home 업무 기록 · 내 프로젝트에는 보이지 않습니다 되돌리기\", 이동 메뉴 0",
+      "how": "project-card data-deleted · 글자, card-detail detail-deleted, role=menu Card menu",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 4,
+      "name": "되돌리기 → 삭제됨 표시가 없어지고 Home 업무 기록에 다시",
+      "expected": "프로젝트 페이지 카드 data-deleted 없음, 업무 기록 1줄, 저장소 deleted_at 없음",
+      "actual": "data-deleted=null, 업무 기록 1줄, deleted_at 없음",
+      "how": "되돌리기 → project-card, Home work-record, localStorage",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 5,
+      "name": "보드에서 카드 삭제(확인 창) → 같은 업무를 Daily Log에 다시 적어도 새 카드 없이 삭제된 채로",
+      "expected": "보드에서 사라짐, Daily Log 16번 줄 저장됨, 그 업무의 카드 1개(deleted_at 있음)",
+      "actual": "보드 0장, 줄 저장 true, 카드 1개(deleted_at 있음)",
+      "how": "보드 … → 카드 삭제 → 확인, Daily Log에 Project · Task 붙여넣기, localStorage kanbanCards · slots",
+      "pass": true,
+      "shot": 3
+    },
+    {
+      "n": 6,
+      "name": "업무 기록 안의 \"내 프로젝트\" 링크 → 내 프로젝트",
+      "expected": "/projects/mine, 내 프로젝트 화면",
+      "actual": "/projects/mine, 제목 0개",
+      "how": "worklog-my-projects 누르기, 주소",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 7,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "업무 기록의 카드 상세: 이동(프로젝트 페이지 · 내 프로젝트)과 카드 삭제",
+      "marks": [
+        {
+          "n": 1,
+          "label": "이동"
+        },
+        {
+          "n": 1,
+          "label": "카드 삭제"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "프로젝트 페이지: 삭제한 카드는 흐리게 삭제됨, 상세에서 되돌리기",
+      "marks": [
+        {
+          "n": 3,
+          "label": "되돌리기"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "file": "shot-03.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "업무 기록 안의 내 프로젝트 링크",
+      "marks": [
+        {
+          "n": 5,
+          "label": "내 프로젝트"
+        }
+      ]
+    }
+  ],
+  "passed": 7,
+  "total": 7
+}
