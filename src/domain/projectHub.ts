@@ -1,6 +1,6 @@
 // 1단계 프로젝트 허브 and the Home widgets: hours per person and per week on a project, cards that
 // have sat too long, and what someone is doing now (by their Daily Log). Pure, so they are unit-tested.
-import { cardKey, collapseCards, dayCount, isTaskSlot, type KanbanCard, type KanbanGroup } from './kanban'
+import { cardKey, collapseCards, dayCount, isNonworkTask, isTaskSlot, type KanbanCard, type KanbanGroup } from './kanban'
 import { SLOT_HOURS, mondayOf } from './time'
 import type { TimeSlot } from './types'
 
@@ -75,6 +75,7 @@ export function workRecords(
   const from = periodStart(period, today)
   const byId = new Map(rows.map((r) => [r.id, r]))
   return collapseCards(rows)
+    .filter((g) => !isNonworkTask(g)) // '출근 08:55' and the like are not work (2026-12-01)
     .map((g) => {
       const start = localDay(g.memberIds.map((id) => byId.get(id)?.created_at ?? g.created_at).sort()[0])
       const done = g.status === 'done' || g.status === 'donecheck'

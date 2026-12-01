@@ -8,13 +8,18 @@ import type { DataStore } from './store'
 
 let queue: Promise<unknown> = Promise.resolve()
 
-/** Bring the board in line with one day of the log; resolves to true when something changed. */
-export function syncKanban(store: DataStore, userId: string, daySlots: TimeSlot[], nowSlot: number | null): Promise<boolean> {
+/**
+ * Bring the board in line with one day of the log; resolves to true when something changed.
+ * `nonwork`: the admins' Non-Work items — rows that are only one of them (or a built-in word) make no card,
+ * and such cards made before 2026-12-01 are removed.
+ */
+export function syncKanban(store: DataStore, userId: string, daySlots: TimeSlot[], nowSlot: number | null, nonwork: readonly string[] = []): Promise<boolean> {
   const run = queue.then(async () => {
-    const cards = await store.listKanban(userId)
-    const plan = planKanbanSync(cards, daySlots, nowSlot)
-    if (!plan.create.length && !plan.moves.length) return false
-    let pool: KanbanCard[] = cards
+    const all = await store.listKanban(userId)
+    const plan = planKanbanSync(all, daySlots, nowSlot, nonwork)
+    if (!plan.create.length && !plan.moves.length && !plan.remove.length) return false
+    for (const id of plan.remove) await store.deleteKanbanCard(id)
+    let pool: KanbanCard[] = all.filter((c) => !plan.remove.includes(c.id))
     for (const m of plan.moves) {
       const card = pool.find((c) => c.id === m.id)
       if (!card) continue

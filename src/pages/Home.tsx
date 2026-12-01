@@ -8,6 +8,7 @@ import { useStore, useUser } from '../data/StoreContext'
 import { readPrefs } from '../data/preferences'
 import { DEFAULT_HOME, HOME_COLS, WIDGETS, addWidget, missingWidgets, moveWidget, removeWidget, resizeWidget, type WidgetPlace, type WidgetType } from '../domain/homeLayout'
 import { KANBAN_LABEL, cardKey, collapseCards, dayCount, type KanbanCard, type KanbanGroup } from '../domain/kanban'
+import { mergeRows, mergeSlots, mergeTargets, ownRowId, type CardMerge } from '../domain/cardMerges'
 import { visibleIds, withoutTestAccounts, type AccessRequest } from '../domain/org'
 import { doingNow, periodStart, projectTotals, workRecords, type WorkPeriod } from '../domain/projectHub'
 import { EMPTY_TASK_LABEL } from '../domain/quickTasks'
@@ -37,6 +38,8 @@ interface HomeData {
   team: Profile[]
   mySlots: TimeSlot[]
   myCards: KanbanCard[]
+  /** card merges (0025): 업무 기록 shows a merged card as the card it was merged into */
+  merges: CardMerge[]
   teamSlots: TimeSlot[][]
   workTypes: WorkType[]
 }
@@ -69,13 +72,14 @@ export function Home() {
     const profiles = withoutTestAccounts(everyone, user, readPrefs(user.preferences).showTestData)
     const me = profiles.find((p) => p.id === user.id) ?? user
     const team = profiles.filter((p) => p.id !== user.id && visibleIds(me, profiles, requests, new Date()).has(p.id))
-    const [mySlots, myCards, teamSlots, workTypes] = await Promise.all([
+    const [mySlots, myCards, teamSlots, workTypes, merges] = await Promise.all([
       store.listSlots(user.id, today, today),
       store.listKanban(user.id),
       Promise.all(team.map((p) => store.listSlots(p.id, today, today))),
       store.listWorkTypes(),
+      store.listCardMerges().catch(() => [] as CardMerge[]),
     ])
-    return { projects, profiles, team, mySlots, myCards, teamSlots, workTypes }
+    return { projects, profiles, team, mySlots, myCards, merges, teamSlots, workTypes }
   }, [store, user, today])
 
   /** drag a widget's title: it takes the place of the widget under the pointer */
@@ -393,14 +397,17 @@ function WorkLogWidget({ d, today, onChanged }: { d: HomeData; today: string; on
   /** the card whose detail is open (found again by its Project · Type after a rename) */
   const [openKey, setOpenKey] = useState<string | null>(null)
   const local = (iso: string) => todayLocal(new Date(iso))
+  /** my card rows as the board shows them (a merged card under the card it was merged into, 0025) */
+  const cards = mergeRows(d.myCards, d.merges)
   const first = d.myCards.map((c) => local(c.created_at)).sort()[0] ?? today
   const from = period === 'all' ? first : periodStart(period, today)
   const slots = useAsync(() => store.listSlots(user.id, from, today), [store, user.id, from, today])
-  const rows = slots.data ? workRecords(d.myCards, slots.data, period, today, local) : null
+  const rows = slots.data ? workRecords(cards, mergeSlots(slots.data, d.merges), period, today, local) : null
   const projectsById = new Map(d.projects.map((p) => [p.id, p]))
   const types = withPersonalColors(d.workTypes, prefs.categoryColors)
-  const open = openKey ? collapseCards(d.myCards).find((g) => cardKey(g) === openKey) : undefined
-  const rowById = new Map(d.myCards.map((c) => [c.id, c]))
+  const groups = collapseCards(cards)
+  const open = openKey ? groups.find((g) => cardKey(g) === openKey) : undefined
+  const rowById = new Map(cards.map((c) => [c.id, c]))
   const titleOf = (c: KanbanCard) => c.description.trim() || EMPTY_TASK_LABEL
   const firstDay = (g: KanbanGroup) => g.memberIds.map((id) => local(rowById.get(id)?.created_at ?? g.created_at)).sort()[0] ?? today
   const typeChip = (c: KanbanCard) => {
@@ -437,6 +444,22 @@ function WorkLogWidget({ d, today, onChanged }: { d: HomeData; today: string; on
           onClose={() => setOpenKey(null)}
           onRename={async (rowId, name) => {
             await store.renameTask(rowId, name)
+            onChanged()
+          }}
+          merges={d.merges}
+          typeName={(id) => (id ? (types.find((x) => x.id === id)?.name ?? '') : '')}
+          mergeTargets={mergeTargets(open, groups, d.merges).map((g) => ({ id: g.id, type: g.work_type_id ?? null, title: titleOf(g) }))}
+          onMerge={async (targetId) => {
+            const target = groups.find((g) => g.id === targetId)
+            const fromId = ownRowId(open, cards)
+            const toId = target && ownRowId(target, cards)
+            if (!target || !fromId || !toId) throw new Error('합칠 카드를 찾지 못했습니다. 새로 고친 뒤 다시 해 보세요.')
+            await store.mergeKanbanCards(fromId, toId)
+            setOpenKey(cardKey(target))
+            onChanged()
+          }}
+          onUndoMerge={async (id) => {
+            await store.undoKanbanMerge(id)
             onChanged()
           }}
         />

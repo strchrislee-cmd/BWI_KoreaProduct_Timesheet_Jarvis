@@ -3,6 +3,7 @@
 // card that was Doing before it goes to Hold (stored as 'wait'), and tasks seen in the log for the first time get a card.
 // The board shows one card per Project · Type (collapseCards): its title is the task worked on last, and
 // its tasks and contents over time are its history (cardHistory). Pure helpers, tested in tests/kanban.test.ts.
+import { isNonworkText } from './labels'
 import { addDays } from './time'
 import type { TimeSlot } from './types'
 
@@ -74,8 +75,19 @@ export function collapseCards(cards: KanbanCard[]): KanbanGroup[] {
   })
 }
 
-/** A work slot that names a task (lunch, breaks and empty rows do not). */
-export const isTaskSlot = (s: TimeSlot) => s.kind === 'work' && (!!s.group_project_id || !!s.label.trim() || !!s.description.trim())
+/**
+ * A row with no project whose project text and Task are only Non-Work names, maybe with a time ('출근 08:55'):
+ * not a task (2026-12-01). `nonwork`: the admins' Non-Work items (the built-in words always count).
+ */
+export const isNonworkTask = (t: Pick<KanbanTask, 'group_project_id' | 'label' | 'description'>, nonwork: readonly string[] = []) => {
+  if (t.group_project_id) return false
+  const label = t.label.trim()
+  const task = t.description.trim()
+  return (!!label || !!task) && (!label || isNonworkText(label, nonwork)) && (!task || isNonworkText(task, nonwork))
+}
+
+/** A work slot that names a task (lunch, breaks, empty rows and Non-Work-only rows like '출근 08:55' do not). */
+export const isTaskSlot = (s: TimeSlot) => s.kind === 'work' && (!!s.group_project_id || !!s.label.trim() || !!s.description.trim()) && !isNonworkTask(s)
 
 export const slotTask = (s: TimeSlot): KanbanTask => ({
   group_project_id: s.group_project_id,
@@ -89,6 +101,8 @@ export interface KanbanPlan {
   create: { task: KanbanTask; status: KanbanStatus }[]
   /** existing cards that change column */
   moves: { id: string; to: KanbanStatus }[]
+  /** cards that are not tasks (Non-Work-only, e.g. '출근 08:55', made before 2026-12-01): removed */
+  remove: string[]
 }
 
 /**
@@ -96,14 +110,16 @@ export interface KanbanPlan {
  * `nowSlot`: the current half hour when the day is today, else null (a past or future day only adds
  * cards for new tasks; it does not change what is Doing).
  */
-export function planKanbanSync(cards: KanbanCard[], daySlots: TimeSlot[], nowSlot: number | null): KanbanPlan {
+export function planKanbanSync(cards: KanbanCard[], daySlots: TimeSlot[], nowSlot: number | null, nonwork: readonly string[] = []): KanbanPlan {
+  const remove = cards.filter((c) => isNonworkTask(c, nonwork)).map((c) => c.id)
+  cards = cards.filter((c) => !remove.includes(c.id))
   const byKey = new Map(cards.map((c) => [taskKey(c), c]))
-  const tasks = daySlots.filter(isTaskSlot).sort((a, b) => a.slot_index - b.slot_index)
+  const tasks = daySlots.filter((s) => isTaskSlot(s) && !isNonworkTask(s, nonwork)).sort((a, b) => a.slot_index - b.slot_index)
   // the task being done now: the latest logged half hour that has started
   const started = nowSlot === null ? [] : tasks.filter((s) => s.slot_index <= nowSlot)
   const current = started.length ? taskKey(slotTask(started[started.length - 1])) : null
 
-  const plan: KanbanPlan = { create: [], moves: [] }
+  const plan: KanbanPlan = { create: [], moves: [], remove }
   const seen = new Set<string>()
   for (const s of tasks) {
     const task = slotTask(s)
@@ -296,6 +312,8 @@ export interface HistoryEntry {
   to: number
   task: string
   content: string
+  /** on a merged card (0025): the Type this stretch was logged with, when it differs from the card's */
+  ownType?: string | null
 }
 
 /**
@@ -303,7 +321,7 @@ export interface HistoryEntry {
  * Task and Content written then (back-to-back half hours with the same Task and Content are one stretch).
  * Latest first.
  */
-export function cardHistory(slots: TimeSlot[], key: string): HistoryEntry[] {
+export function cardHistory(slots: (TimeSlot & { own_type?: string | null })[], key: string): HistoryEntry[] {
   const mine = slots
     .filter((s) => isTaskSlot(s) && cardKey(slotTask(s)) === key)
     .sort((a, b) => a.work_date.localeCompare(b.work_date) || a.slot_index - b.slot_index)
@@ -312,8 +330,8 @@ export function cardHistory(slots: TimeSlot[], key: string): HistoryEntry[] {
     const task = s.description.trim()
     const content = s.details.trim()
     const last = out[out.length - 1]
-    if (last && last.date === s.work_date && last.to === s.slot_index && last.task === task && last.content === content) last.to++
-    else out.push({ date: s.work_date, from: s.slot_index, to: s.slot_index + 1, task, content })
+    if (last && last.date === s.work_date && last.to === s.slot_index && last.task === task && last.content === content && last.ownType === s.own_type) last.to++
+    else out.push({ date: s.work_date, from: s.slot_index, to: s.slot_index + 1, task, content, ...(s.own_type !== undefined ? { ownType: s.own_type } : {}) })
   }
   return out.reverse()
 }

@@ -13,6 +13,7 @@ import { HUB_DAYS } from './ProjectHub'
 import { KIND_LABEL, displayName } from './projectUi'
 import { useTimesheets } from './TimesheetsLayout'
 import { CardDetail, MoveNoteDialog } from './CardDetail'
+import { mergedInto, mergesInto, type CardMerge } from '../../domain/cardMerges'
 import { taskIdText } from '../../domain/taskIds'
 import { WORK_TYPE_GRAY, withPersonalColors } from '../../domain/workTypes'
 import { useColorPrefs } from './useColorPrefs'
@@ -34,7 +35,8 @@ export function ProjectPage() {
   const { search } = useLocation()
   const project = projects.find((p) => p.id === projectId)
   const data = useAsync(
-    () => Promise.all([store.listProjectSlots('2000-01-01', date, projectId), store.listProjectKanban(projectId), store.listProjectLinks()]),
+    () =>
+      Promise.all([store.listProjectSlots('2000-01-01', date, projectId), store.listProjectKanban(projectId), store.listProjectLinks(), store.listCardMerges().catch(() => [] as CardMerge[])]),
     [store, date, projectId],
   )
   const [link, setLink] = useState({ url: '', title: '' })
@@ -65,7 +67,7 @@ export function ProjectPage() {
   )
   if (!data.data) return <Card>{back}{data.error ? <ErrorNote error={data.error} /> : <Loading />}</Card>
 
-  const [slots, cardRows, allLinks] = data.data
+  const [slots, cardRows, allLinks, merges] = data.data
   const recentFrom = addDays(date, -(HUB_DAYS - 1))
   const recent = new Map(hoursByPerson(slots.filter((s) => s.work_date >= recentFrom)).map((r) => [r.userId, r.hours]))
   const people = hoursByPerson(slots)
@@ -86,6 +88,15 @@ export function ProjectPage() {
   const types = withPersonalColors(workTypes, prefs.categoryColors)
   const titleOf = (c: KanbanCard) => c.description.trim() || EMPTY_TASK_LABEL
   const firstDay = (g: KanbanGroup) => todayLocal(new Date(g.memberIds.map((id) => byId.get(id)?.created_at ?? g.created_at).sort()[0]))
+  const typeName = (id: string | null) => (id ? (types.find((x) => x.id === id)?.name ?? '') : '') || 'Type 없음'
+  const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })
+  /** 다른 카드와 합치기 (0025): the project's history keeps the card of each Type and says what was merged */
+  const mergeNote = (g: KanbanCard) => {
+    const into = mergedInto(merges, g)
+    if (into) return `→ ${typeName(into.to_type)} 카드에 합침 · ${day(into.merged_at)}`
+    const from = mergesInto(merges, g).filter((m) => !m.undone_at && m.to_type === (g.work_type_id ?? null))
+    return from.length ? `← ${from.map((m) => `${typeName(m.from_type)} 카드를 합침 · ${day(m.merged_at)}`).join(', ')}` : null
+  }
   const typeChip = (c: KanbanCard) => {
     const w = c.work_type_id ? types.find((x) => x.id === c.work_type_id) : undefined
     return w ? (
@@ -216,6 +227,8 @@ export function ProjectPage() {
             void run(async () => void (await Promise.all(open.g.memberIds.map((id) => store.deleteKanbanCard(id)))))
           }}
           onClose={() => setOpenKey(null)}
+          typeName={typeName}
+          mergedNote={mergeNote(open.g) ?? undefined}
           onRename={
             open.g.user_id === user.id
               ? async (rowId, name) => {
@@ -267,9 +280,15 @@ export function ProjectPage() {
                   </div>
                   <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted">
                     <span className="truncate">{nameOf(g.user_id)}</span>
+                    {typeChip(g)}
                     <span className="rounded-chip bg-black/[0.06] px-1">{KANBAN_LABEL[g.status]}</span>
                     <b className={cx('ml-auto shrink-0', stuck ? 'text-[#c2410c]' : '')}>{days}일째</b>
                   </div>
+                  {mergeNote(g) && (
+                    <div className="mt-0.5 truncate text-[11px] font-semibold text-primary" data-testid="project-card-merge" title={mergeNote(g) ?? undefined}>
+                      {mergeNote(g)}
+                    </div>
+                  )}
                 </li>
               )
             })}

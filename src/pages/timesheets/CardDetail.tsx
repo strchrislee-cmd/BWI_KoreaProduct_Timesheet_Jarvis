@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Button, ErrorNote, Modal, cx } from '../../components/ui'
 import { useStore } from '../../data/StoreContext'
+import { mergeSlots, mergesInto, type CardMerge } from '../../domain/cardMerges'
 import { KANBAN_LABEL, KANBAN_STATUSES, cardHistory, cardKey, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
 import { EMPTY_TASK_LABEL } from '../../domain/quickTasks'
 import { slotToTime } from '../../domain/time'
@@ -29,6 +30,12 @@ export function CardDetail({
   onDelete,
   onClose,
   onRename,
+  merges = [],
+  typeName = () => '',
+  mergeTargets,
+  onMerge,
+  onUndoMerge,
+  mergedNote,
 }: {
   card: KanbanGroup
   from: string
@@ -45,11 +52,36 @@ export function CardDetail({
   onClose: () => void
   /** your own card: double-click a Task name to change it (the Daily Log too; a name that exists merges) */
   onRename?: (rowId: string, name: string) => Promise<void>
+  /** card merges you can see (0025): a card merged into this one counts here, and its records are listed */
+  merges?: CardMerge[]
+  typeName?: (id: string | null) => string
+  /** your own card: 다른 카드와 합치기 — the cards it can be merged into (same project, another Type) */
+  mergeTargets?: { id: string; type: string | null; title: string }[]
+  onMerge?: (targetId: string) => Promise<void>
+  onUndoMerge?: (mergeId: string) => Promise<void>
+  /** the project's history: this card is shown as another card (merged into it) */
+  mergedNote?: string
 }) {
   const { store } = useStore()
-  const slots = useAsync(() => store.listSlots(card.user_id, from, to), [store, card.user_id, from, to])
+  const raw = useAsync(() => store.listSlots(card.user_id, from, to), [store, card.user_id, from, to])
+  // a merged card's half hours count under this card (the Daily Log keeps their own Type)
+  const merged = useMemo(() => (raw.data ? mergeSlots(raw.data, merges) : raw.data), [raw.data, merges])
+  const slots = { ...raw, data: merged }
+  const records = useMemo(() => mergesInto(merges, card), [merges, card])
+  const [mergeOpen, setMergeOpen] = useState(false)
+  const [mergeTo, setMergeTo] = useState<string | null>(null)
+  const [mergeError, setMergeError] = useState<Error | null>(null)
+  const when = (iso: string) => `${new Date(iso).toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })} ${new Date(iso).toTimeString().slice(0, 5)}`
+  async function run(f: () => Promise<void>) {
+    try {
+      setMergeError(null)
+      await f()
+    } catch (e) {
+      setMergeError(e as Error)
+    }
+  }
   const moves = useAsync(() => store.listKanbanMoves(card.user_id, new Date(`${from}T00:00:00`).toISOString()), [store, card.user_id, from])
-  const history = useMemo(() => cardHistory(slots.data ?? [], cardKey(card)), [slots.data, card])
+  const history = useMemo(() => cardHistory(merged ?? [], cardKey(card)), [merged, card])
   const latest = history[0]
   const hours = history.reduce((n, h) => n + (h.to - h.from) * 0.5, 0)
   /** the card's moves (all its task rows), latest first */
@@ -142,6 +174,35 @@ export function CardDetail({
         </div>
         {onRename && <p className="text-[11px] text-muted">Task 이름(제목이나 Task ID 옆)을 더블클릭하면 고칠 수 있습니다. Daily Log 기록도 같이 바뀌고, 같은 이름이 있으면 하나로 합쳐집니다.</p>}
         <ErrorNote error={renameError} />
+        {mergedNote && (
+          <p className="rounded-control bg-sage px-3 py-1.5 text-xs font-semibold text-primary" data-testid="merged-note">
+            {mergedNote}
+          </p>
+        )}
+        {records.length > 0 && (
+          <div data-testid="merge-records">
+            <div className="mb-1 text-[11px] font-semibold text-muted">합친 기록</div>
+            <ol className="space-y-1">
+              {records.map((m) => (
+                <li key={m.id} className="flex flex-wrap items-center gap-x-2 rounded-control bg-white/60 px-2.5 py-1 text-xs" data-testid="merge-record">
+                  <span className="font-mono text-muted">{when(m.merged_at)}</span>
+                  <span>
+                    <b>{typeName(m.from_type) || 'Type 없음'}</b> 카드를 <b>{typeName(m.to_type) || 'Type 없음'}</b> 카드에 합침
+                  </span>
+                  {m.undone_at ? (
+                    <span className="text-muted">· {when(m.undone_at)} 취소</span>
+                  ) : (
+                    onUndoMerge && (
+                      <button type="button" className="ml-auto rounded-chip px-1.5 font-semibold text-muted hover:bg-black/5" onClick={() => void run(() => onUndoMerge(m.id))}>
+                        합치기 취소
+                      </button>
+                    )
+                  )}
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
         <div className="rounded-control bg-white/70 px-3 py-2">
           <div className="text-[11px] font-semibold text-muted">가장 최근 기록 (Task · Content)</div>
           <div className="[overflow-wrap:anywhere]" data-testid="detail-latest">
@@ -174,6 +235,11 @@ export function CardDetail({
                   <span className="font-mono">
                     {slotToTime(h.from)}–{slotToTime(h.to)}
                   </span>
+                  {h.ownType !== undefined && (
+                    <span className="rounded-chip bg-black/[0.06] px-1" title="합친 카드의 기록 (Daily Log의 Type)" data-testid="history-own-type">
+                      {typeName(h.ownType) || 'Type 없음'}
+                    </span>
+                  )}
                 </div>
                 <div className="font-semibold [overflow-wrap:anywhere]">{h.task || EMPTY_TASK_LABEL}</div>
                 {h.content && <div className="text-xs text-muted [overflow-wrap:anywhere]">{h.content}</div>}
@@ -200,6 +266,60 @@ export function CardDetail({
             {moves.data && !journey.length && <li className="text-xs text-muted">이 기간 이동 기록이 없습니다.</li>}
           </ol>
         </div>
+        {onMerge && mergeTargets && (
+          <div className="border-t border-black/10 pt-3" data-testid="merge-area">
+            {!mergeOpen ? (
+              <button
+                type="button"
+                className="rounded-chip bg-white/80 px-2 py-1 text-xs font-semibold shadow-sm hover:bg-white disabled:opacity-50"
+                disabled={!mergeTargets.length}
+                title={mergeTargets.length ? '같은 프로젝트의 다른 카드와 한 장으로' : '같은 프로젝트의 다른 Type 카드가 없습니다'}
+                onClick={() => setMergeOpen(true)}
+              >
+                다른 카드와 합치기
+              </button>
+            ) : (
+              <div className="space-y-2">
+                <div className="text-[11px] font-semibold text-muted">이 카드를 합칠 카드 (같은 프로젝트)</div>
+                <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Merge into">
+                  {mergeTargets.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={mergeTo === t.id}
+                      className={cx('rounded-chip px-2 py-1 text-xs shadow-sm', mergeTo === t.id ? 'bg-primary text-white' : 'bg-white/80 hover:bg-white')}
+                      onClick={() => setMergeTo(t.id)}
+                    >
+                      <b>{typeName(t.type) || 'Type 없음'}</b> · {t.title}
+                    </button>
+                  ))}
+                </div>
+                {mergeTo && (
+                  <p className="text-xs text-muted" data-testid="merge-explain">
+                    이 카드(<b>{typeName(card.work_type_id ?? null) || 'Type 없음'}</b>)를 <b>{typeName(mergeTargets.find((t) => t.id === mergeTo)?.type ?? null) || 'Type 없음'}</b> 카드에 합칩니다. Daily Log 기록과 Type은 그대로이고, 보드 · 업무 기록 · 카드 상세에서 한 장으로 보입니다. 프로젝트 이력에는 Type별 카드가 따로 남고, 합친 기록이 남습니다.
+                  </p>
+                )}
+                <div className="flex gap-1">
+                  <Button className="!px-2.5 !py-1 text-xs" disabled={!mergeTo} onClick={() => mergeTo && void run(() => onMerge(mergeTo))}>
+                    합치기
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="!px-2.5 !py-1 text-xs"
+                    onClick={() => {
+                      setMergeOpen(false)
+                      setMergeTo(null)
+                    }}
+                  >
+                    취소
+                  </Button>
+                </div>
+              </div>
+            )}
+            <ErrorNote error={mergeError} />
+          </div>
+        )}
         {canMove && (
           <div role="menu" aria-label="Card menu" className="flex flex-wrap gap-1 border-t border-black/10 pt-3">
             <span className="self-center px-1 text-[11px] font-semibold text-muted">이동</span>

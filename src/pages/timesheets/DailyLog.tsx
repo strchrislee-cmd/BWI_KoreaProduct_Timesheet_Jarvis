@@ -191,7 +191,7 @@ export function DailyLog() {
     const nowSlot = date === todayLocal(clockNow) ? (currentSlot(clockNow)?.slot ?? null) : null
     void store
       .listSlots(user.id, date, date)
-      .then((day) => syncKanban(store, user.id, day, nowSlot))
+      .then((day) => syncKanban(store, user.id, day, nowSlot, nonworkNames))
       .catch((e) => console.warn('Daily Kanban sync failed', e))
   }
 

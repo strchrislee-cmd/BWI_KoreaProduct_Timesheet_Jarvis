@@ -27,6 +27,7 @@ import {
 } from '../../domain/kanban'
 import { KANBAN_CHANGED } from '../../components/DoingLogToast'
 import { SHOW_REMINDER_TOAST, SLOTS_CHANGED } from '../../components/ReminderToast'
+import { mergeRows, mergeSlots, mergeTargets, ownRowId } from '../../domain/cardMerges'
 import { orgRows } from '../../domain/org'
 import { isSelectable } from '../../domain/projects'
 import { EMPTY_TASK_LABEL } from '../../domain/quickTasks'
@@ -96,10 +97,13 @@ export function DailyKanban() {
   const tr = useT()
   const { store } = useStore()
   const user = useUser()
-  const { date, engineer, projects, usableProjects, workTypes, profiles, visible } = useTimesheets()
+  const { date, engineer, projects, usableProjects, workTypes, profiles, visible, nonwork } = useTimesheets()
   const { prefs, update } = useColorPrefs()
   const canEdit = engineer.id === user.id
   const q = useAsync(() => store.listKanban(engineer.id), [store, engineer.id])
+  /** 다른 카드와 합치기 (0025): a merged card's rows and half hours show under the card it was merged into */
+  const mergesQ = useAsync(() => store.listCardMerges(), [store])
+  const merges = useMemo(() => mergesQ.data ?? [], [mergesQ.data])
   const [error, setError] = useState<Error | null>(null)
   const [drag, setDrag] = useState<string | null>(null)
   const [over, setOver] = useState<KanbanStatus | null>(null)
@@ -115,7 +119,8 @@ export function DailyKanban() {
   const types = useMemo(() => withPersonalColors(workTypes, prefs.categoryColors), [workTypes, prefs.categoryColors])
   const typeById = useMemo(() => new Map(types.map((w) => [w.id, w])), [types])
   /** the owner's card rows (one per task, as stored) and the cards on the board (one per Project · Type) */
-  const cards = useMemo(() => q.data ?? [], [q.data])
+  const rawCards = useMemo(() => q.data ?? [], [q.data])
+  const cards = useMemo(() => mergeRows(rawCards, merges), [rawCards, merges])
   const rowById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards])
   const groups = useMemo(() => collapseCards(cards), [cards])
 
@@ -147,8 +152,10 @@ export function DailyKanban() {
   const filter = withTeam ? colorFilter.filter((h) => colorsInUse.includes(h)) : []
 
   // The day (the date at the top): its Daily Log and the moves made by hand replay the board half hour by half hour.
-  const teamRows = useMemo(() => (withTeam ? (teamQ.data ?? []) : []), [withTeam, teamQ.data])
-  const allRows = useMemo(() => [...cards, ...teamRows], [cards, teamRows])
+  const rawTeamRows = useMemo(() => (withTeam ? (teamQ.data ?? []) : []), [withTeam, teamQ.data])
+  const teamRows = useMemo(() => mergeRows(rawTeamRows, merges), [rawTeamRows, merges])
+  /** Kanban Flow goes task by task, as stored (merges do not change it) */
+  const allRows = useMemo(() => [...rawCards, ...rawTeamRows], [rawCards, rawTeamRows])
   const allGroups = useMemo(() => [...groups, ...collapseCards(teamRows)], [groups, teamRows])
   const dayStart = useMemo(() => new Date(`${date}T00:00:00`), [date])
   const dayQ = useAsync(
@@ -160,11 +167,13 @@ export function DailyKanban() {
     () => new Map((dayQ.data ?? []).map((d) => [d.id, replayDay(allRows.filter((c) => c.user_id === d.id), d.moves, d.slots, dayStart, d.id)])),
     [dayQ.data, allRows, dayStart],
   )
+  /** the day's half hours as the board counts them (a merged card's under the card it was merged into) */
+  const boardDays = useMemo(() => (dayQ.data ?? []).map((d) => ({ ...d, slots: mergeSlots(d.slots, merges) })), [dayQ.data, merges])
   /** the board: the same day, one card per Project · Type (a row's moves count for its card) */
   const boardReplays = useMemo(() => {
     const groupOf = new Map(allGroups.flatMap((g) => g.memberIds.map((id) => [id, g.id] as const)))
     return new Map(
-      (dayQ.data ?? []).map((d) => [
+      boardDays.map((d) => [
         d.id,
         replayDay(
           allGroups.filter((g) => g.user_id === d.id),
@@ -176,8 +185,8 @@ export function DailyKanban() {
         ),
       ]),
     )
-  }, [dayQ.data, allGroups, dayStart])
-  const slotsOf = (id: string) => dayQ.data?.find((d) => d.id === id)?.slots ?? []
+  }, [boardDays, allGroups, dayStart])
+  const slotsOf = (id: string) => boardDays.find((d) => d.id === id)?.slots ?? []
   const logged = (dayQ.data ?? []).flatMap((d) => d.slots.filter(isTaskSlot).map((s) => s.slot_index))
   const first = Math.min(timeToSlot(engineer.work_start), ...logged)
   const last = Math.max(timeToSlot(engineer.work_end) - 1, ...logged)
@@ -210,8 +219,8 @@ export function DailyKanban() {
     [store, engineer.id, periodFrom, periodEnd, cards],
   )
   const activity = useMemo(
-    () => (periodFrom && periodQ.data ? periodActivity(groups, periodQ.data[0], periodQ.data[1], periodFrom, periodEnd, (iso) => todayLocal(new Date(iso))) : null),
-    [groups, periodQ.data, periodFrom, periodEnd],
+    () => (periodFrom && periodQ.data ? periodActivity(groups, mergeSlots(periodQ.data[0], merges), periodQ.data[1], periodFrom, periodEnd, (iso) => todayLocal(new Date(iso))) : null),
+    [groups, periodQ.data, periodFrom, periodEnd, merges],
   )
   /** since when a card has been going: the day its first task row was made (every view, so n일째 is the real count) */
   const firstDay = (c: KanbanGroup) => {
@@ -287,7 +296,7 @@ export function DailyKanban() {
     let alive = true
     store
       .listSlots(user.id, todayLocal(now), todayLocal(now))
-      .then((day) => syncKanban(store, user.id, day, currentSlot(now).slot))
+      .then((day) => syncKanban(store, user.id, day, currentSlot(now).slot, nonwork.map((n) => n.name)))
       .then((changed) => alive && changed && q.reload())
       .catch(() => {}) // shown by the board's own load error
     return () => {
@@ -334,6 +343,20 @@ export function DailyKanban() {
     if (g.status !== to) setPending({ card: g, to })
   }
   const deleteCard = (g: KanbanGroup) => run(async () => Promise.all(g.memberIds.map((id) => store.deleteKanbanCard(id))))
+  /** 다른 카드와 합치기: this card is shown as the chosen card from now on (the detail follows it) */
+  async function mergeCard(g: KanbanGroup, targetId: string) {
+    const target = groups.find((x) => x.id === targetId)
+    const from = ownRowId(g, cards)
+    const to = target && ownRowId(target, cards)
+    if (!target || !from || !to) throw new Error('합칠 카드를 찾지 못했습니다. 새로 고친 뒤 다시 해 보세요.')
+    await store.mergeKanbanCards(from, to)
+    setDetail({ ...target, people: [target.user_id], cardIds: target.memberIds })
+    mergesQ.reload()
+  }
+  async function undoMerge(id: string) {
+    await store.undoKanbanMerge(id)
+    mergesQ.reload()
+  }
 
   const dropProps = (status: KanbanStatus) => ({
     onDragOver: (e: DragEvent) => {
@@ -893,6 +916,15 @@ export function DailyKanban() {
                 .filter((r): r is KanbanCard => !!r?.task_no)
                 .map((r) => ({ id: r.id, label: taskIdText(r, byId), title: titleOf(r) }))}
               onRename={own(detail) ? (rowId, name) => renameTask(rowId, name) : undefined}
+              merges={merges}
+              typeName={(id) => (id ? (typeById.get(id)?.name ?? '') : '')}
+              mergeTargets={
+                own(detail)
+                  ? mergeTargets(detail, groups, merges).map((g) => ({ id: g.id, type: g.work_type_id ?? null, title: titleOf(g) }))
+                  : undefined
+              }
+              onMerge={own(detail) ? (targetId) => mergeCard(detail, targetId) : undefined}
+              onUndoMerge={own(detail) ? undoMerge : undefined}
               owner={nameOf(detail.user_id) || engineer.name}
               age={age(detail)}
               canMove={own(detail)}

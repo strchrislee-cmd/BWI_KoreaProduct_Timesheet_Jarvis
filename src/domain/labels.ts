@@ -8,6 +8,15 @@ export const NONWORK_LABELS = [
 ]
 const NONWORK = new Set(NONWORK_LABELS.map((l) => l.replace(/\s+/g, '')))
 
+/**
+ * Text that is only a Non-Work name, maybe with a time (2026-12-01): '출근 08:55', '퇴근 18:10', '점심(12:00~13:00)', '출근 9시'.
+ * Such a row with no project is not a task, so it makes no Daily Kanban card. `nonwork`: the admins' Non-Work items.
+ */
+export function isNonworkText(text: string, nonwork: readonly string[] = []): boolean {
+  const bare = text.replace(/\d+\s*[시분]/g, '').replace(/[\s\d:~\-–.()]/g, '')
+  return bare !== '' && (NONWORK.has(bare) || nonwork.some((n) => n.replace(/\s+/g, '') === bare))
+}
+
 export interface ResolvedLabel {
   kind: SlotKind
   group_project_id: string | null

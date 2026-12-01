@@ -39,6 +39,7 @@ import {
   type ShareRequest,
 } from '../domain/projectScope'
 import { QUICK_NOTE_MAX, canDeleteQuickNote, canEditQuickLink, quickLinkProblem, type QuickLink, type QuickLinkNote } from '../domain/quickLinks'
+import { mergedInto, type CardMerge } from '../domain/cardMerges'
 
 // Demo mode: same behaviour as the Supabase schema, persisted in localStorage.
 const KEY = 'timecrumbs-demo-v1'
@@ -61,6 +62,8 @@ interface DemoState {
   backgrounds: Record<string, string>
   kanbanCards: KanbanCard[]
   kanbanMoves: { id: number; card_id: string; user_id: string; from_status: KanbanStatus | null; to_status: KanbanStatus; reason: MoveReason; moved_at: string; note?: string }[]
+  /** 다른 카드와 합치기 (0025) */
+  kanbanMerges: CardMerge[]
   accessRequests: AccessRequest[]
   /** demo: only the hint of the AI key is kept ('…abcd'), never the key */
   aiKeyHint: string | null
@@ -141,6 +144,7 @@ function seed(): DemoState {
     backgrounds: {},
     kanbanCards: [],
     kanbanMoves: [],
+    kanbanMerges: [],
     accessRequests: [],
     aiKeyHint: null,
     aiUsage: [],
@@ -200,6 +204,7 @@ export class LocalStore implements DataStore {
         backgrounds: saved.backgrounds ?? {},
         kanbanCards: saved.kanbanCards ?? [],
         kanbanMoves: saved.kanbanMoves ?? [],
+        kanbanMerges: saved.kanbanMerges ?? [],
         accessRequests: saved.accessRequests ?? [],
         org: { ...saved.org, ai_model: AI_MODEL, ai_daily_limit: saved.org.ai_daily_limit ?? 10 },
         aiKeyHint: saved.aiKeyHint ?? null,
@@ -957,6 +962,28 @@ export class LocalStore implements DataStore {
       s.kanbanCards = s.kanbanCards.filter((c) => c.id !== r.id)
     })
     return target?.id ?? r.id
+  }
+  async listCardMerges() {
+    return this.state.kanbanMerges.map((m) => ({ ...m }))
+  }
+  async mergeKanbanCards(fromId: string, toId: string) {
+    // the same checks as merge_kanban_cards() in 0025
+    const a = this.state.kanbanCards.find((c) => c.id === fromId)
+    const b = this.state.kanbanCards.find((c) => c.id === toId)
+    if (!a || !b || a.user_id !== DEMO_USER_ID || b.user_id !== DEMO_USER_ID) throw new Error('only your own cards are merged')
+    if (a.group_project_id !== b.group_project_id || (a.group_project_id === null && a.label.trim() !== b.label.trim())) throw new Error('같은 프로젝트의 카드끼리만 합칠 수 있습니다')
+    if ((a.work_type_id ?? null) === (b.work_type_id ?? null)) throw new Error('같은 카드입니다')
+    const label = a.group_project_id ? '' : a.label.trim()
+    if (mergedInto(this.state.kanbanMerges, b)) throw new Error('그 카드는 이미 다른 카드에 합쳐졌습니다')
+    if (mergedInto(this.state.kanbanMerges, a)) throw new Error('이 카드는 이미 다른 카드에 합쳐졌습니다')
+    this.mutate((s) =>
+      s.kanbanMerges.push({ id: uid(), user_id: a.user_id, group_project_id: a.group_project_id, label, from_type: a.work_type_id ?? null, to_type: b.work_type_id ?? null, merged_at: new Date().toISOString(), undone_at: null }),
+    )
+  }
+  async undoKanbanMerge(id: string) {
+    const m = this.state.kanbanMerges.find((x) => x.id === id && x.user_id === DEMO_USER_ID && !x.undone_at)
+    if (!m) throw new Error('only your own merges are undone')
+    this.mutate((s) => (s.kanbanMerges.find((x) => x.id === id)!.undone_at = new Date().toISOString()))
   }
   async setProjectOwner(projectId: string, ownerId: string | null) {
     if (this.me().role !== 'admin') throw new Error('only admins choose a project owner')

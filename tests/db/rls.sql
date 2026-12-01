@@ -986,3 +986,47 @@ select pg_temp.login('00000000-0000-0000-0000-00000000000a');
 select reorder_group_projects(jsonb_build_array(jsonb_build_object('id', id, 'sort_order', 1))) from group_projects where system_key = 'general';
 select pg_temp.check((select sort_order from group_projects where system_key = 'general') = 1, 'admins change the No through the same function');
 reset role;
+
+-- ── 0025 다른 카드와 합치기: my card of one Type shown as my card of another Type of the same project ──
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+insert into kanban_cards (id, user_id, group_project_id, work_type_id, description, status)
+  select '00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-00000000000c', p.id, w.id, '센서 보드 개발', 'wait'
+  from group_projects p, work_types w where p.system_key = 'general' and w.name = '개발-신규';
+insert into kanban_cards (id, user_id, group_project_id, work_type_id, description, status)
+  select '00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-00000000000c', p.id, w.id, '센서 보드 개발', 'doing'
+  from group_projects p, work_types w where p.system_key = 'general' and w.name = '지원-생산';
+insert into kanban_cards (id, user_id, group_project_id, work_type_id, description, status)
+  select '00000000-0000-0000-0000-0000000000d3', '00000000-0000-0000-0000-00000000000c', p.id, w.id, '다른 일', 'wait'
+  from group_projects p, work_types w where p.system_key = 'meeting' and w.name = '개발-신규';
+select merge_kanban_cards('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000d1');
+select pg_temp.check((select count(*) from kanban_merges where undone_at is null and from_type = (select id from work_types where name = '지원-생산') and to_type = (select id from work_types where name = '개발-신규')) = 1,
+  'L1 merges their 지원-생산 card into the 개발-신규 card of the same project (kept as a record)');
+select pg_temp.check((select count(*) from kanban_cards where id in ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d2')) = 2, '… both card rows stay (the project history keeps the card of each Type)');
+select pg_temp.expect_error($$select merge_kanban_cards('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000d1')$$, 'a card is merged once at a time');
+select pg_temp.expect_error($$select merge_kanban_cards('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d3')$$, 'only cards of the same project are merged');
+select pg_temp.expect_error($$select merge_kanban_cards('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d1')$$, 'a card is not merged into itself');
+select pg_temp.expect_error($$insert into kanban_merges (user_id, label) values ('00000000-0000-0000-0000-00000000000c', 'x')$$, 'merges are written only through the function');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check((select count(*) from kanban_merges where user_id = '00000000-0000-0000-0000-00000000000c') = 1, 'the L2 above sees the merge (like the cards)');
+select pg_temp.expect_error($$select merge_kanban_cards('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d2')$$, 'nobody merges another person''s cards');
+select pg_temp.expect_error($$select undo_kanban_merge((select id from kanban_merges where user_id = '00000000-0000-0000-0000-00000000000c' limit 1))$$, 'nobody undoes another person''s merge');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check((select count(*) from kanban_merges) >= 1, 'admins see merges');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+select undo_kanban_merge(id) from kanban_merges where user_id = '00000000-0000-0000-0000-00000000000c' and undone_at is null;
+select pg_temp.check((select count(*) from kanban_merges where undone_at is not null) = 1 and (select count(*) from kanban_merges where undone_at is null) = 0, 'undoing keeps the record (with when it was undone)');
+select merge_kanban_cards('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d2');
+select pg_temp.check((select count(*) from kanban_merges) = 2, '… and the cards can be merged again (the other way)');
+reset role;
+set role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', false);
+select pg_temp.expect_error($$select count(*) from kanban_merges$$, 'anon cannot read merges');
+select set_config('request.jwt.claims', '', false);
+reset role;

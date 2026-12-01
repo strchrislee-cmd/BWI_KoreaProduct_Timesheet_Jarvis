@@ -31,6 +31,7 @@ import { defaultNonworkItems, nonworkNameProblem, sortNonwork, type NonworkItem 
 import { idCodeProblem } from '../domain/taskIds'
 import type { ProjectDeletion, ProjectScope, ShareRequest } from '../domain/projectScope'
 import { QUICK_NOTE_MAX, quickLinkProblem, type QuickLink, type QuickLinkNote } from '../domain/quickLinks'
+import type { CardMerge } from '../domain/cardMerges'
 import { currentPushEndpoint } from '../lib/push'
 
 type Result<T> = { data: T | null; error: { message: string } | null }
@@ -47,6 +48,7 @@ const missingTable = (res: Result<unknown>, name: string) =>
 const NEEDS_0020 = '이 기능은 DB 변경 0020(적용범위)을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0021 = '퀵링크는 DB 변경 0021을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0022 = '서버 알림은 DB 변경 0022를 실행한 뒤에 쓸 수 있습니다.'
+const NEEDS_0025 = '카드 합치기는 DB 변경 0025를 실행한 뒤에 쓸 수 있습니다.'
 
 function must<T>(res: Result<T>): T {
   if (res.error) throw new Error(res.error.message)
@@ -450,6 +452,21 @@ export class SupabaseStore implements DataStore {
     const res = await this.sb.rpc('rename_task', { p_card: cardId, p_description: description })
     if (res.error && /rename_task/.test(res.error.message)) throw new Error('Task 이름 바꾸기는 DB 변경 0019를 실행한 뒤에 쓸 수 있습니다.')
     return must<string>(res)
+  }
+  async listCardMerges() {
+    const res = await this.sb.from('kanban_merges').select('*').order('merged_at')
+    if (missingTable(res, 'kanban_merges')) return []
+    return must<CardMerge[]>(res)
+  }
+  async mergeKanbanCards(fromId: string, toId: string) {
+    const res = await this.sb.rpc('merge_kanban_cards', { p_from: fromId, p_to: toId })
+    if (missingFn(res, 'merge_kanban_cards')) throw new Error(NEEDS_0025)
+    must(res)
+  }
+  async undoKanbanMerge(id: string) {
+    const res = await this.sb.rpc('undo_kanban_merge', { p_id: id })
+    if (missingFn(res, 'undo_kanban_merge')) throw new Error(NEEDS_0025)
+    must(res)
   }
   async addKanbanCard(card: KanbanTask & { user_id: string; status: KanbanStatus; sort_order: number }, reason: MoveReason) {
     const done_at = card.status === 'done' ? new Date().toISOString() : null

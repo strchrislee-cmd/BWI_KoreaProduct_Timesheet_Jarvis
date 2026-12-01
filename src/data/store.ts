@@ -26,6 +26,7 @@ import type { ProjectImportPlan } from '../domain/projectFile'
 import type { NonworkItem } from '../domain/nonwork'
 import type { ProjectDeletion, ProjectScope, ShareRequest } from '../domain/projectScope'
 import type { QuickLink, QuickLinkNote } from '../domain/quickLinks'
+import type { CardMerge } from '../domain/cardMerges'
 
 /**
  * Everything the UI needs from persistence. Two implementations:
@@ -186,6 +187,12 @@ export interface DataStore {
    * the new name is already a task of the same Project · Type, the two become one. Returns the row kept.
    */
   renameTask(cardId: string, description: string): Promise<string>
+  /** (0025) card merges of the people you can see (undone ones too, as records) */
+  listCardMerges(): Promise<CardMerge[]>
+  /** (0025) show my card (the card of task row `fromId`) as my card of row `toId` on the same project */
+  mergeKanbanCards(fromId: string, toId: string): Promise<void>
+  /** (0025) undo a merge of mine (the record stays) */
+  undoKanbanMerge(id: string): Promise<void>
   listProjectLinks(): Promise<ProjectLink[]>
   addProjectLink(link: { project_id: string; url: string; title: string }): Promise<void>
   deleteProjectLink(id: string): Promise<void>
@@ -236,6 +243,7 @@ export const BACKUP_TABLES = [
   'project_deletions',
   'quick_links',
   'quick_link_notes',
+  'kanban_merges',
 ] as const
 
 export interface Backup {
