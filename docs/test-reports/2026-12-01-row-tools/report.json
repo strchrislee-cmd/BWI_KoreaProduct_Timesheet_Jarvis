@@ -1,0 +1,94 @@
+{
+  "id": "row-tools",
+  "title": "Daily Log: 줄 지우기 × · Task 칸에 같은 Project · Type의 이전 Task",
+  "suite": "tests/e2e/rowtools.e2e.cjs",
+  "request": "오른쪽 칸에 x 버튼 — 해당 줄 데이터를 삭제. Project와 Type이 같으면 Task에 글자를 타이핑했을 때 과거 Task를 선택할 수 있게 — 유사한 카드 생성을 막기. (결정) ×는 바로 지우고 Ctrl+Z로 되돌리기, 이전 Task는 내 것만.",
+  "criteria": [
+    "저장된 줄의 오른쪽 칸에 ×(빈 줄은 지금처럼 ↵). 누르면 그 줄이 비고 \"Ctrl+Z로 되돌리기\" 안내, Ctrl+Z로 다시 그대로.",
+    "Project · Type을 고른 줄의 Task 칸에 글자를 치면 목록 맨 위 \"이전 Task (같은 Project · Type)\"에 내 이전 Task(글자 포함, 최근 순). 다른 Type의 Task는 없음.",
+    "이전 Task를 고르면 그 이름이 들어가고 새 카드가 생기지 않음(그 업무의 카드는 하나)."
+  ],
+  "date": "2026-12-01",
+  "commit": "e426e51 + 커밋 전 변경",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×900, 가짜 시계(2026-11-27 금 10:40), 데모 모드(관리자), 가상의 업무 이름"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "Project · Type을 고른 줄의 Task 칸에 \"준비\"를 치면, 같은 Project · Type의 내 이전 Task가 목록 맨 위에(최근 순)",
+      "expected": "'이전 Task (같은 Project · Type)' 묶음, 처음 두 옵션 [고객 회의 준비, 주간 보고 준비], '다른 Type 준비'는 없음",
+      "actual": "묶음 1개, 옵션 [고객 회의 준비 / 주간 보고 준비 / + “준비” 생성 · 빠른 등록에 추가]",
+      "how": "Daily Log 빈 줄에 Project 회의 · Type 개발-신규 붙여넣기 → Task 칸에 \"준비\" 입력, role=listbox 옵션",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 2,
+      "name": "이전 Task를 고르면 그 이름이 들어가고, 그 업무의 카드는 그대로 하나(새 카드 없음)",
+      "expected": "줄의 Task '주간 보고 준비', 그 업무의 카드 1개(pt-1)",
+      "actual": "Task '주간 보고 준비', 카드 1개 [pt-1]",
+      "how": "옵션 누르기, localStorage slots · kanbanCards",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 3,
+      "name": "저장된 줄 오른쪽 × → 그 줄이 비고 \"Ctrl+Z로 되돌리기\" 안내",
+      "expected": "08:30 줄의 × 누름 → 저장된 칸 없음, 안내 1개",
+      "actual": "× 1개(저장된 줄마다), 지운 뒤 칸 없음, 안내 1개",
+      "how": "button \"Clear 08:30\" 누르기, localStorage slots, 상태 글자",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 4,
+      "name": "Ctrl+Z → 지운 줄이 그대로 돌아옴",
+      "expected": "Project 회의 · Type 개발-신규 · Task '주간 보고 준비'",
+      "actual": "회의 · 개발-신규 · '주간 보고 준비'",
+      "how": "Ctrl+Z, localStorage slots",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 5,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Task 칸: 같은 Project · Type의 이전 Task가 맨 위에",
+      "marks": [
+        {
+          "n": 1,
+          "label": "이전 Task"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "저장된 줄 오른쪽 끝의 ×(빈 줄은 ↵)",
+      "marks": [
+        {
+          "n": 3,
+          "label": "×"
+        }
+      ]
+    }
+  ],
+  "passed": 5,
+  "total": 5
+}

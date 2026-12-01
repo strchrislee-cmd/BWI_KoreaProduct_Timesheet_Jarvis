@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boardColumns, cardHistory, cardKey, collapseCards, dayBoard, dayCount, doingSince, draftCandidates, lastLoggedEnd, periodActivity, planKanbanSync, replayDay, taskKey, teamBlocks, nextSortOrder, type KanbanCard, type KanbanMove } from '../src/domain/kanban'
+import { boardColumns, cardHistory, cardKey, collapseCards, dayBoard, dayCount, doingSince, draftCandidates, lastLoggedEnd, pastTaskNames, periodActivity, planKanbanSync, replayDay, taskKey, teamBlocks, nextSortOrder, type KanbanCard, type KanbanMove } from '../src/domain/kanban'
 import { personColor, personColorKey } from '../src/pages/timesheets/colors'
 import { readPrefs } from '../src/data/preferences'
 import type { TimeSlot } from '../src/domain/types'
@@ -19,6 +19,25 @@ const card = (id: string, status: KanbanCard['status'], p: Partial<KanbanCard>):
   updated_at: '',
   done_at: null,
   ...p,
+})
+
+describe('Task suggestions in the Daily Log (2026-12-01)', () => {
+  const cards = [
+    card('a', 'wait', { group_project_id: 'p', work_type_id: 't', description: '주간 보고 준비', updated_at: '2026-11-30T09:00:00Z' }),
+    card('b', 'done', { group_project_id: 'p', work_type_id: 't', description: '고객 회의 준비', updated_at: '2026-12-01T09:00:00Z' }),
+    card('c', 'wait', { group_project_id: 'p', work_type_id: 'other', description: '다른 Type 준비' }),
+    card('d', 'wait', { group_project_id: 'q', work_type_id: 't', description: '다른 프로젝트 준비' }),
+    card('e', 'wait', { group_project_id: 'p', work_type_id: 't', description: '', updated_at: '2026-12-01T10:00:00Z' }),
+    card('f', 'wait', { group_project_id: 'p', work_type_id: 't', description: '지운 카드 준비', deleted_at: '2026-12-01T08:00:00Z' }),
+  ]
+  it('my earlier Tasks of the same Project · Type, the latest first; not empty, not deleted', () => {
+    expect(pastTaskNames(cards, { group_project_id: 'p', label: '', work_type_id: 't' }, '')).toEqual(['고객 회의 준비', '주간 보고 준비'])
+  })
+  it('what is typed narrows them (any part, any case); unmapped project text counts as the project', () => {
+    expect(pastTaskNames(cards, { group_project_id: 'p', label: '', work_type_id: 't' }, '주간')).toEqual(['주간 보고 준비'])
+    const typed = [card('u', 'wait', { label: '사내 교육', description: 'Safety Day' })]
+    expect(pastTaskNames(typed, { group_project_id: null, label: ' 사내 교육 ', work_type_id: null }, 'safety')).toEqual(['Safety Day'])
+  })
 })
 
 describe('카드 삭제 (0030): a deleted card keeps its task', () => {

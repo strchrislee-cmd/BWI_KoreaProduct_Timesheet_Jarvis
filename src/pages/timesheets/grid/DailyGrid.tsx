@@ -1,4 +1,4 @@
-import { ChevronDown, CornerDownLeft, GripVertical, MoreHorizontal, Plus } from 'lucide-react'
+import { ChevronDown, CornerDownLeft, GripVertical, MoreHorizontal, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ClipboardEvent, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { ColorMenu } from '../../../components/ColorMenu'
 import { cx } from '../../../components/ui'
@@ -282,6 +282,12 @@ export function DailyGrid({
     }
 
     if (activeCol === 'task') {
+      // once something is typed: my earlier Tasks of this row's Project · Type first — picking one keeps the
+      // work on its card instead of a look-alike new one (opening the list without typing shows Quick add as before)
+      const row = effectiveSlot(ctx, activeIndex)
+      if (text && row?.kind === 'work' && (row.group_project_id || row.label.trim()) && ctx.pastTasks)
+        for (const name of ctx.pastTasks(row, text))
+          list.push({ key: `past:${name}`, group: 'past', groupLabel: '이전 Task (같은 Project · Type)', label: name, value: name })
       const items: Option[] = templates
         .filter((t) => match(t.description, t.label, templateCategory(t, ctx)))
         .map((t) => ({ key: t.id, group: 'template', groupLabel: tr('Quick add'), label: quickTaskName(t), tooltip: templateCategory(t, ctx), color: colors.template(t), template: t }))
@@ -758,6 +764,24 @@ export function DailyGrid({
                     <CornerDownLeft size={14} />
                   </button>
                 )}
+                {!readOnly && ctx.saved.has(i) && (
+                  <button
+                    aria-label={`Clear ${slotToTime(i)}`}
+                    title={`${slotToTime(i)} 줄 지우기 (Ctrl+Z로 되돌리기)`}
+                    className="relative z-[2] flex h-5 w-5 items-center justify-center rounded-chip text-muted opacity-40 hover:bg-white hover:text-[#b42318] group-hover/row:opacity-100"
+                    data-row-clear
+                    onMouseDown={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                    }}
+                    onClick={() => {
+                      onChange([{ index: i, slot: null }])
+                      setStatus(`${slotToTime(i)} 줄을 지웠습니다 · Ctrl+Z로 되돌리기`)
+                    }}
+                  >
+                    <X size={14} />
+                  </button>
+                )}
               </div>
               {isNow && (
                 // starts after the Time column (whose label turns red) and runs under the cell text
@@ -860,7 +884,7 @@ export function DailyGrid({
                 const d = reorder.state
                 const dragging = d?.group === o.group && d.from === gi
                 const dropLine = d && d.group === o.group && d.over === gi && d.over !== d.from ? (d.over > d.from ? 'after' : 'before') : null
-                const canReorder = !filtering && !readOnly && o.group !== 'create' && o.group !== 'mid-clear'
+                const canReorder = !filtering && !readOnly && o.group !== 'create' && o.group !== 'mid-clear' && o.group !== 'past'
                 const hasMenu = !!o.colorKey || !!o.template
                 return (
                   <div key={o.key}>

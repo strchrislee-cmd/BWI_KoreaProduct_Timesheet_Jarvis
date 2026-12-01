@@ -53,6 +53,8 @@ export interface GridContext {
   nonwork: string[]
   /** your own log: the colour of the quick-add item a row is (same Project and Task), else null — its Task shows as a chip */
   quickColor?: (slot: TimeSlot) => string | null
+  /** the Task list: earlier Tasks of the row's Project · Type matching what is typed (2026-12-01) */
+  pastTasks?: (slot: TimeSlot, query: string) => string[]
 }
 
 export const LUNCH_LABEL = '점심'

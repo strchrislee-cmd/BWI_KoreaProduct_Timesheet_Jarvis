@@ -409,3 +409,23 @@ export function dayCount(first: string, today: string): number {
 
 /** Next sort position at the end of a column. */
 export const nextSortOrder = (cards: KanbanCard[], status: KanbanStatus) => Math.max(0, ...cards.filter((c) => c.status === status).map((c) => c.sort_order)) + 1
+
+/**
+ * The Daily Log's Task suggestions (2026-12-01): my earlier Tasks of the same Project · Type (my live cards),
+ * the latest worked on first, matching what is typed — picking one keeps the work on its card instead of a
+ * look-alike new one.
+ */
+export function pastTaskNames(cards: KanbanCard[], row: Pick<KanbanTask, 'group_project_id' | 'label' | 'work_type_id'>, query: string, limit = 8): string[] {
+  const key = cardKey({ group_project_id: row.group_project_id, label: row.group_project_id ? '' : row.label, work_type_id: row.work_type_id ?? null })
+  const q = query.trim().toLowerCase()
+  const out: string[] = []
+  for (const c of [...cards].sort((a, b) => b.updated_at.localeCompare(a.updated_at))) {
+    const name = c.description.trim()
+    if (!name || c.deleted_at || cardKey(c) !== key || out.includes(name)) continue
+    if (q && !name.toLowerCase().includes(q)) continue
+    out.push(name)
+    if (out.length >= limit) break
+  }
+  return out
+}
+

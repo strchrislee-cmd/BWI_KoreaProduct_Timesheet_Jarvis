@@ -14,6 +14,7 @@ import { sortItems } from '../../lib/ordering'
 import { categoryColor, templateColor } from './colors'
 import { DailyGrid, type GridColors, type GridOptionsApi } from './grid/DailyGrid'
 import { applyTemplate, cellText, effectiveSlot, type CellChange, type GridContext } from './grid/gridModel'
+import { pastTaskNames } from '../../domain/kanban'
 import { ImportWizard } from './ImportWizard'
 import { TemplatesTable } from './TemplatesTable'
 import { TodayDonut } from './TodayDonut'
@@ -50,6 +51,8 @@ export function DailyLog() {
     return () => window.removeEventListener(SLOTS_CHANGED, onSaved)
   }, [date, q.reload])
   const templatesQ = useAsync(() => store.listTemplates(user.id), [store, user.id])
+  /** this person's cards: the Task column suggests their earlier Tasks of the same Project · Type */
+  const cardsQ = useAsync(() => store.listKanban(engineer.id), [store, engineer.id])
   const [localOrder, setLocalOrder] = useState<string[] | null>(null) // optimistic drag order
   useEffect(() => setLocalOrder(null), [templatesQ.data])
   const templates = useMemo(() => {
@@ -141,8 +144,9 @@ export function DailyLog() {
               return t ? templateColor(t, t.group_project_id ? byId.get(t.group_project_id) : undefined, prefs) : null
             }
           : undefined,
+      pastTasks: (s, query) => pastTaskNames(cardsQ.data ?? [], s, query),
     }),
-    [usableProjects, aliases, byId, myWorkTypes, workTypeById, slots, lunch, engineer.id, user.id, date, prefs, nonworkNames, quickOrder],
+    [usableProjects, aliases, byId, myWorkTypes, workTypeById, slots, lunch, engineer.id, user.id, date, prefs, nonworkNames, quickOrder, cardsQ.data],
   )
 
   const colorOfTemplate = (t: TaskTemplate) => templateColor(t, t.group_project_id ? byId.get(t.group_project_id) : undefined, prefs)
@@ -192,6 +196,8 @@ export function DailyLog() {
     void store
       .listSlots(user.id, date, date)
       .then((day) => syncKanban(store, user.id, day, nowSlot, nonworkNames))
+      // new Tasks join the suggestions
+      .then((changed) => changed && cardsQ.reload())
       .catch((e) => console.warn('Daily Kanban sync failed', e))
   }
 
