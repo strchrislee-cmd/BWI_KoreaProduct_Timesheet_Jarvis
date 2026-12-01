@@ -30,10 +30,17 @@ export const DEFAULT_HOME: WidgetPlace[] = (['today', 'team', 'worklog', 'leave'
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(v)))
 const isType = (v: unknown): v is WidgetType => typeof v === 'string' && v in WIDGETS
 
-/** the saved layout; nothing saved yet → the default six (an empty list stays empty) */
-export function readHome(raw: unknown): WidgetPlace[] {
+/** the widgets of the first Home (2026-11-29): what a layout saved without `known` had seen */
+const FIRST_WIDGETS: readonly WidgetType[] = ['today', 'team', 'worklog', 'leave']
+
+/**
+ * the saved layout; nothing saved yet → the default six (an empty list stays empty).
+ * `known` (preferences.homeKnown) = the widgets there were when the layout was saved: a widget added
+ * to Home after that goes at the end (2026-12-01), one the person removed stays removed.
+ */
+export function readHome(raw: unknown, known?: unknown): WidgetPlace[] {
   if (!Array.isArray(raw)) return DEFAULT_HOME.map((x) => ({ ...x }))
-  const out: WidgetPlace[] = []
+  let out: WidgetPlace[] = []
   for (const item of raw) {
     const x = (item ?? {}) as Record<string, unknown>
     if (!isType(x.type) || out.some((o) => o.type === x.type)) continue
@@ -41,6 +48,8 @@ export function readHome(raw: unknown): WidgetPlace[] {
     const h = typeof x.h === 'number' ? x.h : WIDGETS[x.type].h
     out.push({ type: x.type, w: clamp(w, 1, HOME_COLS), h: clamp(h, 1, HOME_ROWS_MAX) })
   }
+  const seen: readonly WidgetType[] = Array.isArray(known) ? known.filter(isType) : FIRST_WIDGETS
+  for (const t of WIDGET_TYPES) if (!seen.includes(t)) out = addWidget(out, t)
   return out
 }
 

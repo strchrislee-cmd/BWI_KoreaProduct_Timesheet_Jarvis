@@ -8,7 +8,7 @@ import { readRects, type PanelRects } from '../lib/layout'
 import { readQuickSlots, type QuickSlots } from '../domain/quickTasks'
 import { PANEL_OPACITY_DEFAULT, PANEL_OPACITY_MIN } from '../lib/panelOpacity'
 import { readColorPrefs, type ColorPrefs } from '../pages/timesheets/colors'
-import { readHome, type WidgetPlace } from '../domain/homeLayout'
+import { WIDGET_TYPES, readHome, type WidgetPlace, type WidgetType } from '../domain/homeLayout'
 import { reminderModeOf, type ReminderMode } from '../domain/reminders'
 
 export interface GridPrefs {
@@ -69,6 +69,8 @@ export interface Prefs extends ColorPrefs {
   leaveTeam: string[]
   /** Home widgets: which, in what order, how big (columns × rows) */
   home: WidgetPlace[]
+  /** the widgets Home has now, written with `home`: widgets added later are placed on it once */
+  homeKnown: WidgetType[]
   /** Daily Kanban: width of the Doing column in px (drag the line between Doing and the other columns) */
   kanbanDoingWidth: number
   /** admins only: show the test accounts (@teamembedded.test) in people lists */
@@ -150,7 +152,8 @@ export function readPrefs(preferences: Profile['preferences']): Prefs {
     teamView: ids(p.teamView),
     kanbanTeam: ids(p.kanbanTeam),
     leaveTeam: ids(p.leaveTeam),
-    home: readHome(p.home),
+    home: readHome(p.home, p.homeKnown),
+    homeKnown: [...WIDGET_TYPES],
     kanbanDoingWidth: num(p.kanbanDoingWidth, DOING_WIDTH.min, DOING_WIDTH.max, DOING_WIDTH.default),
     showTestData: p.showTestData === true,
   }

@@ -1,6 +1,7 @@
 // 2026-11-29: Home widgets (add · remove · move · resize, 업무 기록 · 휴가), Team → Leave teammates,
 // Non-Work items in Mapping (admins add; colour per item), Type colours as my own, Work log name,
-// Group Timesheet switched off. Demo mode. REPORT=1 writes docs/test-reports/<date>-home-widgets/.
+// Group Timesheet switched off. 2026-12-01: widgets added to Home later join a saved layout at the end,
+// one the person removed stays removed. Demo mode. REPORT=1 writes docs/test-reports/<date>-home-widgets/.
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
@@ -21,6 +22,7 @@ const report = createReport({
     '휴가 위젯: 나와 Team → Leave에서 체크한 팀원의 앞으로 2주 휴가만.',
     'Team → Leave: 팀원 체크박스(모두 공개), 체크한 사람의 휴가가 이름 · 색과 함께 달력에.',
     'Mapping: 관리자가 Non-Work를 추가 · 삭제, 항목마다 내 색, Daily Log에서 그 이름은 Non-Work로 저장되고 칩은 그 색. Type 목록의 색은 각자 내 색(팀 기본 색은 그대로).',
+    '(2026-12-01) 예전에 저장한 배치에도 그 뒤에 생긴 위젯(퀵링크 · 최근 공지)이 맨 아래에 기본 크기로 들어오고, 사람이 직접 빼고 저장한 위젯은 다시 들어오지 않음.',
   ],
 })
 
@@ -279,6 +281,37 @@ const report = createReport({
     actual: `저장 후 [${saved.join(', ')}], home ${savedPref?.length}개, 취소 후 [${cancelled.join(', ')}]`,
     how: '+ 팀 진행 업무 → 저장 → 새로 고침, profiles.preferences.home, 배치 편집 → Remove 휴가 → 취소',
     pass: saved.join('|') === 'leave 2×1|today 1×2|worklog 3×3|quicklinks 2×2|notices 2×1|team 1×2' && savedPref?.length === 6 && cancelled.join('|') === saved.join('|'),
+  })
+
+  // ── widgets added to Home later join a saved layout at the end; one the person removed stays removed (2026-12-01) ──
+  await patch("const me = s.profiles.find((p) => p.id === 'demo-admin'); me.preferences.home = a; delete me.preferences.homeKnown", [{ type: 'today', w: 1, h: 2 }, { type: 'worklog', w: 3, h: 2 }])
+  await page.reload()
+  await page.getByTestId('home-grid').waitFor()
+  const legacy = await sizes()
+  await page.mouse.move(700, 10)
+  const c10 = report.check({
+    name: '예전에 저장한 배치(퀵링크 · 최근 공지가 생기기 전)에도 새 위젯이 맨 아래에',
+    expected: '[오늘 내 업무 1×2, 업무 기록 3×2, 퀵링크 2×2, 최근 공지 2×1] — 저장해 둔 두 개는 그대로, 새 위젯 두 개가 기본 크기로 끝에 (그때 빼 둔 팀 진행 업무 · 휴가는 안 들어옴)',
+    actual: `[${legacy.join(', ')}]`,
+    how: "localStorage profiles.preferences.home = [today 1×2, worklog 3×2], homeKnown 없음 → 새로 고침, data-widget 순서 · 크기",
+    pass: legacy.join('|') === 'today 1×2|worklog 3×2|quicklinks 2×2|notices 2×1',
+  })
+  await report.shot(page, { caption: '예전 배치에 새 위젯(퀵링크 · 최근 공지)이 맨 아래에 들어옴', marks: [{ target: page.locator('[data-widget="quicklinks"]'), n: c10, label: '새 위젯' }, { target: page.locator('[data-widget="notices"]'), n: c10, label: '새 위젯' }] })
+  await page.getByRole('button', { name: 'Edit home layout' }).click()
+  await page.getByRole('button', { name: 'Remove 최근 공지', exact: true }).click()
+  await page.getByTestId('home-layout-toast').getByRole('button', { name: '저장' }).click()
+  await page.getByTestId('home-layout-toast').waitFor({ state: 'detached' })
+  await page.waitForTimeout(500)
+  await page.reload()
+  await page.getByTestId('home-grid').waitFor()
+  const afterRemove = await sizes()
+  const known = (await state()).profiles.find((p) => p.id === 'demo-admin').preferences.homeKnown
+  report.check({
+    name: '사람이 직접 빼고 저장한 위젯은 다시 들어오지 않음',
+    expected: '최근 공지 빼고 저장 → 새로 고쳐도 [오늘 내 업무 1×2, 업무 기록 3×2, 퀵링크 2×2], preferences.homeKnown에 지금 위젯 6개',
+    actual: `[${afterRemove.join(', ')}], homeKnown [${(known ?? []).join(', ')}]`,
+    how: '배치 편집 → Remove 최근 공지 → 저장 → 새로 고침, profiles.preferences.homeKnown',
+    pass: afterRemove.join('|') === 'today 1×2|worklog 3×2|quicklinks 2×2' && known?.length === 6 && known.includes('notices'),
   })
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건${errors.length ? ': ' + errors.join(' | ') : ''}`, how: 'pageerror 수 === 0', pass: errors.length === 0 })
