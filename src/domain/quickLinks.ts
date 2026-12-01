@@ -86,6 +86,9 @@ export function splitQuickLinks(list: QuickLink[], me: Pick<Profile, 'id' | 'tea
 /** change or delete a link: its maker; admins also a team link */
 export const canEditQuickLink = (l: Pick<QuickLink, 'user_id' | 'team'>, me: Pick<Profile, 'id' | 'role'>) => l.user_id === me.id || (l.team !== null && me.role === 'admin')
 
+/** 내 링크 → 팀 링크 (0029): the person who made it, when they have a team in the Org Chart */
+export const canShareQuickLink = (l: Pick<QuickLink, 'user_id' | 'team'>, me: Pick<Profile, 'id' | 'team'>) => l.team === null && l.user_id === me.id && !!(me.team ?? '').trim()
+
 /** remove a memo: its author, the link's maker, admins */
 export const canDeleteQuickNote = (n: Pick<QuickLinkNote, 'user_id'>, l: Pick<QuickLink, 'user_id'>, me: Pick<Profile, 'id' | 'role'>) =>
   n.user_id === me.id || l.user_id === me.id || me.role === 'admin'

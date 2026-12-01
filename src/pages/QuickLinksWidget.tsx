@@ -1,4 +1,4 @@
-import { ExternalLink, FolderInput, Link2, Lock, MoreHorizontal, Plus, Trash2, X } from 'lucide-react'
+import { ExternalLink, FolderInput, Link2, Lock, MoreHorizontal, Plus, Trash2, Users, X } from 'lucide-react'
 import { useState } from 'react'
 import { Button, ErrorNote, Modal, cx } from '../components/ui'
 import { useStore, useUser } from '../data/StoreContext'
@@ -8,6 +8,7 @@ import {
   QUICK_TITLE_MAX,
   canDeleteQuickNote,
   canEditQuickLink,
+  canShareQuickLink,
   linkHost,
   parseQuickLine,
   quickLinkProblem,
@@ -16,6 +17,7 @@ import {
 } from '../domain/quickLinks'
 import type { GroupProject, Profile } from '../domain/types'
 import { useAsync } from '../lib/hooks'
+import { newsChanged } from './NewsWidget'
 
 /** 2026-11-30 14:05 (local time) */
 const when = (iso: string) => {
@@ -222,9 +224,33 @@ function QuickLinkDetail({ link, profiles, onClose, onChanged }: { link: QuickLi
             </p>
           </div>
         )}
-        <a href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-          <ExternalLink size={14} /> 링크 열기
-        </a>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <a href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+            <ExternalLink size={14} /> 링크 열기
+          </a>
+          {canShareQuickLink(link, user) ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="!px-2.5 !py-1 text-xs"
+              title="같은 팀 모두에게 보이게 하고, 새로운 소식 · 팀공지에 올립니다"
+              onClick={() =>
+                confirm(`‘${link.title}’ 링크를 ${(user.team ?? '').trim()} 팀 링크로 바꿀까요?\n같은 팀 모두에게 보이고, 새로운 소식 · 팀공지에 올라갑니다.`) &&
+                void run(async () => {
+                  await store.shareQuickLink(link.id)
+                  onChanged()
+                  notes.reload()
+                  newsChanged()
+                })
+              }
+            >
+              <Users size={13} /> 팀 링크로 전환
+            </Button>
+          ) : (
+            link.team === null &&
+            link.user_id === user.id && <span className="text-[11px] text-muted">팀 링크로 전환하려면 조직도에 팀이 있어야 합니다</span>
+          )}
+        </div>
 
         <section className="rounded-control bg-white/60 p-3" data-testid="quick-history">
           <h3 className="mb-2 text-sm font-bold">히스토리</h3>

@@ -1,3 +1,4 @@
+import type { TeamNews } from '../domain/news'
 import type { KanbanCard, KanbanMove, KanbanStatus, KanbanTask, MoveReason } from '../domain/kanban'
 import type { NewRequest, WorkRequest } from '../domain/requests'
 import type { TeamsEvent } from '../domain/teams'
@@ -52,6 +53,7 @@ const NEEDS_0022 = '서버 알림은 DB 변경 0022를 실행한 뒤에 쓸 수 
 const NEEDS_0025 = '카드 합치기는 DB 변경 0025를 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0027 = '게시판은 DB 변경 0027을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0028 = '게시판 사진은 DB 변경 0028(사진 저장소)을 실행한 뒤에 쓸 수 있습니다.'
+const NEEDS_0029 = '팀 링크로 전환 · 새로운 소식은 DB 변경 0029를 실행한 뒤에 쓸 수 있습니다.'
 
 function must<T>(res: Result<T>): T {
   if (res.error) throw new Error(res.error.message)
@@ -271,6 +273,11 @@ export class SupabaseStore implements DataStore {
   async listQuickLinkNotes(linkId: string) {
     return must<QuickLinkNote[]>(await this.sb.from('quick_link_notes').select('*').eq('link_id', linkId).order('created_at'))
   }
+  async shareQuickLink(id: string) {
+    const res = await this.sb.rpc('share_quick_link', { p_id: id })
+    if (missingFn(res, 'share_quick_link')) throw new Error(NEEDS_0029)
+    must(res)
+  }
   async addQuickLinkNote(linkId: string, body: string) {
     const text = body.trim()
     if (!text) throw new Error('메모를 적어 주세요')
@@ -469,6 +476,24 @@ export class SupabaseStore implements DataStore {
   async undoKanbanMerge(id: string) {
     const res = await this.sb.rpc('undo_kanban_merge', { p_id: id })
     if (missingFn(res, 'undo_kanban_merge')) throw new Error(NEEDS_0025)
+    must(res)
+  }
+  async listTeamNews(since: string) {
+    const res = await this.sb.from('team_news').select('*').gte('created_at', since).order('created_at', { ascending: false }).limit(300)
+    if (missingTable(res, 'team_news')) return []
+    return must<TeamNews[]>(res)
+  }
+  async listNewsReads(since: string) {
+    // a read comes after the news it is about: reads since `since` cover every news item shown
+    const res = await this.sb.from('team_news_reads').select('news_id').gte('read_at', since).limit(2000)
+    if (missingTable(res, 'team_news_reads')) return []
+    return must<{ news_id: string }[]>(res).map((r) => r.news_id)
+  }
+  async markNewsRead(ids: string[]) {
+    if (!ids.length) return
+    const user_id = await this.userId()
+    const res = await this.sb.from('team_news_reads').upsert(ids.map((news_id) => ({ user_id, news_id })), { onConflict: 'user_id,news_id', ignoreDuplicates: true })
+    if (missingTable(res, 'team_news_reads')) throw new Error(NEEDS_0029)
     must(res)
   }
   async listBoardPosts() {

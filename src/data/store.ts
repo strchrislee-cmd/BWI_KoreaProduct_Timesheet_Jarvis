@@ -26,6 +26,7 @@ import type { ProjectImportPlan } from '../domain/projectFile'
 import type { NonworkItem } from '../domain/nonwork'
 import type { ProjectDeletion, ProjectScope, ShareRequest } from '../domain/projectScope'
 import type { QuickLink, QuickLinkNote } from '../domain/quickLinks'
+import type { TeamNews } from '../domain/news'
 import type { CardMerge } from '../domain/cardMerges'
 import type { BoardComment, BoardPost, BoardTag } from '../domain/board'
 
@@ -80,6 +81,8 @@ export interface DataStore {
   /** the maker (admins also a team link) */
   updateQuickLink(id: string, patch: { title: string; description: string; url: string }): Promise<void>
   deleteQuickLink(id: string): Promise<void>
+  /** 내 링크 → 팀 링크 (my Org Chart team), by the person who made it; its history says so (0029) */
+  shareQuickLink(id: string): Promise<void>
   listQuickLinkNotes(linkId: string): Promise<QuickLinkNote[]>
   addQuickLinkNote(linkId: string, body: string): Promise<void>
   deleteQuickLinkNote(id: string): Promise<void>
@@ -215,6 +218,11 @@ export interface DataStore {
   uploadBoardImage(image: Blob, ext: 'webp' | 'png' | 'jpg'): Promise<string>
   /** short-lived links to show pictures, by path */
   boardImageUrls(paths: string[]): Promise<Record<string, string>>
+  // 새로운 소식 (0029): news for everyone and for my Org Chart team since `since` (ISO time), newest first
+  listTeamNews(since: string): Promise<TeamNews[]>
+  /** the news I have opened (since `since`) */
+  listNewsReads(since: string): Promise<string[]>
+  markNewsRead(ids: string[]): Promise<void>
   listProjectLinks(): Promise<ProjectLink[]>
   addProjectLink(link: { project_id: string; url: string; title: string }): Promise<void>
   deleteProjectLink(id: string): Promise<void>
@@ -269,6 +277,8 @@ export const BACKUP_TABLES = [
   'board_posts',
   'board_comments',
   'board_reads',
+  'team_news',
+  'team_news_reads',
 ] as const
 
 export interface Backup {

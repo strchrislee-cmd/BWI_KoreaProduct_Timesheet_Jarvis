@@ -40,7 +40,8 @@ import {
 } from '../domain/projectScope'
 import { QUICK_NOTE_MAX, canDeleteQuickNote, canEditQuickLink, quickLinkProblem, type QuickLink, type QuickLinkNote } from '../domain/quickLinks'
 import { mergedInto, type CardMerge } from '../domain/cardMerges'
-import { canEditPost, canPin, canDeleteComment, postProblem, type BoardComment, type BoardPost, type BoardTag } from '../domain/board'
+import { NOTICE_TAG, canEditPost, canPin, canDeleteComment, postProblem, type BoardComment, type BoardPost, type BoardTag } from '../domain/board'
+import type { NewsKind, TeamNews } from '../domain/news'
 
 // Demo mode: same behaviour as the Supabase schema, persisted in localStorage.
 const KEY = 'timecrumbs-demo-v1'
@@ -70,6 +71,9 @@ interface DemoState {
   boardComments: BoardComment[]
   boardReads: { user_id: string; post_id: string }[]
   boardImages: Record<string, string>
+  /** 새로운 소식 (0029): what the database triggers would write, and the demo user's reads */
+  teamNews: TeamNews[]
+  newsReads: string[]
   accessRequests: AccessRequest[]
   /** demo: only the hint of the AI key is kept ('…abcd'), never the key */
   aiKeyHint: string | null
@@ -155,6 +159,8 @@ function seed(): DemoState {
     boardComments: [],
     boardReads: [],
     boardImages: {},
+    teamNews: [],
+    newsReads: [],
     accessRequests: [],
     aiKeyHint: null,
     aiUsage: [],
@@ -219,6 +225,8 @@ export class LocalStore implements DataStore {
         boardComments: saved.boardComments ?? [],
         boardReads: saved.boardReads ?? [],
         boardImages: saved.boardImages ?? {},
+        teamNews: saved.teamNews ?? [],
+        newsReads: saved.newsReads ?? [],
         accessRequests: saved.accessRequests ?? [],
         org: { ...saved.org, ai_model: AI_MODEL, ai_daily_limit: saved.org.ai_daily_limit ?? 10 },
         aiKeyHint: saved.aiKeyHint ?? null,
@@ -256,6 +264,31 @@ export class LocalStore implements DataStore {
 
   private persist() {
     localStorage.setItem(KEY, JSON.stringify(this.state))
+  }
+
+  /** the Org Chart team of a person (null when none), as team_of() in 0029 */
+  private teamOf(userId: string): string | null {
+    return this.state.profiles.find((p) => p.id === userId)?.team?.trim() || null
+  }
+  /** what the 0029 triggers write: one news item */
+  private addNews(s: DemoState, n: { kind: NewsKind; team: string | null; actor_id: string; title: string; detail?: string; ref_id?: string | null; card_id?: string | null }) {
+    const tab = n.kind === 'notice' || n.kind === 'link' || n.kind === 'shared' ? 'team' : 'work'
+    s.teamNews.push({ id: uid(), tab, detail: '', ref_id: null, card_id: null, created_at: new Date().toISOString(), ...n })
+  }
+  /** a card's Project · Type as one line (card_place() in 0029) */
+  private cardPlace(c: Pick<KanbanCard, 'group_project_id' | 'label' | 'work_type_id'>): string {
+    const project = this.state.projects.find((p) => p.id === c.group_project_id)?.name ?? (c.label.trim() || '프로젝트 없음')
+    const type = this.state.workTypes.find((w) => w.id === c.work_type_id)?.name
+    return type ? `${project} · ${type}` : project
+  }
+  private cardNews(s: DemoState, c: KanbanCard, kind: NewsKind) {
+    const team = this.teamOf(c.user_id)
+    if (!team) return
+    // moving a board card moves every task row of its Project · Type: one news for them
+    const since = new Date(Date.now() - 2 * 60_000).toISOString()
+    const same = (x: KanbanCard | undefined) => !!x && x.group_project_id === c.group_project_id && (x.work_type_id ?? null) === (c.work_type_id ?? null) && (c.group_project_id !== null || x.label.trim() === c.label.trim())
+    if (kind !== 'start' && s.teamNews.some((n) => n.kind === kind && n.actor_id === c.user_id && n.created_at > since && same(s.kanbanCards.find((x) => x.id === n.card_id)))) return
+    this.addNews(s, { kind, team, actor_id: c.user_id, title: c.description.trim() || '(내용 없음)', detail: this.cardPlace(c), ref_id: c.id, card_id: c.id })
   }
 
   private mutate(fn: (s: DemoState) => void) {
@@ -369,8 +402,9 @@ export class LocalStore implements DataStore {
         plan.create.forEach((c, i) => {
           const id = uid()
           s.kanbanCards.push({ ...c.task, id, user_id: p.id, status: c.status, sort_order: i + 1, created_at: now, updated_at: now, done_at: null, task_no: s.nextTaskNo++ })
-          // like a card made by the Daily Log: its first move is its creation
+          // like a card made by the Daily Log: its first move is its creation (and its 새 업무 news)
           s.kanbanMoves.push({ id: s.kanbanMoves.length + 1, card_id: id, user_id: p.id, from_status: null, to_status: c.status, reason: 'log', moved_at: now })
+          this.cardNews(s, s.kanbanCards.at(-1)!, 'start')
         })
       }
       // a teammate already asked the demo user (answer it on the Org Chart while the demo level is L2)
@@ -721,9 +755,24 @@ export class LocalStore implements DataStore {
     if (link.team !== null && (!me.team.trim() || link.team !== me.team.trim())) throw new Error('팀 링크는 Org Chart의 내 팀에만 만듭니다')
     const sort_order = Math.max(0, ...this.state.quickLinks.filter((l) => l.team === link.team && this.canSeeQuickLink(l)).map((l) => l.sort_order)) + 1
     const now = new Date().toISOString()
-    this.mutate((s) =>
-      s.quickLinks.push({ id: uid(), user_id: me.id, team: link.team, title: link.title.trim(), description: link.description, url: link.url.trim(), source_link_id: link.source_link_id ?? null, sort_order, created_at: now, updated_at: now }),
-    )
+    const id = uid()
+    this.mutate((s) => {
+      s.quickLinks.push({ id, user_id: me.id, team: link.team, title: link.title.trim(), description: link.description, url: link.url.trim(), source_link_id: link.source_link_id ?? null, sort_order, created_at: now, updated_at: now })
+      if (link.team) this.addNews(s, { kind: 'link', team: link.team, actor_id: me.id, title: link.title.trim(), detail: link.description, ref_id: id })
+    })
+  }
+  async shareQuickLink(id: string) {
+    const me = this.me()
+    const team = me.team.trim()
+    if (!team) throw new Error('조직도에 팀이 있어야 팀 링크로 바꿀 수 있습니다')
+    const l = this.state.quickLinks.find((x) => x.id === id)
+    if (!l || l.user_id !== me.id || l.team !== null) throw new Error('내가 만든 내 링크만 팀 링크로 바꿀 수 있습니다')
+    this.mutate((s) => {
+      const x = s.quickLinks.find((q) => q.id === id)!
+      Object.assign(x, { team, updated_at: new Date().toISOString() })
+      s.quickLinkNotes.push({ id: uid(), link_id: id, user_id: me.id, body: '팀 링크로 전환', created_at: new Date().toISOString() })
+      this.addNews(s, { kind: 'shared', team, actor_id: me.id, title: x.title, detail: x.description, ref_id: id })
+    })
   }
   async updateQuickLink(id: string, patch: { title: string; description: string; url: string }) {
     const l = this.quickLink(id)
@@ -738,6 +787,7 @@ export class LocalStore implements DataStore {
     this.mutate((s) => {
       s.quickLinks = s.quickLinks.filter((x) => x.id !== id)
       s.quickLinkNotes = s.quickLinkNotes.filter((n) => n.link_id !== id)
+      s.teamNews = s.teamNews.filter((n) => !(n.ref_id === id && (n.kind === 'link' || n.kind === 'shared')))
     })
   }
   async listQuickLinkNotes(linkId: string) {
@@ -998,6 +1048,20 @@ export class LocalStore implements DataStore {
     if (!m) throw new Error('only your own merges are undone')
     this.mutate((s) => (s.kanbanMerges.find((x) => x.id === id)!.undone_at = new Date().toISOString()))
   }
+  async listTeamNews(since: string) {
+    const team = this.me().team.trim()
+    return this.state.teamNews
+      .filter((n) => n.created_at >= since && (n.team === null || (!!team && n.team === team)))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((n) => ({ ...n }))
+  }
+  async listNewsReads() {
+    return [...this.state.newsReads]
+  }
+  async markNewsRead(ids: string[]) {
+    const fresh = ids.filter((id) => !this.state.newsReads.includes(id) && this.state.teamNews.some((n) => n.id === id))
+    if (fresh.length) this.mutate((s) => s.newsReads.push(...fresh))
+  }
   async listBoardPosts() {
     return this.state.boardPosts.map((p) => ({ ...p, comment_count: this.state.boardComments.filter((c) => c.post_id === p.id).length }))
   }
@@ -1013,7 +1077,10 @@ export class LocalStore implements DataStore {
       return post.id
     }
     const id = uid()
-    this.mutate((s) => s.boardPosts.push({ id, author_id: DEMO_USER_ID, ...fields, pinned: false, created_at: now, updated_at: now }))
+    this.mutate((s) => {
+      s.boardPosts.push({ id, author_id: DEMO_USER_ID, ...fields, pinned: false, created_at: now, updated_at: now })
+      if (fields.tags.includes(NOTICE_TAG)) this.addNews(s, { kind: 'notice', team: null, actor_id: DEMO_USER_ID, title: fields.title, ref_id: id })
+    })
     return id
   }
   async deleteBoardPost(id: string) {
@@ -1023,6 +1090,7 @@ export class LocalStore implements DataStore {
       s.boardPosts = s.boardPosts.filter((x) => x.id !== id)
       s.boardComments = s.boardComments.filter((c) => c.post_id !== id)
       s.boardReads = s.boardReads.filter((r) => r.post_id !== id)
+      s.teamNews = s.teamNews.filter((n) => !(n.ref_id === id && n.kind === 'notice'))
     })
   }
   async setBoardPin(id: string, pinned: boolean) {
@@ -1102,9 +1170,12 @@ export class LocalStore implements DataStore {
     const problem = requestProblem(r, DEMO_USER_ID)
     if (problem) throw new Error(problem)
     const id = uid()
-    this.mutate((s) =>
-      s.workRequests.unshift({ ...r, task: r.task.trim(), reason: r.reason.trim(), label: r.label.trim(), id, from_id: DEMO_USER_ID, status: 'open', answer: '', answered_at: null, card_id: null, created_at: new Date().toISOString() }),
-    )
+    this.mutate((s) => {
+      s.workRequests.unshift({ ...r, task: r.task.trim(), reason: r.reason.trim(), label: r.label.trim(), id, from_id: DEMO_USER_ID, status: 'open', answer: '', answered_at: null, card_id: null, created_at: new Date().toISOString() })
+      const team = this.teamOf(DEMO_USER_ID)
+      const who = s.profiles.find((p) => p.id === r.to_id)?.name
+      if (team) this.addNews(s, { kind: 'request', team, actor_id: DEMO_USER_ID, title: r.task.trim(), detail: who ? `→ ${who}` : '', ref_id: id })
+    })
     return id
   }
   async answerRequest(id: string, status: 'accepted' | 'scheduled' | 'deferred', answer: string, cardId: string | null) {
@@ -1112,7 +1183,13 @@ export class LocalStore implements DataStore {
     if (!r || r.to_id !== DEMO_USER_ID) throw new Error('only the person asked answers')
     const ok = r.status === 'open' || (r.status === 'deferred' && status !== 'deferred') || (r.status === 'scheduled' && status === 'accepted')
     if (!ok) throw new Error(`this request was already answered (${r.status})`)
-    this.mutate((s) => Object.assign(s.workRequests.find((x) => x.id === id)!, { status, answer: answer.trim(), answered_at: new Date().toISOString(), card_id: cardId ?? r.card_id }))
+    const wasOpen = r.status === 'open'
+    this.mutate((s) => {
+      Object.assign(s.workRequests.find((x) => x.id === id)!, { status, answer: answer.trim(), answered_at: new Date().toISOString(), card_id: cardId ?? r.card_id })
+      const team = this.teamOf(DEMO_USER_ID)
+      const who = s.profiles.find((p) => p.id === r.from_id)?.name
+      if (team && wasOpen && status !== 'deferred') this.addNews(s, { kind: 'answer', team, actor_id: DEMO_USER_ID, title: r.task, detail: `${status === 'accepted' ? '수락' : '일정 잡음'}${who ? ` · ${who}의 요청` : ''}`, ref_id: id })
+    })
   }
   async closeRequest(id: string) {
     const r = this.state.workRequests.find((x) => x.id === id)
@@ -1152,6 +1229,7 @@ export class LocalStore implements DataStore {
     this.mutate((s) => {
       s.kanbanCards.push({ ...card, id, created_at: now, updated_at: now, done_at: card.status === 'done' ? now : null, task_no: s.nextTaskNo++ })
       s.kanbanMoves.push({ id: s.kanbanMoves.length + 1, card_id: id, user_id: card.user_id, from_status: null, to_status: card.status, reason, moved_at: now })
+      this.cardNews(s, s.kanbanCards.at(-1)!, 'start')
     })
     return id
   }
@@ -1164,6 +1242,7 @@ export class LocalStore implements DataStore {
       if (c.status !== to) {
         s.kanbanMoves.push({ id: s.kanbanMoves.length + 1, card_id: c.id, user_id: c.user_id, from_status: c.status, to_status: to, reason, moved_at: now, note: (note ?? '').trim() })
         Object.assign(c, { status: to, updated_at: now, done_at: to === 'done' ? now : null })
+        if (to === 'done' || to === 'donecheck') this.cardNews(s, c, to)
       }
       c.sort_order = sortOrder
     })
@@ -1172,6 +1251,7 @@ export class LocalStore implements DataStore {
     this.mutate((s) => {
       s.kanbanCards = s.kanbanCards.filter((c) => c.id !== id)
       s.kanbanMoves = s.kanbanMoves.filter((m) => m.card_id !== id)
+      s.teamNews = s.teamNews.filter((n) => n.card_id !== id)
     })
   }
   async updateKanbanTask(id: string, task: KanbanTask) {
@@ -1180,6 +1260,7 @@ export class LocalStore implements DataStore {
       if (!c) throw new Error('Card not found')
       if (s.kanbanCards.some((x) => x.id !== id && x.user_id === c.user_id && taskKey(x) === taskKey({ ...task, group_project_id: c.group_project_id }))) throw new Error('This task already has a card')
       Object.assign(c, { label: task.label, work_type_id: task.work_type_id, description: task.description, updated_at: new Date().toISOString() })
+      for (const n of s.teamNews) if (n.card_id === id && n.kind === 'start') Object.assign(n, { title: c.description.trim() || '(내용 없음)', detail: this.cardPlace(c) })
     })
   }
   async taskHasSlots(userId: string, task: KanbanTask) {
