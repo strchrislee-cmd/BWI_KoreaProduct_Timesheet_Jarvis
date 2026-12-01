@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest'
+import { canDeleteComment, canEditPost, canPin, docText, imagePaths, isUnread, postProblem, sanitizeDoc, sortPosts, withImageUrls } from '../src/domain/board'
+
+const p = (content: unknown[]) => ({ type: 'paragraph', content })
+const t = (text: string, marks?: unknown[]) => ({ type: 'text', text, ...(marks ? { marks } : {}) })
+
+describe('게시판 (0027)', () => {
+  it('keeps what the editor makes: bold, italic, size, colour, http(s)/mailto links, pictures as storage paths', () => {
+    const doc = {
+      type: 'doc',
+      content: [
+        p([t('굵게', [{ type: 'bold' }]), t('기울임', [{ type: 'italic' }]), t('크고 빨강', [{ type: 'textStyle', attrs: { fontSize: '18px', color: '#D92D20' } }])]),
+        p([t('링크', [{ type: 'link', attrs: { href: 'https://example.com/a?b=1', target: '_blank' } }])]),
+        { type: 'image', attrs: { path: 'u-1/abc-123.webp', src: 'blob:http://x/1' } },
+      ],
+    }
+    const clean = sanitizeDoc(doc)
+    expect(clean.content?.[0].content?.[2].marks).toEqual([{ type: 'textStyle', attrs: { color: '#D92D20', fontSize: '18px' } }])
+    expect(clean.content?.[1].content?.[0].marks).toEqual([{ type: 'link', attrs: { href: 'https://example.com/a?b=1' } }])
+    expect(clean.content?.[2]).toEqual({ type: 'image', attrs: { path: 'u-1/abc-123.webp' } }) // the blob link is not saved
+  })
+
+  it('drops what could run code or load other things: javascript links, odd styles, outside pictures, unknown nodes', () => {
+    const doc = {
+      type: 'doc',
+      content: [
+        p([t('x', [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }]), t('y', [{ type: 'textStyle', attrs: { color: 'red; background:url(x)', fontSize: '999px' } }])]),
+        { type: 'image', attrs: { src: 'https://evil.example/p.png' } },
+        { type: 'image', attrs: { path: '../../etc/passwd' } },
+        { type: 'iframe', attrs: { src: 'https://evil.example' } },
+        { type: 'heading', attrs: { level: 9 }, content: [t('제목')] },
+      ],
+    }
+    const clean = sanitizeDoc(doc)
+    expect(clean.content).toEqual([p([t('x'), t('y')]), { type: 'heading', attrs: { level: 2 }, content: [t('제목')] }])
+    expect(sanitizeDoc({ type: 'script' })).toEqual({ type: 'doc', content: [] })
+    expect(sanitizeDoc(null)).toEqual({ type: 'doc', content: [] })
+  })
+
+  it('plain text for the list, picture paths, and the document with picture links to show', () => {
+    const doc = { type: 'doc', content: [p([t('첫 줄')]), { type: 'image', attrs: { path: 'u-1/a-1.webp' } }, { type: 'bulletList', content: [{ type: 'listItem', content: [p([t('항목')])] }] }] }
+    expect(docText(doc)).toBe('첫 줄\n[사진]\n항목')
+    expect(imagePaths(doc)).toEqual(['u-1/a-1.webp'])
+    expect(withImageUrls(doc, { 'u-1/a-1.webp': 'https://signed/1' }).content?.[1]).toEqual({ type: 'image', attrs: { path: 'u-1/a-1.webp', src: 'https://signed/1' } })
+    expect(withImageUrls(doc, {}).content?.map((n) => n.type)).toEqual(['paragraph', 'bulletList']) // no link yet: not shown
+  })
+
+  it('a post needs a title and one to three known tags', () => {
+    expect(postProblem({ title: ' ', tags: ['일반'], text: '' })).toBe('제목을 입력하세요.')
+    expect(postProblem({ title: '공지', tags: [], text: '' })).toBe('태그를 하나 이상 고르세요.')
+    expect(postProblem({ title: '공지', tags: ['자유'], text: '' })).toBe('없는 태그입니다.')
+    expect(postProblem({ title: '공지', tags: ['공지사항', '업데이트 히스토리'], text: 'x' })).toBeNull()
+  })
+
+  it('pinned first then newest; unread = not mine and not opened; who edits, pins and deletes comments', () => {
+    const posts = [
+      { id: 'a', pinned: false, created_at: '2026-12-01T03:00:00Z', author_id: 'me' },
+      { id: 'b', pinned: true, created_at: '2026-11-20T03:00:00Z', author_id: 'x' },
+      { id: 'c', pinned: false, created_at: '2026-12-01T05:00:00Z', author_id: 'x' },
+    ]
+    expect(sortPosts(posts).map((x) => x.id)).toEqual(['b', 'c', 'a'])
+    expect(posts.filter((x) => isUnread(x, new Set(['b']), 'me')).map((x) => x.id)).toEqual(['c'])
+    const me = { id: 'me', role: 'l1' as const }
+    expect([canEditPost({ author_id: 'me' }, me), canEditPost({ author_id: 'x' }, me), canEditPost({ author_id: 'x' }, { id: 'a', role: 'admin' })]).toEqual([true, false, true])
+    expect([canPin({ role: 'l3' }), canPin({ role: 'admin' }), canPin({ role: 'l2' })]).toEqual([true, true, false])
+    expect([canDeleteComment({ author_id: 'me' }, me), canDeleteComment({ author_id: 'x' }, me)]).toEqual([true, false])
+  })
+})

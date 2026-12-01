@@ -793,8 +793,8 @@ export function ProjectsPage() {
                         </td>
                         {showActions && (
                           <td className="text-right">
-                            {p.system_key ? (
-                              <span className="whitespace-nowrap text-xs text-muted" title="기본 항목은 삭제할 수 없습니다">기본 항목</span>
+                            {p.system_key && !canDeleteProject(p, user, people) ? (
+                              <span className="whitespace-nowrap text-xs text-muted" title="기본 항목은 admin만 삭제합니다">기본 항목</span>
                             ) : !canDeleteProject(p, user, people) ? (
                               <span className="text-xs text-muted" title={scope === 'all' ? '전체 프로젝트는 admin만 삭제합니다' : '다른 조직의 프로젝트'}>
                                 <Lock size={13} aria-label="삭제 불가" />
@@ -1002,6 +1002,11 @@ export function ProjectsPage() {
             <li>
               <strong className="text-ink">삭제 이력</strong>에 누가 언제 지웠는지 남고, 숨긴 항목 보기에서 되돌릴 수 있습니다.
             </li>
+            {confirmDelete.system_key && (
+              <li data-testid="builtin-delete-note">
+                <strong className="text-ink">기본 항목</strong>입니다. 모두의 Daily Log 드롭다운에서 빠지고, 그 이름을 적으면 매핑되지 않은 글로 남습니다.
+              </li>
+            )}
           </ul>
           <div className="mt-5 flex justify-end gap-2">
             <Button variant="outline" onClick={() => setConfirmDelete(null)}>

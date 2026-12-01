@@ -1,4 +1,4 @@
-import { ChevronDown, GripVertical, MoreHorizontal, Plus } from 'lucide-react'
+import { ChevronDown, CornerDownLeft, GripVertical, MoreHorizontal, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type ClipboardEvent, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { ColorMenu } from '../../../components/ColorMenu'
 import { cx } from '../../../components/ui'
@@ -19,6 +19,8 @@ import {
   applyTemplate,
   buildChanges,
   cellText,
+  continueChanges,
+  continueSources,
   effectiveSlot,
   inRange,
   isLunchDefault,
@@ -164,7 +166,10 @@ export function DailyGrid({
   const popRef = useRef<HTMLDivElement>(null)
   const cellRefs = useRef(new Map<string, HTMLDivElement>())
   const size = live ?? layout
-  const gridColumns = `${GUTTER}px ${size.timeWidth}px ${size.categoryWidth}px ${size.midWidth}px minmax(140px, 1fr) minmax(160px, 1.4fr)`
+  // + column · Time · Project · Type · Task · Content · ↵ column (2026-12-01)
+  const gridColumns = `${GUTTER}px ${size.timeWidth}px ${size.categoryWidth}px ${size.midWidth}px minmax(140px, 1fr) minmax(160px, 1.4fr) ${GUTTER}px`
+  /** ↵: for each empty row, the saved row above it to continue */
+  const sources = readOnly ? new Map<number, TimeSlot>() : continueSources(rows, ctx)
 
   // Selection is stored by slot index so it survives rows being added (e.g. pasting past 16:30).
   const pos = (i: number) => {
@@ -634,6 +639,8 @@ export function DailyGrid({
               )}
             </div>
           ))}
+          {/* the ↵ column */}
+          <div aria-hidden className="border-l border-dashed border-black/10" />
         </div>
 
         {rows.map((i, r) => {
@@ -731,6 +738,27 @@ export function DailyGrid({
                   </div>
                 )
               })}
+              <div className="flex items-center justify-center border-l border-dashed border-black/10" style={rowStyle} data-row-continue>
+                {sources.has(i) && (
+                  <button
+                    aria-label={`Continue ${slotToTime(sources.get(i)!.slot_index)} in ${slotToTime(i)}`}
+                    title={`위 ${slotToTime(sources.get(i)!.slot_index)}의 내용(${[cellText(sources.get(i), 'category', ctx.byId), cellText(sources.get(i), 'task', ctx.byId)].filter(Boolean).join(' · ')}) 이어서 기록`}
+                    className="relative z-[2] flex h-5 w-5 items-center justify-center rounded-chip text-muted opacity-40 hover:bg-white hover:text-primary group-hover/row:opacity-100"
+                    onMouseDown={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                    }}
+                    onClick={() => {
+                      const from = sources.get(i)!
+                      const changes = continueChanges(rows, ctx, i, from)
+                      onChange(changes)
+                      setStatus(`${slotToTime(from.slot_index)} 내용을 ${changes.length === 1 ? slotToTime(i) : `${slotToTime(changes[0].index)}–${slotToTime(i)} (${changes.length}칸)`}에 이어서 기록했습니다.`)
+                    }}
+                  >
+                    <CornerDownLeft size={14} />
+                  </button>
+                )}
+              </div>
               {isNow && (
                 // starts after the Time column (whose label turns red) and runs under the cell text
                 <div
@@ -740,7 +768,9 @@ export function DailyGrid({
                   style={{ top: `${now!.frac * 100}%`, left: GUTTER + size.timeWidth }}
                 >
                   <span className="absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-now" />
-                  <span className="absolute -top-[9px] right-1 rounded-chip bg-now px-1.5 font-mono text-[10px] font-bold leading-4 text-white">{now!.time}</span>
+                  <span className="absolute -top-[9px] rounded-chip bg-now px-1.5 font-mono text-[10px] font-bold leading-4 text-white" style={{ right: GUTTER + 4 }}>
+                    {now!.time}
+                  </span>
                 </div>
               )}
             </div>

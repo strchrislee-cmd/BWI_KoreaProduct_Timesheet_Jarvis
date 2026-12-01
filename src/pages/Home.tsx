@@ -23,6 +23,7 @@ import { CardDetail } from './timesheets/CardDetail'
 import { LEAVE_LABEL } from './timesheets/Leave'
 import { displayName } from './timesheets/projectUi'
 import { useColorPrefs } from './timesheets/useColorPrefs'
+import { NoticesWidget } from './board/NoticesWidget'
 import { QuickLinksWidget } from './QuickLinksWidget'
 
 /** a teammate with no Daily Log record for this long is shown faded (as on the Kanban board) */
@@ -143,6 +144,8 @@ export function Home() {
       <WorkLogWidget d={d} today={today} onChanged={data.reload} />
     ) : type === 'quicklinks' ? (
       <QuickLinksWidget projects={d.projects} profiles={d.profiles} />
+    ) : type === 'notices' ? (
+      <NoticesWidget />
     ) : (
       <LeaveWidget d={d} today={today} />
     )
@@ -152,6 +155,7 @@ export function Home() {
     worklog: { to: `/work/kanban?date=${today}`, label: 'Daily Kanban' },
     leave: { to: `/team/leave?date=${today}`, label: 'Leave' },
     quicklinks: { to: `/projects?date=${today}`, label: 'Project hub' },
+    notices: { to: `/board?tag=${encodeURIComponent('공지사항')}`, label: '게시판' },
   }
   const missing = missingWidgets(list)
 

@@ -1,10 +1,11 @@
-import { BookOpen, Clock, FolderKanban, House, LogOut, Settings, Shield, Users } from 'lucide-react'
+import { BookOpen, Clock, FolderKanban, House, LogOut, Megaphone, Settings, Shield, Users } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { useStore, useUser } from '../data/StoreContext'
 import { roleLabel } from '../domain/roles'
 import { useT } from '../lib/i18n'
 import { useAutoHide } from '../lib/useAutoHide'
+import { useBoardUnread } from '../lib/boardUnread'
 import { cx } from './ui'
 
 /** icon box size at rest (px); hovered icons grow in the layout, so neighbours move aside */
@@ -17,6 +18,8 @@ interface DockItem {
   label: string
   /** the god's name under the label */
   sub: string
+  /** a red count on the icon (게시판: unread posts) */
+  badge?: number
 }
 
 /**
@@ -30,6 +33,7 @@ export function Dock() {
   const tr = useT()
   const { pathname } = useLocation()
   const [hovered, setHovered] = useState<number | null>(null)
+  const unread = useBoardUnread()
   // shown for a moment on load, so it is clear where the menu went
   const { shown, bind } = useAutoHide('bottom', { initiallyShown: true, onLeaveWindow: () => setHovered(null) })
 
@@ -39,6 +43,7 @@ export function Dock() {
     { to: '/work', icon: <Clock size={24} />, label: tr('Work log'), sub: 'Chronos' },
     { to: '/team', icon: <Users size={24} />, label: tr('Team (menu)'), sub: 'Hermes' },
     { to: '/projects', icon: <FolderKanban size={24} />, label: tr('Projects'), sub: 'Prometheus' },
+    { to: '/board', icon: <Megaphone size={24} />, label: '게시판', sub: 'Iris', badge: unread },
     { to: '/settings', icon: <Settings size={24} />, label: tr('Settings'), sub: 'Hephaestus' },
     ...(user.role === 'admin' ? [{ to: '/admin', icon: <Shield size={24} />, label: tr('Admin'), sub: 'Zeus' }] : []),
     { to: '/help', icon: <BookOpen size={24} />, label: tr('Help'), sub: 'Athena' },
@@ -99,7 +104,7 @@ export function Dock() {
                   the layout, so the neighbours move aside instead of being covered */}
               <span
                 className={cx(
-                  'flex items-center justify-center rounded-[14px] shadow-sm transition-all duration-150 ease-out',
+                  'relative flex items-center justify-center rounded-[14px] shadow-sm transition-all duration-150 ease-out',
                   active ? 'bg-primary text-white' : 'bg-white/80 text-ink',
                 )}
                 style={{ width: size, height: size, marginTop: ICON - size }}
@@ -108,6 +113,11 @@ export function Dock() {
                 <span className="transition-transform duration-150 ease-out" style={{ transform: `scale(${scale(i)})` }}>
                   {it.icon}
                 </span>
+                {!!it.badge && (
+                  <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-[#D92D20] px-1 text-center text-[10px] font-bold leading-[18px] text-white" data-testid="dock-badge" aria-label={`안 읽은 글 ${it.badge}개`}>
+                    {it.badge > 99 ? '99+' : it.badge}
+                  </span>
+                )}
               </span>
               <span className={cx('mt-1 h-1 w-1 rounded-full', active ? 'bg-primary' : 'bg-transparent')} />
             </NavLink>

@@ -7,6 +7,9 @@ import { applyFont } from '../lib/fonts'
 import { PANEL_OPACITY_DEFAULT, applyPanelOpacity } from '../lib/panelOpacity'
 import { FlowCanvas } from './FlowCanvas'
 
+/** the background flows again this long after the last scroll */
+const SCROLL_IDLE_MS = 200
+
 export const BACKGROUND_CHANGED = 'timecrumbs:background'
 
 interface Photo {
@@ -44,6 +47,8 @@ export function BackgroundLayer() {
   const [photo, setPhoto] = useState<Photo | null>(null)
   const [tick, setTick] = useState(0)
   const [hidden, setHidden] = useState(() => typeof document !== 'undefined' && document.hidden)
+  /** scrolling now (any scroll area): the flowing background holds still, so the blurred panels need not be redrawn twice per frame (2026-12-01) */
+  const [scrolling, setScrolling] = useState(false)
 
   useEffect(() => {
     const h = () => setTick((t) => t + 1)
@@ -53,6 +58,21 @@ export function BackgroundLayer() {
     return () => {
       window.removeEventListener(BACKGROUND_CHANGED, h)
       document.removeEventListener('visibilitychange', v)
+    }
+  }, [])
+
+  useEffect(() => {
+    let t = 0
+    const onScroll = () => {
+      setScrolling(true)
+      window.clearTimeout(t)
+      t = window.setTimeout(() => setScrolling(false), SCROLL_IDLE_MS)
+    }
+    // scroll events do not bubble: listen in the capture phase to hear every scroll area
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    return () => {
+      document.removeEventListener('scroll', onScroll, { capture: true })
+      window.clearTimeout(t)
     }
   }, [])
 
@@ -106,7 +126,7 @@ export function BackgroundLayer() {
           seed={prefs.background.seed ?? todayLocal()}
           speed={prefs.background.speed}
           animate={!user || prefs.background.animate}
-          paused={hidden}
+          paused={hidden || scrolling}
           scale={0.4}
         />
       )}

@@ -1,7 +1,8 @@
-import { BookOpen, Clock, FolderKanban, House, LogOut, MoreHorizontal, Settings, Shield, Users } from 'lucide-react'
+import { BookOpen, Clock, FolderKanban, House, LogOut, Megaphone, MoreHorizontal, Settings, Shield, Users } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useStore, useUser } from '../data/StoreContext'
+import { useBoardUnread } from '../lib/boardUnread'
 import { useT } from '../lib/i18n'
 import { BackgroundLayer } from './BackgroundLayer'
 import { Dock } from './Dock'
@@ -11,11 +12,12 @@ import { cx } from './ui'
 
 const TAB = 'flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-control py-1.5 text-[11px] font-semibold transition-colors'
 
-/** Phones: a tab bar at the bottom — 홈 · Work log · 팀 · 프로젝트 · 더보기 (설정 · 관리 · 도움말). */
+/** Phones: a tab bar at the bottom — 홈 · Work log · 팀 · 프로젝트 · 더보기 (게시판 · 설정 · 관리 · 도움말). */
 function MobileTabBar({ isAdmin }: { isAdmin: boolean }) {
   const tr = useT()
   const { pathname } = useLocation()
   const [more, setMore] = useState(false)
+  const unread = useBoardUnread()
   useEffect(() => setMore(false), [pathname])
   const items = [
     { to: '/', end: true, icon: <House size={20} />, label: tr('Home') },
@@ -23,7 +25,8 @@ function MobileTabBar({ isAdmin }: { isAdmin: boolean }) {
     { to: '/team', icon: <Users size={20} />, label: tr('Team (menu)') },
     { to: '/projects', icon: <FolderKanban size={20} />, label: tr('Projects') },
   ]
-  const moreItems = [
+  const moreItems: { to: string; icon: ReactNode; label: string; badge?: number }[] = [
+    { to: '/board', icon: <Megaphone size={18} />, label: '게시판', badge: unread },
     { to: '/settings', icon: <Settings size={18} />, label: tr('Settings') },
     ...(isAdmin ? [{ to: '/admin', icon: <Shield size={18} />, label: tr('Admin') }] : []),
     { to: '/help', icon: <BookOpen size={18} />, label: tr('Help') },
@@ -47,7 +50,10 @@ function MobileTabBar({ isAdmin }: { isAdmin: boolean }) {
         </NavLink>
       ))}
       <button type="button" aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((m) => !m)} className={cx(TAB, inMore || more ? 'bg-primary text-white' : 'text-ink')}>
-        <MoreHorizontal size={20} />
+        <span className="relative">
+          <MoreHorizontal size={20} />
+          {unread > 0 && <span aria-hidden className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-[#D92D20]" />}
+        </span>
         {tr('More')}
       </button>
       {more && (
@@ -63,6 +69,7 @@ function MobileTabBar({ isAdmin }: { isAdmin: boolean }) {
               >
                 {i.icon}
                 {i.label}
+                {!!i.badge && <span className="ml-auto rounded-full bg-[#D92D20] px-1.5 text-[10px] font-bold text-white">{i.badge}</span>}
               </NavLink>
             ))}
           </div>

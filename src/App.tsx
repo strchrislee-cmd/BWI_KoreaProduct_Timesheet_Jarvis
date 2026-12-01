@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { Shell } from './components/Shell'
 import { Loading } from './components/ui'
@@ -24,6 +24,12 @@ import { WeeklyPlanPage } from './pages/timesheets/WeeklyPlan'
 import { takeLinkSignIn } from './lib/authLink'
 import { legacyPath } from './lib/menuPaths'
 import { GROUP_TIMESHEET } from './lib/features'
+
+// 게시판 (2026-12-01): its editor is loaded only when the board is opened
+const BoardList = lazy(() => import('./pages/board/BoardPages').then((m) => ({ default: m.BoardList })))
+const BoardPostPage = lazy(() => import('./pages/board/BoardPages').then((m) => ({ default: m.BoardPostPage })))
+const BoardEditPage = lazy(() => import('./pages/board/BoardPages').then((m) => ({ default: m.BoardEditPage })))
+const board = (page: React.ReactNode) => <Suspense fallback={<Loading />}>{page}</Suspense>
 
 /** old /timesheets/… addresses → the same screen in its menu group (date and other settings kept) */
 function LegacyTimesheets() {
@@ -82,6 +88,10 @@ export function App() {
           <Route path="mapping" element={<ProjectsPage />} />
           <Route path=":projectId" element={<ProjectPage />} />
         </Route>
+        <Route path="board" element={board(<BoardList />)} />
+        <Route path="board/new" element={board(<BoardEditPage />)} />
+        <Route path="board/:id" element={board(<BoardPostPage />)} />
+        <Route path="board/:id/edit" element={board(<BoardEditPage />)} />
         <Route path="timesheets/*" element={<LegacyTimesheets />} />
         <Route path="settings" element={<Settings />} />
         <Route path="help" element={<Help />} />

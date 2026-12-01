@@ -4,6 +4,8 @@ import {
   applyText,
   buildChanges,
   cellText,
+  continueChanges,
+  continueSources,
   effectiveSlot,
   isLunchDefault,
   parseClipboard,
@@ -199,5 +201,28 @@ it('templates set category and task together', () => {
     description: 'INT | Daily_Scrum',
     details: '메모', // a template keeps what was written in 업무내용
     focus: 2,
+  })
+})
+
+describe('↵ continue the half hour above (2026-12-01)', () => {
+  const work = (i: number, extra: Partial<TimeSlot> = {}) => ({ ...slot(D, i), group_project_id: 'wl', label: '', work_type_id: 'w-new', description: '펌웨어 개발', details: '검증', ...extra })
+  const rows = [18, 19, 20, 21, 22, 23, 24, 25, 26, 27]
+
+  it('every empty row (not lunch) gets the nearest saved row above it', () => {
+    const c = ctx([work(20), work(22, { description: '회의 준비' })])
+    const src = continueSources(rows, c)
+    expect([...src.keys()]).toEqual([21, 23, 26, 27]) // 18–19: nothing above; 24–25: lunch
+    expect(src.get(21)?.slot_index).toBe(20)
+    expect(src.get(23)?.description).toBe('회의 준비')
+    expect(src.get(26)?.slot_index).toBe(22) // across lunch
+    expect(continueSources(rows, ctx([])).size).toBe(0)
+  })
+
+  it('↵ copies Project · Type · Task · Content into the row and the empty rows between (lunch stays lunch)', () => {
+    const c = ctx([work(22)])
+    const changes = continueChanges(rows, c, 26, c.saved.get(22)!)
+    expect(changes.map((x) => x.index)).toEqual([23, 26])
+    expect(changes[1].slot).toMatchObject({ slot_index: 26, kind: 'work', group_project_id: 'wl', work_type_id: 'w-new', description: '펌웨어 개발', details: '검증' })
+    expect(continueChanges(rows, c, 23, c.saved.get(22)!).map((x) => x.index)).toEqual([23])
   })
 })

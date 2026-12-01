@@ -1,0 +1,139 @@
+{
+  "id": "continue-builtins",
+  "title": "30-min Log ↵ 이어서 기록 · 관리자의 기본 항목 삭제",
+  "suite": "tests/e2e/continue.e2e.cjs",
+  "request": "(1) 30-min Log 오른쪽 칸에 엔터 모양 버튼 — 누르면 이전 30분 내용이 그대로 이어지게, 왼쪽 Quick add(+)와 같은 형식으로. (2) admin 계정에서는 \"기본 항목\"도 삭제할 수 있게. (결정) 모든 기본 항목(휴가 포함), 삭제 = 숨김 + 되돌리기 + 삭제 이력, 수정은 지금처럼.",
+  "criteria": [
+    "빈 줄(점심 아님)의 오른쪽 끝에 ↵ 버튼 — 왼쪽 + 버튼처럼 흐리게 보이다가 줄에 마우스를 올리면 진하게. 위에 적은 줄이 없으면 없음.",
+    "↵를 누르면 바로 위에 적은 줄의 Project · Type · Task · Content가 그 줄에 그대로. 사이에 빈 줄이 있으면 그 줄들도 함께(점심은 그대로).",
+    "현재 시각 표시가 ↵ 버튼을 가리지 않음.",
+    "admin: 기본 항목 줄에도 삭제 버튼, 확인 창에 기본 항목 안내, 삭제하면 숨김 · 되돌리기 가능. L1에게는 지금처럼 \"기본 항목\"."
+  ],
+  "date": "2026-12-01",
+  "commit": "9e4ac11 + 커밋 전 변경",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×900, 가짜 시계(2026-11-27 11:40), 데모 모드, 가상의 업무 이름"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "↵는 위에 적은 줄이 있는 빈 줄에만 (적은 줄 · 점심 · 첫 기록 위에는 없음)",
+      "expected": "20 · 23(11:30) 줄에 ↵, 17 · 19 · 22(적은 줄) · 24(점심)에는 없음",
+      "actual": "{\"r17\":0,\"r19\":0,\"r20\":1,\"r23\":1,\"lunch\":0,\"filled\":0}",
+      "how": "row[data-slot] 안의 Continue 버튼 수",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 2,
+      "name": "현재 시각 표시가 ↵ 버튼을 가리지 않음",
+      "expected": "겹치지 않음",
+      "actual": "겹치지 않음",
+      "how": "now-line 시각 표시와 ↵ 버튼의 가로 위치",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 3,
+      "name": "↵: 위 30분(11:00)의 Project · Type · Task · Content가 11:30에 그대로",
+      "expected": "11:30 = '회의… · 회의-INT · 고객 회의 · 사양 확인' (저장됨)",
+      "actual": "회의(개발, 품질, Gemba walk, etc..) · 회의-INT · 고객 회의 · 사양 확인 · 저장 고객 회의/사양 확인",
+      "how": "data-cell 글자 + localStorage slots",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 4,
+      "name": "사이의 빈 줄도 함께: 10:30의 ↵ → 10:00 · 10:30 모두 09:30 내용",
+      "expected": "10:00 '주간 회의', 10:30 '주간 회의'",
+      "actual": "10:00 '주간 회의', 10:30 '주간 회의'",
+      "how": "localStorage slots 20 · 21",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 5,
+      "name": "admin: 기본 항목에도 삭제 버튼, 확인 창에 기본 항목 안내",
+      "expected": "'회의…' 줄 Remove 버튼 → 확인 창에 '기본 항목입니다…'",
+      "actual": "기본 항목입니다. 모두의 Daily Log 드롭다운에서 빠지고, 그 이름을 적으면 매핑되지",
+      "how": "Remove 버튼 · builtin-delete-note",
+      "pass": true,
+      "shot": 3
+    },
+    {
+      "n": 6,
+      "name": "삭제하면 숨김, 되돌리기로 다시",
+      "expected": "숨김 true → 되돌린 뒤 false",
+      "actual": "숨김 true → 되돌린 뒤 false",
+      "how": "localStorage projects.hidden",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 7,
+      "name": "L1에게는 지금처럼 \"기본 항목\" (삭제 버튼 없음)",
+      "expected": "Remove 0개, '기본 항목' 표시",
+      "actual": "Remove 0 · 표시 'MTG'",
+      "how": "데모 레벨 L1",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 8,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "11:30(지금) 빈 줄 오른쪽 끝의 ↵ — 왼쪽 + 처럼 줄에 마우스를 올리면 진하게",
+      "marks": [
+        {
+          "n": 1,
+          "label": "↵"
+        },
+        {
+          "n": 2,
+          "label": "현재 시각"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "↵를 누른 뒤: 11:30에 11:00 내용이 그대로",
+      "marks": [
+        {
+          "n": 3,
+          "label": "이어서 기록"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "file": "shot-03.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "admin이 기본 항목(회의) 삭제: 확인 창의 기본 항목 안내",
+      "marks": [
+        {
+          "n": 5,
+          "label": "기본 항목 안내"
+        }
+      ]
+    }
+  ],
+  "passed": 8,
+  "total": 8
+}

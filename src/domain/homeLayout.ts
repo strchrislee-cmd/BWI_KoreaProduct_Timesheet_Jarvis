@@ -1,7 +1,7 @@
 // Home widgets (2026-11-29): a bento grid like the first Home design. Each person chooses which
 // widgets show, in which order and how big (columns × rows); saved in profiles.preferences.home.
 
-export type WidgetType = 'today' | 'team' | 'worklog' | 'leave' | 'quicklinks'
+export type WidgetType = 'today' | 'team' | 'worklog' | 'leave' | 'quicklinks' | 'notices'
 
 export interface WidgetPlace {
   type: WidgetType
@@ -20,16 +20,17 @@ export const WIDGETS: Record<WidgetType, { title: string; desc: string; w: numbe
   worklog: { title: '업무 기록', desc: '기간 안에 오래 걸린 일부터 (n일째)', w: 2, h: 2 },
   leave: { title: '휴가', desc: '나와 Leave에서 체크한 팀원의 앞으로 2주 휴가', w: 2, h: 1 },
   quicklinks: { title: '퀵링크', desc: '자주 여는 주소를 카드로 — 내 링크와 팀 링크(같은 팀)', w: 2, h: 2 },
+  notices: { title: '최근 공지', desc: '게시판 공지사항 최근 글 (안 읽은 글 N)', w: 2, h: 1 },
 }
 
 export const WIDGET_TYPES = Object.keys(WIDGETS) as WidgetType[]
 
-export const DEFAULT_HOME: WidgetPlace[] = (['today', 'team', 'worklog', 'leave', 'quicklinks'] as const).map((type) => ({ type, w: WIDGETS[type].w, h: WIDGETS[type].h }))
+export const DEFAULT_HOME: WidgetPlace[] = (['today', 'team', 'worklog', 'leave', 'quicklinks', 'notices'] as const).map((type) => ({ type, w: WIDGETS[type].w, h: WIDGETS[type].h }))
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(v)))
 const isType = (v: unknown): v is WidgetType => typeof v === 'string' && v in WIDGETS
 
-/** the saved layout; nothing saved yet → the default five (an empty list stays empty) */
+/** the saved layout; nothing saved yet → the default six (an empty list stays empty) */
 export function readHome(raw: unknown): WidgetPlace[] {
   if (!Array.isArray(raw)) return DEFAULT_HOME.map((x) => ({ ...x }))
   const out: WidgetPlace[] = []

@@ -80,10 +80,10 @@ export function canEditProject(p: Scoped, me: Person, profiles: Person[]): boole
   return me.role === 'l3' || canManageProject(p, me, profiles) || (scopeOf(p) !== 'all' && p.created_by === me.id)
 }
 
-/** Delete (hide) and restore it: admins; L3s the projects of their own organisation that are not everyone's. Built-in rows never. */
+/** Delete (hide) and restore it: admins any (built-in rows too, 0026); L3s the projects of their own organisation that are not everyone's. */
 export function canDeleteProject(p: Scoped & Pick<GroupProject, 'system_key'>, me: Person, profiles: Person[]): boolean {
-  if (p.system_key) return false
   if (me.role === 'admin') return true
+  if (p.system_key) return false
   if (me.role !== 'l3' || scopeOf(p) === 'all') return false
   return isAtOrBelow(profiles, p.scope_owner, me.id) || isAtOrBelow(profiles, p.created_by, me.id)
 }

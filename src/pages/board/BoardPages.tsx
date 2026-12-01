@@ -1,0 +1,314 @@
+import type { Editor } from '@tiptap/react'
+import { MessageSquare, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Button, Card, ErrorNote, Loading, Modal, cx } from '../../components/ui'
+import { PageTitle } from '../../components/Shell'
+import { useStore, useUser } from '../../data/StoreContext'
+import {
+  BOARD_TAGS,
+  canDeleteComment,
+  canEditPost,
+  canPin,
+  docText,
+  isUnread,
+  postProblem,
+  sanitizeDoc,
+  sortPosts,
+  type BoardPost,
+  type BoardTag,
+} from '../../domain/board'
+import { boardChanged } from '../../lib/boardUnread'
+import { useAsync } from '../../lib/hooks'
+import { RichEditor, RichView, useEditableDoc } from './RichEditor'
+
+const TAG_STYLE: Record<BoardTag, string> = {
+  공지사항: 'bg-[#FDE2E1] text-[#9A1B14]',
+  '업데이트 히스토리': 'bg-[#DCEBFB] text-[#134E8A]',
+  일반: 'bg-black/[0.06] text-ink',
+}
+export function TagChip({ tag }: { tag: BoardTag }) {
+  return <span className={cx('rounded-chip px-1.5 py-0.5 text-[11px] font-semibold', TAG_STYLE[tag])}>{tag}</span>
+}
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+
+function useBoard() {
+  const { store } = useStore()
+  const q = useAsync(() => Promise.all([store.listBoardPosts(), store.listBoardReads(), store.listProfiles()]), [store])
+  const [posts, reads, people] = q.data ?? [[], [], []]
+  return { q, posts, read: new Set(reads), nameOf: (id: string) => people.find((p) => p.id === id)?.name ?? '(알 수 없음)' }
+}
+
+/** 게시판: tabs by tag (전체 · 공지사항 · 업데이트 히스토리 · 일반), pinned first, unread marked N */
+export function BoardList() {
+  const user = useUser()
+  const [params, setParams] = useSearchParams()
+  const tag = (BOARD_TAGS as readonly string[]).includes(params.get('tag') ?? '') ? (params.get('tag') as BoardTag) : null
+  const { q, posts, read, nameOf } = useBoard()
+  const shown = sortPosts(posts.filter((p) => !tag || p.tags.includes(tag)))
+  const unreadIn = (t: BoardTag | null) => posts.filter((p) => (!t || p.tags.includes(t)) && isUnread(p, read, user.id)).length
+  const tab = (t: BoardTag | null, label: string) => (
+    <button
+      key={label}
+      type="button"
+      role="tab"
+      aria-selected={tag === t}
+      className={cx('rounded-chip px-3 py-1 text-sm font-semibold', tag === t ? 'bg-primary text-white' : 'text-muted hover:bg-white/70')}
+      onClick={() => setParams(t ? { tag: t } : {})}
+    >
+      {label}
+      {unreadIn(t) > 0 && <span className="ml-1 rounded-full bg-[#D92D20] px-1.5 text-[10px] font-bold text-white">{unreadIn(t)}</span>}
+    </button>
+  )
+  return (
+    <div>
+      <PageTitle
+        actions={
+          <Link to={`/board/new${tag ? `?tag=${encodeURIComponent(tag)}` : ''}`} className="rounded-control bg-primary px-3 py-2 text-sm font-semibold text-white">
+            <Pencil size={14} className="mr-1 inline" />
+            글쓰기
+          </Link>
+        }
+      >
+        게시판
+      </PageTitle>
+      <Card>
+        <div role="tablist" aria-label="태그" className="mb-3 flex flex-wrap gap-1">
+          {tab(null, '전체')}
+          {BOARD_TAGS.map((t) => tab(t, t))}
+        </div>
+        <ErrorNote error={q.error} />
+        {!q.data ? (
+          <Loading />
+        ) : shown.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted">아직 글이 없습니다.</p>
+        ) : (
+          <ul className="divide-y divide-dashed divide-black/10" aria-label="글 목록">
+            {shown.map((p) => (
+              <li key={p.id} data-testid="board-row" data-title={p.title} data-unread={isUnread(p, read, user.id) || undefined}>
+                <Link to={`/board/${p.id}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 py-2.5 hover:bg-white/60">
+                  {p.pinned && <Pin size={14} className="shrink-0 text-[#D92D20]" aria-label="상단 고정" />}
+                  {p.tags.map((t) => (
+                    <TagChip key={t} tag={t} />
+                  ))}
+                  <span className={cx('min-w-0 flex-1 truncate', isUnread(p, read, user.id) ? 'font-bold' : 'font-medium')}>{p.title}</span>
+                  {isUnread(p, read, user.id) && <span className="rounded-full bg-[#D92D20] px-1.5 text-[10px] font-bold text-white">N</span>}
+                  {p.comment_count > 0 && (
+                    <span className="inline-flex items-center gap-0.5 text-xs text-muted">
+                      <MessageSquare size={12} />
+                      {p.comment_count}
+                    </span>
+                  )}
+                  <span className="w-28 shrink-0 truncate text-right text-xs text-muted">{nameOf(p.author_id)}</span>
+                  <span className="w-24 shrink-0 text-right font-mono text-xs text-muted">{p.created_at.slice(0, 10)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+/** one post: body, pin / edit / delete, comments; opening it marks it read */
+export function BoardPostPage() {
+  const { id = '' } = useParams()
+  const { store } = useStore()
+  const user = useUser()
+  const navigate = useNavigate()
+  const { q, posts, read, nameOf } = useBoard()
+  const comments = useAsync(() => store.listBoardComments(id), [store, id])
+  const [comment, setComment] = useState('')
+  const [error, setError] = useState<Error | null>(null)
+  const [confirm, setConfirm] = useState(false)
+  const post = posts.find((p) => p.id === id)
+  const [marked, setMarked] = useState(false)
+  if (post && !marked && isUnread(post, read, user.id)) {
+    setMarked(true)
+    void store.markBoardRead(post.id).then(boardChanged)
+  }
+  async function run(f: () => Promise<unknown>) {
+    try {
+      setError(null)
+      await f()
+    } catch (e) {
+      setError(e as Error)
+    }
+  }
+  if (!q.data) return <Loading />
+  if (!post)
+    return (
+      <Card>
+        글을 찾을 수 없습니다. <Link to="/board">게시판으로</Link>
+      </Card>
+    )
+  return (
+    <div className="space-y-4">
+      <Link to="/board" className="text-sm font-semibold text-primary">
+        ← 게시판
+      </Link>
+      <Card>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          {post.pinned && <Pin size={15} className="text-[#D92D20]" aria-label="상단 고정" />}
+          {post.tags.map((t) => (
+            <TagChip key={t} tag={t} />
+          ))}
+          <h1 className="w-full text-2xl font-extrabold [overflow-wrap:anywhere]" data-testid="post-title">
+            {post.title}
+          </h1>
+          <span className="text-sm text-muted">
+            {nameOf(post.author_id)} · {when(post.created_at)}
+            {post.updated_at.slice(0, 16) !== post.created_at.slice(0, 16) && ` · 수정 ${when(post.updated_at)}`}
+          </span>
+          <span className="ml-auto flex gap-1">
+            {canPin(user) && (
+              <Button variant="outline" className="!px-2.5 !py-1 text-xs" onClick={() => void run(async () => (await store.setBoardPin(post.id, !post.pinned), q.reload(), boardChanged()))}>
+                {post.pinned ? <PinOff size={13} /> : <Pin size={13} />} {post.pinned ? '고정 해제' : '상단 고정'}
+              </Button>
+            )}
+            {canEditPost(post, user) && (
+              <>
+                <Link to={`/board/${post.id}/edit`} className="rounded-control border border-black/15 px-2.5 py-1 text-xs font-semibold">
+                  수정
+                </Link>
+                <Button variant="outline" className="!px-2.5 !py-1 text-xs text-[#9a3a0e]" onClick={() => setConfirm(true)}>
+                  <Trash2 size={13} /> 삭제
+                </Button>
+              </>
+            )}
+          </span>
+        </div>
+        <ErrorNote error={error} />
+        <RichView doc={post.body} />
+      </Card>
+      <Card title={`댓글 ${comments.data?.length ?? ''}`}>
+        <ul className="mb-3 space-y-2" aria-label="댓글">
+          {(comments.data ?? []).map((c) => (
+            <li key={c.id} className="rounded-control bg-white/70 px-3 py-2 text-sm" data-testid="comment">
+              <div className="mb-0.5 flex items-center gap-2 text-xs text-muted">
+                <b className="text-ink">{nameOf(c.author_id)}</b> {when(c.created_at)}
+                {canDeleteComment(c, user) && (
+                  <button type="button" aria-label="댓글 삭제" className="ml-auto rounded-chip px-1 hover:bg-black/5" onClick={() => void run(async () => (await store.deleteBoardComment(c.id), comments.reload(), q.reload()))}>
+                    삭제
+                  </button>
+                )}
+              </div>
+              <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{c.body}</p>
+            </li>
+          ))}
+          {comments.data && !comments.data.length && <li className="text-sm text-muted">첫 댓글을 남겨 보세요.</li>}
+        </ul>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void run(async () => {
+              await store.addBoardComment(post.id, comment)
+              setComment('')
+              comments.reload()
+              q.reload()
+            })
+          }}
+        >
+          <textarea aria-label="댓글" rows={2} maxLength={2000} className="field min-w-0 flex-1 text-sm" placeholder="댓글을 입력하세요" value={comment} onChange={(e) => setComment(e.target.value)} />
+          <Button type="submit" disabled={!comment.trim()}>
+            등록
+          </Button>
+        </form>
+      </Card>
+      {confirm && (
+        <Modal title="글 삭제" onClose={() => setConfirm(false)}>
+          <p className="text-sm">
+            <strong>{post.title}</strong>을(를) 삭제할까요? 댓글도 함께 지워지고 되돌릴 수 없습니다.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setConfirm(false)}>
+              취소
+            </Button>
+            <Button onClick={() => void run(async () => (await store.deleteBoardPost(post.id), boardChanged(), navigate('/board')))}>삭제</Button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+/** 글쓰기 / 수정: title, tags (1–3), body */
+export function BoardEditPage() {
+  const { id } = useParams()
+  const [params] = useSearchParams()
+  const { q, posts } = useBoard()
+  const existing = id ? posts.find((p) => p.id === id) : undefined
+  if (id && !q.data) return <Loading />
+  if (id && !existing)
+    return (
+      <Card>
+        글을 찾을 수 없습니다. <Link to="/board">게시판으로</Link>
+      </Card>
+    )
+  const tag = params.get('tag')
+  return <BoardForm key={id ?? 'new'} post={existing} startTag={(BOARD_TAGS as readonly string[]).includes(tag ?? '') ? (tag as BoardTag) : '일반'} />
+}
+
+function BoardForm({ post, startTag }: { post?: BoardPost; startTag: BoardTag }) {
+  const { store } = useStore()
+  const user = useUser()
+  const navigate = useNavigate()
+  const initial = useEditableDoc(post?.body ?? { type: 'doc', content: [] })
+  const [title, setTitle] = useState(post?.title ?? '')
+  const [tags, setTags] = useState<BoardTag[]>(post?.tags ?? [startTag])
+  const [editor, setEditor] = useState<Editor | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  if (post && !canEditPost(post, user)) return <Card>내 글(관리자는 모든 글)만 고칠 수 있습니다.</Card>
+  async function save() {
+    if (!editor) return
+    const body = sanitizeDoc(editor.getJSON())
+    const body_text = docText(body)
+    const problem = postProblem({ title, tags, text: body_text })
+    if (problem) return setError(problem)
+    setBusy(true)
+    try {
+      const saved = await store.saveBoardPost({ id: post?.id, title, body, body_text, tags })
+      boardChanged()
+      navigate(`/board/${saved}`)
+    } catch (e) {
+      setError((e as Error).message)
+      setBusy(false)
+    }
+  }
+  return (
+    <div>
+      <PageTitle>{post ? '글 수정' : '글쓰기'}</PageTitle>
+      <Card>
+        <div className="space-y-3">
+          <input aria-label="제목" className="field w-full text-lg font-semibold" maxLength={200} placeholder="제목" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <div role="group" aria-label="태그" className="flex flex-wrap items-center gap-3 text-sm">
+            <span className="text-xs font-semibold text-muted">태그</span>
+            {BOARD_TAGS.map((t) => (
+              <label key={t} className="inline-flex items-center gap-1">
+                <input type="checkbox" checked={tags.includes(t)} onChange={(e) => setTags((x) => (e.target.checked ? [...x, t] : x.filter((y) => y !== t)))} />
+                <TagChip tag={t} />
+              </label>
+            ))}
+          </div>
+          {initial ? <RichEditor initial={initial} onReady={setEditor} /> : <Loading />}
+          {error && (
+            <p role="alert" className="text-sm text-[#9a3a0e]">
+              {error}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => navigate(post ? `/board/${post.id}` : '/board')}>
+              취소
+            </Button>
+            <Button onClick={() => void save()} disabled={busy || !editor}>
+              {busy ? '저장 중…' : '저장'}
+            </Button>
+          </div>
+        </div>
+      </Card>
+    </div>
+  )
+}

@@ -261,3 +261,61 @@ body[data-layout-editing] .te-dock-root {
     grid-row: span var(--h) / span var(--h);
   }
 }
+
+/* 게시판 posts (2026-12-01): the editor and the read view share these */
+.te-prose {
+  font-size: 15px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.te-prose p {
+  margin: 0 0 0.5em;
+}
+.te-prose h1 {
+  font-size: 1.5em;
+  font-weight: 800;
+  margin: 0.6em 0 0.3em;
+}
+.te-prose h2 {
+  font-size: 1.3em;
+  font-weight: 800;
+  margin: 0.6em 0 0.3em;
+}
+.te-prose h3 {
+  font-size: 1.12em;
+  font-weight: 700;
+  margin: 0.5em 0 0.25em;
+}
+.te-prose ul {
+  list-style: disc;
+  padding-left: 1.4em;
+  margin: 0 0 0.5em;
+}
+.te-prose ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+  margin: 0 0 0.5em;
+}
+.te-prose blockquote {
+  border-left: 3px solid rgba(0, 0, 0, 0.15);
+  padding-left: 0.8em;
+  color: var(--color-muted);
+}
+.te-prose a {
+  color: #1971c2;
+  text-decoration: underline;
+}
+.te-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  margin: 0.4em 0;
+}
+.te-prose img.ProseMirror-selectednode {
+  outline: 3px solid rgba(31, 77, 58, 0.4);
+}
+.te-prose hr {
+  border: 0;
+  border-top: 1px dashed rgba(0, 0, 0, 0.2);
+  margin: 1em 0;
+}

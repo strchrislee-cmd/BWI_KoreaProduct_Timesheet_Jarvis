@@ -199,9 +199,11 @@ export function startFlow(canvas: HTMLCanvasElement, initial: FlowOptions, cfg: 
 
   return {
     update(next) {
-      if (next.scene !== opts.scene) setScene(next.scene)
+      const changed = next.scene !== opts.scene
+      if (changed) setScene(next.scene)
       opts = next
-      draw()
+      // the canvas keeps its last frame: pausing (hidden tab, scrolling) or a new speed draws nothing new
+      if (changed) draw()
       run()
     },
     destroy() {

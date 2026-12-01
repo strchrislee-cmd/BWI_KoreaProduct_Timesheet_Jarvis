@@ -40,6 +40,7 @@ import {
 } from '../domain/projectScope'
 import { QUICK_NOTE_MAX, canDeleteQuickNote, canEditQuickLink, quickLinkProblem, type QuickLink, type QuickLinkNote } from '../domain/quickLinks'
 import { mergedInto, type CardMerge } from '../domain/cardMerges'
+import { canEditPost, canPin, canDeleteComment, postProblem, type BoardComment, type BoardPost, type BoardTag } from '../domain/board'
 
 // Demo mode: same behaviour as the Supabase schema, persisted in localStorage.
 const KEY = 'timecrumbs-demo-v1'
@@ -64,6 +65,11 @@ interface DemoState {
   kanbanMoves: { id: number; card_id: string; user_id: string; from_status: KanbanStatus | null; to_status: KanbanStatus; reason: MoveReason; moved_at: string; note?: string }[]
   /** 다른 카드와 합치기 (0025) */
   kanbanMerges: CardMerge[]
+  /** 게시판 (0027): posts without comment_count, comments, my reads, pictures as data URLs by path */
+  boardPosts: Omit<BoardPost, 'comment_count'>[]
+  boardComments: BoardComment[]
+  boardReads: { user_id: string; post_id: string }[]
+  boardImages: Record<string, string>
   accessRequests: AccessRequest[]
   /** demo: only the hint of the AI key is kept ('…abcd'), never the key */
   aiKeyHint: string | null
@@ -145,6 +151,10 @@ function seed(): DemoState {
     kanbanCards: [],
     kanbanMoves: [],
     kanbanMerges: [],
+    boardPosts: [],
+    boardComments: [],
+    boardReads: [],
+    boardImages: {},
     accessRequests: [],
     aiKeyHint: null,
     aiUsage: [],
@@ -205,6 +215,10 @@ export class LocalStore implements DataStore {
         kanbanCards: saved.kanbanCards ?? [],
         kanbanMoves: saved.kanbanMoves ?? [],
         kanbanMerges: saved.kanbanMerges ?? [],
+        boardPosts: saved.boardPosts ?? [],
+        boardComments: saved.boardComments ?? [],
+        boardReads: saved.boardReads ?? [],
+        boardImages: saved.boardImages ?? {},
         accessRequests: saved.accessRequests ?? [],
         org: { ...saved.org, ai_model: AI_MODEL, ai_daily_limit: saved.org.ai_daily_limit ?? 10 },
         aiKeyHint: saved.aiKeyHint ?? null,
@@ -588,7 +602,6 @@ export class LocalStore implements DataStore {
   async removeProject(id: string): Promise<'deleted' | 'hidden'> {
     // 0020: deleting always hides (restorable), admins and L3s in their own organisation, recorded
     const p = this.project(id)
-    if (p.system_key) throw new Error('built-in rows cannot be removed')
     if (!canDeleteProject(p, this.me(), this.state.profiles)) throw new Error('삭제는 admin과 L3만 합니다 (L3: 자기 조직의 프로젝트, 전체 공개 프로젝트: admin)')
     this.mutate((s) => this.setHidden(s, p, true))
     return 'hidden'
@@ -984,6 +997,72 @@ export class LocalStore implements DataStore {
     const m = this.state.kanbanMerges.find((x) => x.id === id && x.user_id === DEMO_USER_ID && !x.undone_at)
     if (!m) throw new Error('only your own merges are undone')
     this.mutate((s) => (s.kanbanMerges.find((x) => x.id === id)!.undone_at = new Date().toISOString()))
+  }
+  async listBoardPosts() {
+    return this.state.boardPosts.map((p) => ({ ...p, comment_count: this.state.boardComments.filter((c) => c.post_id === p.id).length }))
+  }
+  async saveBoardPost(post: { id?: string; title: string; body: unknown; body_text: string; tags: BoardTag[] }) {
+    const problem = postProblem({ title: post.title, tags: post.tags, text: post.body_text })
+    if (problem) throw new Error(problem)
+    const now = new Date().toISOString()
+    const fields = { title: post.title.trim(), body: post.body, body_text: post.body_text, tags: post.tags }
+    if (post.id) {
+      const p = this.state.boardPosts.find((x) => x.id === post.id)
+      if (!p || !canEditPost(p, this.me())) throw new Error('내 글(관리자는 모든 글)만 고칠 수 있습니다')
+      this.mutate((s) => Object.assign(s.boardPosts.find((x) => x.id === post.id)!, fields, { updated_at: now }))
+      return post.id
+    }
+    const id = uid()
+    this.mutate((s) => s.boardPosts.push({ id, author_id: DEMO_USER_ID, ...fields, pinned: false, created_at: now, updated_at: now }))
+    return id
+  }
+  async deleteBoardPost(id: string) {
+    const p = this.state.boardPosts.find((x) => x.id === id)
+    if (!p || !canEditPost(p, this.me())) throw new Error('내 글(관리자는 모든 글)만 지울 수 있습니다')
+    this.mutate((s) => {
+      s.boardPosts = s.boardPosts.filter((x) => x.id !== id)
+      s.boardComments = s.boardComments.filter((c) => c.post_id !== id)
+      s.boardReads = s.boardReads.filter((r) => r.post_id !== id)
+    })
+  }
+  async setBoardPin(id: string, pinned: boolean) {
+    if (!canPin(this.me())) throw new Error('only admins and L3s pin posts')
+    this.mutate((s) => (s.boardPosts.find((x) => x.id === id)!.pinned = pinned))
+  }
+  async listBoardComments(postId: string) {
+    return this.state.boardComments.filter((c) => c.post_id === postId).sort((a, b) => a.created_at.localeCompare(b.created_at))
+  }
+  async addBoardComment(postId: string, body: string) {
+    const text = body.trim()
+    if (!text) throw new Error('댓글을 입력하세요.')
+    this.mutate((s) => s.boardComments.push({ id: uid(), post_id: postId, author_id: DEMO_USER_ID, body: text.slice(0, 2000), created_at: new Date().toISOString() }))
+  }
+  async deleteBoardComment(id: string) {
+    const c = this.state.boardComments.find((x) => x.id === id)
+    if (!c || !canDeleteComment(c, this.me())) throw new Error('내 댓글(관리자는 모든 댓글)만 지울 수 있습니다')
+    this.mutate((s) => (s.boardComments = s.boardComments.filter((x) => x.id !== id)))
+  }
+  async listBoardReads() {
+    return this.state.boardReads.filter((r) => r.user_id === DEMO_USER_ID).map((r) => r.post_id)
+  }
+  async markBoardRead(postId: string) {
+    if (this.state.boardReads.some((r) => r.user_id === DEMO_USER_ID && r.post_id === postId)) return
+    this.mutate((s) => s.boardReads.push({ user_id: DEMO_USER_ID, post_id: postId }))
+  }
+  async uploadBoardImage(image: Blob, ext: 'webp' | 'png' | 'jpg') {
+    // demo: the picture lives in this browser (as a data URL)
+    const url = await new Promise<string>((resolve, reject) => {
+      const r = new FileReader()
+      r.onload = () => resolve(String(r.result))
+      r.onerror = () => reject(r.error)
+      r.readAsDataURL(image)
+    })
+    const path = `${DEMO_USER_ID}/${uid()}.${ext}`
+    this.mutate((s) => (s.boardImages[path] = url))
+    return path
+  }
+  async boardImageUrls(paths: string[]) {
+    return Object.fromEntries(paths.filter((p) => this.state.boardImages[p]).map((p) => [p, this.state.boardImages[p]]))
   }
   async setProjectOwner(projectId: string, ownerId: string | null) {
     if (this.me().role !== 'admin') throw new Error('only admins choose a project owner')

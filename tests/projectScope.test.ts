@@ -67,12 +67,14 @@ describe('project scope (적용범위, 0020)', () => {
     expect(canDeleteProject(proj('me', 'x'), who('lead'), team)).toBe(false)
   })
 
-  it('who deletes: admins; L3s their own organisation, not 전체; never built-in rows', () => {
+  it('who deletes: admins (built-in rows too); L3s their own organisation, not 전체, not built-in rows', () => {
     const own = proj('me', 'a')
     expect(users((id) => canDeleteProject(own, who(id), team))).toEqual(['admin', 'lead'])
     expect(users((id) => canDeleteProject(proj('below', 'x'), who(id), team))).toEqual(['admin', 'other'])
     expect(users((id) => canDeleteProject(proj('all', null), who(id), team))).toEqual(['admin'])
-    expect(canDeleteProject(proj('all', null, null, { system_key: 'leave' }), who('admin'), team)).toBe(false)
+    // built-in rows: admins only (0026), never an L3 even in their organisation
+    expect(canDeleteProject(proj('all', null, null, { system_key: 'leave' }), who('admin'), team)).toBe(true)
+    expect(canDeleteProject(proj('below', 'lead', null, { system_key: 'pnc' }), who('lead'), team)).toBe(false)
     // made by someone in the L3's line, now owned by someone else: the L3 still deletes it
     expect(canDeleteProject(proj('me', 'other', 'c'), who('lead'), team)).toBe(true)
   })

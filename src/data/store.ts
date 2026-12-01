@@ -27,6 +27,7 @@ import type { NonworkItem } from '../domain/nonwork'
 import type { ProjectDeletion, ProjectScope, ShareRequest } from '../domain/projectScope'
 import type { QuickLink, QuickLinkNote } from '../domain/quickLinks'
 import type { CardMerge } from '../domain/cardMerges'
+import type { BoardComment, BoardPost, BoardTag } from '../domain/board'
 
 /**
  * Everything the UI needs from persistence. Two implementations:
@@ -193,6 +194,23 @@ export interface DataStore {
   mergeKanbanCards(fromId: string, toId: string): Promise<void>
   /** (0025) undo a merge of mine (the record stays) */
   undoKanbanMerge(id: string): Promise<void>
+  // 게시판 (0027 · 0028)
+  listBoardPosts(): Promise<BoardPost[]>
+  /** new (no id) or my own / any as admin; returns the post id */
+  saveBoardPost(post: { id?: string; title: string; body: unknown; body_text: string; tags: BoardTag[] }): Promise<string>
+  deleteBoardPost(id: string): Promise<void>
+  /** admins and L3s */
+  setBoardPin(id: string, pinned: boolean): Promise<void>
+  listBoardComments(postId: string): Promise<BoardComment[]>
+  addBoardComment(postId: string, body: string): Promise<void>
+  deleteBoardComment(id: string): Promise<void>
+  /** the posts I have opened */
+  listBoardReads(): Promise<string[]>
+  markBoardRead(postId: string): Promise<void>
+  /** a pasted picture (already shrunk); returns its storage path (<my id>/<file>) */
+  uploadBoardImage(image: Blob, ext: 'webp' | 'png' | 'jpg'): Promise<string>
+  /** short-lived links to show pictures, by path */
+  boardImageUrls(paths: string[]): Promise<Record<string, string>>
   listProjectLinks(): Promise<ProjectLink[]>
   addProjectLink(link: { project_id: string; url: string; title: string }): Promise<void>
   deleteProjectLink(id: string): Promise<void>
@@ -244,6 +262,9 @@ export const BACKUP_TABLES = [
   'quick_links',
   'quick_link_notes',
   'kanban_merges',
+  'board_posts',
+  'board_comments',
+  'board_reads',
 ] as const
 
 export interface Backup {

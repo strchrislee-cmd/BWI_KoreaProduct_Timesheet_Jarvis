@@ -1,0 +1,58 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>30-min Log ↵ 이어서 기록 · 관리자의 기본 항목 삭제 검증 보고서</title><meta name="claude:viewport-fit-sides" content="cover"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap"><style>
+:root {
+  /* QA sheet: summary band, a table of test cases, then the evidence; red marks match the screenshots */
+  --bg: #F6F7F8; --surface: #FFFFFF; --ink: #1B2228; --muted: #5E6A73; --line: #DDE2E6;
+  --pass: #1E7B4D; --pass-bg: #E3F3EA; --fail: #B4232B; --fail-bg: #FBE6E7; --mark: #E5484D; --accent: #1F4D3A;
+  --font: 'IBM Plex Sans KR', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171B; --surface: #1A2126; --ink: #E7ECEF; --muted: #9AA7B0; --line: #2C363D;
+  --pass: #5FD39A; --pass-bg: #173528; --fail: #FF8A8F; --fail-bg: #3A1D20; --accent: #8FD1B2; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171B; --surface: #1A2126; --ink: #E7ECEF; --muted: #9AA7B0; --line: #2C363D;
+  --pass: #5FD39A; --pass-bg: #173528; --fail: #FF8A8F; --fail-bg: #3A1D20; --accent: #8FD1B2; color-scheme: dark }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--font) }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px }
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; margin: 0 }
+h1 { font-size: 1.9rem; font-weight: 700 }
+h2 { font-size: 1.25rem; font-weight: 700 }
+.eyebrow { font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+.head { display: grid; gap: 10px }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 13px }
+.meta code, td code, .assert { font-family: var(--mono); font-size: 12.5px }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font: 700 12px/20px var(--mono); letter-spacing: .03em }
+.pill.pass { background: var(--pass-bg); color: var(--pass) } .pill.fail { background: var(--fail-bg); color: var(--fail) }
+.summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px }
+.summary strong { font-size: 1.5rem; font-variant-numeric: tabular-nums }
+.req { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)) }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; min-width: 0 }
+.box p { margin: 6px 0 0; max-width: 68ch } .box ol { margin: 8px 0 0; padding-left: 1.3em; display: grid; gap: 4px }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px }
+table { border-collapse: collapse; width: 100%; min-width: 860px; font-size: 13.5px }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; letter-spacing: .04em; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0 }
+td { padding: 10px 12px; border-top: 1px solid var(--line); vertical-align: top }
+td.n { font: 700 13px var(--mono); color: var(--mark); width: 44px } td.n a { color: inherit; text-decoration: none }
+tr.fail td { background: var(--fail-bg) }
+.shots { display: grid; gap: 22px }
+figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; scroll-margin-top: 16px }
+figure img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--line) }
+figcaption { padding: 12px 16px; display: grid; gap: 6px }
+.marks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted) }
+.badge { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--mark); color: #fff; font: 700 12px/22px var(--mono); margin-right: 4px }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px }
+summary { cursor: pointer; font-weight: 600 }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 12px 0 4px } dt { font-weight: 600 } dd { margin: 0; color: var(--muted) }
+a { color: var(--accent) } a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.list { display: grid; gap: 12px } .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between }
+@media (max-width: 640px) { dl { grid-template-columns: 1fr } h1 { font-size: 1.5rem } }
+</style></head><body><div class="wrap">
+<header class="head"><a href="../index.html" class="eyebrow">← 검증 보고서 목록</a><p class="eyebrow">검증 보고서 · E2E</p><h1>30-min Log ↵ 이어서 기록 · 관리자의 기본 항목 삭제</h1>
+<div class="meta"><span>날짜 2026-12-01</span><span>커밋 <code>9e4ac11 + 커밋 전 변경</code></span><span>스위트 <code>tests/e2e/continue.e2e.cjs</code></span><span>Chromium 157.0.8103.78 · 1440×900, 가짜 시계(2026-11-27 11:40), 데모 모드, 가상의 업무 이름</span><span>데모 모드(가상 데이터)</span></div></header>
+<section class="summary" aria-label="결과 요약"><span class="pill pass">PASS</span><strong>8 / 8</strong><span>테스트 케이스 통과 · 증적 화면 3장</span></section>
+<section class="req"><div class="box"><h2>요청</h2><p>(1) 30-min Log 오른쪽 칸에 엔터 모양 버튼 — 누르면 이전 30분 내용이 그대로 이어지게, 왼쪽 Quick add(+)와 같은 형식으로. (2) admin 계정에서는 &quot;기본 항목&quot;도 삭제할 수 있게. (결정) 모든 기본 항목(휴가 포함), 삭제 = 숨김 + 되돌리기 + 삭제 이력, 수정은 지금처럼.</p></div><div class="box"><h2>인수 기준</h2><ol><li>빈 줄(점심 아님)의 오른쪽 끝에 ↵ 버튼 — 왼쪽 + 버튼처럼 흐리게 보이다가 줄에 마우스를 올리면 진하게. 위에 적은 줄이 없으면 없음.</li><li>↵를 누르면 바로 위에 적은 줄의 Project · Type · Task · Content가 그 줄에 그대로. 사이에 빈 줄이 있으면 그 줄들도 함께(점심은 그대로).</li><li>현재 시각 표시가 ↵ 버튼을 가리지 않음.</li><li>admin: 기본 항목 줄에도 삭제 버튼, 확인 창에 기본 항목 안내, 삭제하면 숨김 · 되돌리기 가능. L1에게는 지금처럼 &quot;기본 항목&quot;.</li></ol></div></section>
+<section style="display:grid;gap:12px"><h2>테스트 케이스</h2><div class="tablewrap"><table><thead><tr><th>#</th><th>테스트 케이스</th><th>기대 결과</th><th>실제 결과</th><th>판정 근거 (Assertion)</th><th>결과</th><th>증적</th></tr></thead><tbody><tr class=""><td class="n"><a href="#shot-1" title="증적 보기">1</a></td><td>↵는 위에 적은 줄이 있는 빈 줄에만 (적은 줄 · 점심 · 첫 기록 위에는 없음)</td><td>20 · 23(11:30) 줄에 ↵, 17 · 19 · 22(적은 줄) · 24(점심)에는 없음</td><td>{&quot;r17&quot;:0,&quot;r19&quot;:0,&quot;r20&quot;:1,&quot;r23&quot;:1,&quot;lunch&quot;:0,&quot;filled&quot;:0}</td><td><code>row[data-slot] 안의 Continue 버튼 수</code></td><td><span class="pill pass">PASS</span></td><td><a href="#shot-1">화면 1</a></td></tr><tr class=""><td class="n"><a href="#shot-1" title="증적 보기">2</a></td><td>현재 시각 표시가 ↵ 버튼을 가리지 않음</td><td>겹치지 않음</td><td>겹치지 않음</td><td><code>now-line 시각 표시와 ↵ 버튼의 가로 위치</code></td><td><span class="pill pass">PASS</span></td><td><a href="#shot-1">화면 1</a></td></tr><tr class=""><td class="n"><a href="#shot-2" title="증적 보기">3</a></td><td>↵: 위 30분(11:00)의 Project · Type · Task · Content가 11:30에 그대로</td><td>11:30 = '회의… · 회의-INT · 고객 회의 · 사양 확인' (저장됨)</td><td>회의(개발, 품질, Gemba walk, etc..) · 회의-INT · 고객 회의 · 사양 확인 · 저장 고객 회의/사양 확인</td><td><code>data-cell 글자 + localStorage slots</code></td><td><span class="pill pass">PASS</span></td><td><a href="#shot-2">화면 2</a></td></tr><tr class=""><td class="n">4</td><td>사이의 빈 줄도 함께: 10:30의 ↵ → 10:00 · 10:30 모두 09:30 내용</td><td>10:00 '주간 회의', 10:30 '주간 회의'</td><td>10:00 '주간 회의', 10:30 '주간 회의'</td><td><code>localStorage slots 20 · 21</code></td><td><span class="pill pass">PASS</span></td><td>—</td></tr><tr class=""><td class="n"><a href="#shot-3" title="증적 보기">5</a></td><td>admin: 기본 항목에도 삭제 버튼, 확인 창에 기본 항목 안내</td><td>'회의…' 줄 Remove 버튼 → 확인 창에 '기본 항목입니다…'</td><td>기본 항목입니다. 모두의 Daily Log 드롭다운에서 빠지고, 그 이름을 적으면 매핑되지</td><td><code>Remove 버튼 · builtin-delete-note</code></td><td><span class="pill pass">PASS</span></td><td><a href="#shot-3">화면 3</a></td></tr><tr class=""><td class="n">6</td><td>삭제하면 숨김, 되돌리기로 다시</td><td>숨김 true → 되돌린 뒤 false</td><td>숨김 true → 되돌린 뒤 false</td><td><code>localStorage projects.hidden</code></td><td><span class="pill pass">PASS</span></td><td>—</td></tr><tr class=""><td class="n">7</td><td>L1에게는 지금처럼 &quot;기본 항목&quot; (삭제 버튼 없음)</td><td>Remove 0개, '기본 항목' 표시</td><td>Remove 0 · 표시 'MTG'</td><td><code>데모 레벨 L1</code></td><td><span class="pill pass">PASS</span></td><td>—</td></tr><tr class=""><td class="n">8</td><td>페이지 오류 없음</td><td>0건</td><td>0건</td><td><code>pageerror 수 === 0</code></td><td><span class="pill pass">PASS</span></td><td>—</td></tr></tbody></table></div></section>
+<section class="shots"><h2>증적 (주석 스크린샷)</h2><p style="margin:0;color:var(--muted)">빨간 테두리와 번호는 표의 테스트 케이스 번호입니다. 그 요소를 확인해 판정했습니다.</p><figure id="shot-1"><img src="shot-01.jpg" alt="11:30(지금) 빈 줄 오른쪽 끝의 ↵ — 왼쪽 + 처럼 줄에 마우스를 올리면 진하게" loading="lazy" width="1440" height="900"><figcaption><strong>화면 1. 11:30(지금) 빈 줄 오른쪽 끝의 ↵ — 왼쪽 + 처럼 줄에 마우스를 올리면 진하게</strong><div class="marks"><span><span class="badge">1</span>↵는 위에 적은 줄이 있는 빈 줄에만 (적은 줄 · 점심 · 첫 기록 위에는 없음)</span><span><span class="badge">2</span>현재 시각 표시가 ↵ 버튼을 가리지 않음</span></div></figcaption></figure><figure id="shot-2"><img src="shot-02.jpg" alt="↵를 누른 뒤: 11:30에 11:00 내용이 그대로" loading="lazy" width="1440" height="900"><figcaption><strong>화면 2. ↵를 누른 뒤: 11:30에 11:00 내용이 그대로</strong><div class="marks"><span><span class="badge">3</span>↵: 위 30분(11:00)의 Project · Type · Task · Content가 11:30에 그대로</span></div></figcaption></figure><figure id="shot-3"><img src="shot-03.jpg" alt="admin이 기본 항목(회의) 삭제: 확인 창의 기본 항목 안내" loading="lazy" width="1440" height="900"><figcaption><strong>화면 3. admin이 기본 항목(회의) 삭제: 확인 창의 기본 항목 안내</strong><div class="marks"><span><span class="badge">5</span>admin: 기본 항목에도 삭제 버튼, 확인 창에 기본 항목 안내</span></div></figcaption></figure></section>
+<details><summary>용어</summary><dl><dt>테스트 리포트 (Test Report)</dt><dd>무엇을 어떻게 확인했고 결과가 어땠는지 정리한 검증 보고서. 이 문서.</dd><dt>테스트 케이스 (Test Case)</dt><dd>확인 항목 하나. 표의 한 줄.</dd><dt>인수 기준 (Acceptance Criteria)</dt><dd>요청이 &quot;다 됐다&quot;고 볼 조건. 테스트 케이스는 여기서 나온다.</dd><dt>기대 결과 / 실제 결과 (Expected / Actual)</dt><dd>나와야 하는 것과 실제로 나온 것. 판정 근거의 조건을 만족하면 PASS.</dd><dt>단언 (Assertion)</dt><dd>판정 조건을 코드로 쓴 것. 표의 &quot;판정 근거&quot; 열.</dd><dt>증적 (Test Evidence)</dt><dd>통과를 보여 주는 증거. 여기서는 주석 스크린샷.</dd><dt>주석 스크린샷 (Annotated Screenshot)</dt><dd>확인한 요소에 빨간 테두리와 테스트 케이스 번호를 그린 화면.</dd><dt>E2E 테스트 (End-to-End)</dt><dd>실제 브라우저(Chromium)로 사용자처럼 눌러 보며 확인하는 테스트. 이 보고서의 테스트.</dd><dt>단위 테스트 (Unit Test)</dt><dd>함수 하나를 따로 확인하는 테스트(npm test).</dd><dt>회귀 테스트 (Regression Test)</dt><dd>새 기능 때문에 예전 기능이 깨지지 않았는지 전체를 다시 돌리는 것(npm run test:e2e).</dd><dt>추적성 (Traceability)</dt><dd>요청 ↔ 테스트 ↔ 커밋을 서로 찾아갈 수 있게 연결해 두는 것. 머리말의 커밋·스위트 정보.</dd></dl></details>
+</div></body></html>

@@ -224,3 +224,29 @@ export function toTsv(matrix: string[][]): string {
   const quote = (s: string) => (/[\t\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)
   return matrix.map((r) => r.map(quote).join('\t')).join('\n')
 }
+
+/**
+ * ↵ (2026-12-01): continue the half hour above. For each empty row (nothing saved, not lunch), the
+ * nearest saved row above it on the shown rows; clicking writes that row's Project · Type · Task ·
+ * Content into this row and into the empty rows between them (lunch rows stay lunch).
+ */
+export function continueSources(rows: number[], ctx: GridContext): Map<number, TimeSlot> {
+  const out = new Map<number, TimeSlot>()
+  let last: TimeSlot | undefined
+  for (const i of rows) {
+    const saved = ctx.saved.get(i)
+    if (saved) last = saved
+    else if (!ctx.lunch.has(i) && last) out.set(i, last)
+  }
+  return out
+}
+
+/** The changes ↵ on row `index` makes: `from` copied into it and the empty rows between them. */
+export function continueChanges(rows: number[], ctx: GridContext, index: number, from: TimeSlot): CellChange[] {
+  return rows
+    .filter((i) => i > from.slot_index && i <= index && !ctx.saved.has(i) && !ctx.lunch.has(i))
+    .map((i) => ({
+      index: i,
+      slot: { ...ctx.blank(i), kind: from.kind, group_project_id: from.group_project_id, label: from.label, work_type_id: from.work_type_id ?? null, description: from.description, details: from.details },
+    }))
+}

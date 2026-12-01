@@ -3,7 +3,7 @@ import { DEFAULT_HOME, HOME_COLS, HOME_ROWS_MAX, addWidget, missingWidgets, move
 
 describe('Home widgets (2026-11-29)', () => {
   it('nothing saved: the default five (퀵링크 since 2026-11-30); an emptied page stays empty', () => {
-    expect(readHome(undefined).map((x) => x.type)).toEqual(['today', 'team', 'worklog', 'leave', 'quicklinks'])
+    expect(readHome(undefined).map((x) => x.type)).toEqual(['today', 'team', 'worklog', 'leave', 'quicklinks', 'notices'])
     expect(readHome([])).toEqual([])
   })
 
@@ -29,7 +29,7 @@ describe('Home widgets (2026-11-29)', () => {
   })
 
   it('move puts a widget at another place in the order', () => {
-    expect(moveWidget(DEFAULT_HOME, 'leave', 0).map((x) => x.type)).toEqual(['leave', 'today', 'team', 'worklog', 'quicklinks'])
-    expect(moveWidget(DEFAULT_HOME, 'today', 9).map((x) => x.type)).toEqual(['team', 'worklog', 'leave', 'quicklinks', 'today'])
+    expect(moveWidget(DEFAULT_HOME, 'leave', 0).map((x) => x.type)).toEqual(['leave', 'today', 'team', 'worklog', 'quicklinks', 'notices'])
+    expect(moveWidget(DEFAULT_HOME, 'today', 9).map((x) => x.type)).toEqual(['team', 'worklog', 'leave', 'quicklinks', 'notices', 'today'])
   })
 })

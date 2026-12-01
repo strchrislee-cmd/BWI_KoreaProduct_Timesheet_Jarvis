@@ -46,7 +46,7 @@ const report = createReport({
   await w.waitFor()
   const widgets = await page.$$eval('[data-widget]', (els) => els.map((e) => `${e.dataset.widget} ${e.dataset.w}×${e.dataset.h}`))
   const tabs = (await w.getByRole('tab').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
-  report.check({ name: '홈 기본 위젯에 퀵링크 · 탭 내 링크 / 팀 링크', expected: "위젯 목록 끝에 'quicklinks 2×2', 탭 '내 링크 0 / 팀 링크 0'", actual: `[${widgets.join(', ')}] · 탭 [${tabs.join(' / ')}]`, how: 'data-widget, role=tab', pass: widgets.at(-1) === 'quicklinks 2×2' && tabs.join('|') === '내 링크 0|팀 링크 0' })
+  report.check({ name: '홈 기본 위젯에 퀵링크 · 탭 내 링크 / 팀 링크', expected: "위젯 목록에 'quicklinks 2×2'(그 뒤 최근 공지), 탭 '내 링크 0 / 팀 링크 0'", actual: `[${widgets.join(', ')}] · 탭 [${tabs.join(' / ')}]`, how: 'data-widget, role=tab', pass: widgets.includes('quicklinks 2×2') && tabs.join('|') === '내 링크 0|팀 링크 0' })
 
   // one line → a card
   await addLine('Atlas Sharepoint https://example.sharepoint.com/sites/atlas 아틀라스 개발을 위한 프로젝트 전체폴더')
