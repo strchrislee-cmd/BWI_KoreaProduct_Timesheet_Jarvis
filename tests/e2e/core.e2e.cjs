@@ -125,7 +125,8 @@ function expect(cond, msg) {
   // Leave on Wednesday
   await page.goto(BASE + '/timesheets/leave?date=2026-11-18')
   await page.getByRole('button', { name: 'Submit' }).click()
-  await page.locator('li', { hasText: '11-18' }).waitFor()
+  // the day on the calendar (Upcoming lists only what has not ended yet, from today)
+  await page.getByTestId('leave-chip').filter({ hasText: 'Annual leave' }).first().waitFor()
   ok('annual leave added on 2026-11-18')
   await shot('06_leave')
 

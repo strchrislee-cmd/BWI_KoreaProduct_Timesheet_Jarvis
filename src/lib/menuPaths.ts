@@ -8,7 +8,7 @@ const LEGACY: Record<string, string> = {
   weekly: '/work/weekly',
   org: '/team',
   group: '/team/group',
-  leave: '/team/leave',
+  leave: '/team/calendar',
   projects: '/projects/mapping',
 }
 

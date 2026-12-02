@@ -67,18 +67,19 @@ const report = createReport({
   const chipBg = await chipMe.evaluate((e) => getComputedStyle(e).backgroundColor)
   const c1 = report.check({
     name: '휴가 줄: 날짜 · 일수(평일, 반차는 시간) · 사람 블록(나-이름) · 사유 · 종류',
-    expected: `내 줄 '12/08–01/07 23일 나-${me.name} 가족 여행 … Annual leave', 서지아 줄 '12/03 4시간 서지아 병원 진료 … Half-day AM', 사람 블록에 색 있음`,
+    // since 2026-12-02 an item card: reason · D-n / person · kind · dates · length
+    expected: `내 줄 '가족 여행 D-6 나-${me.name} Annual leave 12/08–01/07 · 23일', 서지아 줄 '병원 진료 내일 서지아 Half-day AM 12/03 · 4시간', 사람 블록에 색 있음`,
     actual: `내 줄 '${mine}', 서지아 줄 '${theirs}', 블록 배경 ${chipBg}`,
     how: 'leave-row 글자, leave-length · leave-person · leave-note, 블록 background-color',
     pass:
-      mine.startsWith('12/08–01/07 23일') &&
+      mine.startsWith('가족 여행 D-6') &&
       mine.includes(`나-${me.name}`) &&
-      mine.includes('가족 여행') &&
-      mine.endsWith('Annual leave') &&
-      theirs.startsWith('12/03 4시간') &&
+      mine.includes('Annual leave') &&
+      mine.endsWith('12/08–01/07 · 23일') &&
+      theirs.startsWith('병원 진료 내일') &&
       theirs.includes('서지아') &&
-      theirs.includes('병원 진료') &&
-      theirs.endsWith('Half-day AM') &&
+      theirs.includes('Half-day AM') &&
+      theirs.endsWith('12/03 · 4시간') &&
       chipBg !== 'rgba(0, 0, 0, 0)',
   })
   await report.shot(page, { caption: 'Home 휴가: 일수 · 사람 색 블록 · 사유', marks: [{ target: page.locator('[data-widget="leave"]'), n: c1, label: '휴가' }] })
@@ -102,10 +103,10 @@ const report = createReport({
   const gemba = (await page.locator('[data-testid="leave-row"]', { hasText: 'Gemba walk' }).first().innerText()).replace(/\s+/g, ' ').trim()
   report.check({
     name: 'Leave 신청 종류에 Parental leave · Gemba walk, 사유는 모두에게 — Gemba walk로 신청하면 Home에 그대로',
-    expected: "종류에 'Parental leave' · 'Gemba walk', 사유 칸 '… 모두에게 보입니다', Home 줄 '12/04 1일 나-… 2라인 점검 … Gemba walk'",
+    expected: "종류에 'Parental leave' · 'Gemba walk', 사유 칸 '… 모두에게 보입니다', Home 줄 '2라인 점검 D-2 나-… Gemba walk 12/04 · 1일'",
     actual: `종류 [${types.join(', ')}], 사유 칸 '${notePlaceholder}', Home 줄 '${gemba}'`,
     how: 'Team → Leave 종류 select · 사유 placeholder, Gemba walk 신청 → Home leave-row',
-    pass: types.includes('Parental leave') && types.includes('Gemba walk') && /모두에게/.test(notePlaceholder ?? '') && gemba.startsWith('12/04 1일') && gemba.includes('2라인 점검') && gemba.endsWith('Gemba walk'),
+    pass: types.includes('Parental leave') && types.includes('Gemba walk') && /모두에게/.test(notePlaceholder ?? '') && gemba.startsWith('2라인 점검 D-2') && gemba.includes('Gemba walk') && gemba.endsWith('12/04 · 1일'),
   })
 
   // ── 3. the clock ──

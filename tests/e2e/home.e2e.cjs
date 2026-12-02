@@ -77,10 +77,10 @@ const report = createReport({
   await page.waitForURL((u) => u.pathname === '/team')
   report.check({
     name: 'My Work → Work log, Group Timesheet 꺼짐(탭 없음, 예전 주소는 Org Chart)',
-    expected: "제목 'Work log', Dock 'Work log · Chronos', 팀 탭 [Org Chart, Leave, Requests, PM view, Weekly report], /team/group → /team",
+    expected: "제목 'Work log', Dock 'Work log · Chronos', 팀 탭 [Org Chart, Calendar, Requests, PM view, Weekly report], /team/group → /team",
     actual: `제목 '${work.title}', Dock ${work.dock}개, 팀 탭 [${teamTabs.join(', ')}], ${new URL(page.url()).pathname}`,
     how: 'main h1, Dock aria-label, 팀 묶음 탭, /team/group 주소 이동',
-    pass: work.title === 'Work log' && work.dock === 1 && teamTabs.join('|') === 'Org Chart|Leave|Requests|PM view|Weekly report' && new URL(page.url()).pathname === '/team',
+    pass: work.title === 'Work log' && work.dock === 1 && teamTabs.join('|') === 'Org Chart|Calendar|Requests|PM view|Weekly report' && new URL(page.url()).pathname === '/team',
   })
 
   // ── 2. Mapping: add a Non-Work item, its own colour, Daily Log uses it ──

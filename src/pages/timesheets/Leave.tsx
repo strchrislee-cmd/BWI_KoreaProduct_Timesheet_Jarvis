@@ -1,44 +1,25 @@
-import { Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button, Card, ErrorNote, Field, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { DEFAULT_LEAVE_HOURS } from '../../domain/aggregate'
+import { upcomingLeave } from '../../domain/leave'
 import { orgRows } from '../../domain/org'
-import { WEEKDAY_SHORT, monthGrid } from '../../domain/time'
+import { WEEKDAY_SHORT, addDays, monthGrid, todayLocal } from '../../domain/time'
 import type { LeaveRequest, LeaveType } from '../../domain/types'
 import { useAsync } from '../../lib/hooks'
 import { useT } from '../../lib/i18n'
 import { personColor } from './colors'
+import { LEAVE_COLOR, LEAVE_LABEL, LeaveCard } from './LeaveCard'
 import { usePersonOrder } from './PersonColor'
 import { TeamPicker } from './TeamSheets'
 import { useTimesheets } from './TimesheetsLayout'
 import { useColorPrefs } from './useColorPrefs'
 import { GROUP_TIMESHEET } from '../../lib/features'
 
-export const LEAVE_LABEL: Record<LeaveType, string> = {
-  annual: 'Annual leave',
-  half_am: 'Half-day AM',
-  half_pm: 'Half-day PM',
-  sick: 'Sick leave',
-  company: 'Company leave',
-  biz_trip: 'Business trip',
-  parental: 'Parental leave',
-  gemba_walk: 'Gemba walk',
-}
-const LEAVE_COLOR: Record<LeaveType, string> = {
-  annual: 'bg-primary text-white',
-  half_am: 'bg-sage text-primary',
-  half_pm: 'bg-sage text-primary',
-  sick: 'bg-cat-meeting',
-  company: 'bg-[#d9d9d9]',
-  biz_trip: 'bg-cat-general',
-  parental: 'bg-[#fbcfe8]',
-  gemba_walk: 'bg-[#fde68a]',
-}
-
 /**
- * Leave: your month with your leave, and (2026-11-29) the leave of the teammates you check — everyone's
- * leave is open to all (type, dates, hours, and since 0031 its reason).
+ * Calendar (Team → Leave until 2026-12-02): your month with your leave, and (2026-11-29) the leave of the teammates
+ * you check — everyone's leave is open to all (type, dates, hours, and since 0031 its reason). Upcoming: the next
+ * five that have not ended, as item cards.
  */
 export function LeavePage() {
   const tr = useT()
@@ -62,6 +43,9 @@ export function LeavePage() {
   const nameOf = (id: string) => profiles.find((p) => p.id === id)?.name ?? ''
 
   const q = useAsync(() => store.listTeamLeave([engineer.id, ...shown], grid[0], grid[41]), [store, engineer.id, grid[0], shown.join(',')])
+  // Upcoming: from today (not the page's date), far enough ahead for the next five
+  const today = todayLocal()
+  const ahead = useAsync(() => store.listTeamLeave([engineer.id, ...shown], today, addDays(today, 730)), [store, engineer.id, today, shown.join(',')])
   const [form, setForm] = useState({ leave_type: 'annual' as LeaveType, start_date: date, end_date: date, hours_per_day: 8, note: '' })
   const [error, setError] = useState<Error | null>(null)
 
@@ -70,6 +54,7 @@ export function LeavePage() {
       await store.addLeave({ ...form, user_id: engineer.id })
       setError(null)
       q.reload()
+      ahead.reload()
     } catch (e) {
       setError(e as Error)
     }
@@ -79,6 +64,7 @@ export function LeavePage() {
     try {
       await store.deleteLeave(id)
       q.reload()
+      ahead.reload()
     } catch (e) {
       setError(e as Error)
     }
@@ -133,7 +119,7 @@ export function LeavePage() {
       </Card>
 
       <div className="flex flex-col gap-4">
-        <Card title={tr('Request leave')}>
+        <Card title={tr('Request calendar')}>
           <div className="space-y-3">
             <Field label="Type">
               <select
@@ -182,24 +168,27 @@ export function LeavePage() {
           {people.length ? <TeamPicker people={people} checked={shown} onChange={setShown} /> : <p className="text-sm text-muted">다른 사람이 없습니다.</p>}
         </Card>
 
-        <Card title={tr('This month')}>
-          <ul className="space-y-2 text-sm">
-            {leaves.length === 0 && <li className="text-muted">{tr('No leave.')}</li>}
-            {leaves.map((l) => (
-              <li key={l.id} className="flex items-center gap-2" data-testid="leave-item" data-person={l.user_id}>
-                <span className="min-w-0 flex-1">
-                  {!mine(l) && <span className="text-muted">{nameOf(l.user_id)} · </span>}
-                  <strong>{LEAVE_LABEL[l.leave_type]}</strong> · {l.start_date.slice(5)}
-                  {l.end_date !== l.start_date && `–${l.end_date.slice(5)}`} · {l.hours_per_day}h/day
-                </span>
-                {canEdit && mine(l) && (
-                  <button aria-label="Delete leave" className="rounded-control p-1 text-muted hover:bg-sage-light" onClick={() => void remove(l.id)}>
-                    <Trash2 size={14} />
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+        <Card title={tr('Upcoming')}>
+          {(() => {
+            const next = upcomingLeave(ahead.data ?? [], today)
+            if (!ahead.data) return ahead.error ? <ErrorNote error={ahead.error} /> : <p className="text-sm text-muted">…</p>
+            if (next.length === 0) return <p className="text-sm text-muted">{tr('No upcoming.')}</p>
+            return (
+              <ul className="space-y-1.5">
+                {next.map((l) => (
+                  <LeaveCard
+                    key={l.id}
+                    testId="leave-item"
+                    leave={l}
+                    today={today}
+                    person={l.user_id === user.id ? `나-${user.name}` : nameOf(l.user_id)}
+                    color={personColor(l.user_id, prefs, order)}
+                    onDelete={canEdit && mine(l) ? () => remove(l.id) : undefined}
+                  />
+                ))}
+              </ul>
+            )
+          })()}
         </Card>
       </div>
     </div>

@@ -9,7 +9,7 @@ describe('legacyPath: old /timesheets addresses open the same screen in the new 
     expect(legacyPath('/timesheets/weekly')).toBe('/work/weekly')
     expect(legacyPath('/timesheets/org')).toBe('/team')
     expect(legacyPath('/timesheets/group')).toBe('/team/group')
-    expect(legacyPath('/timesheets/leave/')).toBe('/team/leave')
+    expect(legacyPath('/timesheets/leave/')).toBe('/team/calendar')
     expect(legacyPath('/timesheets/projects')).toBe('/projects/mapping')
   })
   it('sends unknown old tabs to Daily Log', () => {

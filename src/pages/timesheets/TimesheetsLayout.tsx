@@ -75,7 +75,7 @@ const GROUPS: Record<MenuGroup, { title: TextKey; tabs: { to: string; label: Tex
     tabs: [
       { to: '/team', label: 'Org Chart', end: true },
       ...(GROUP_TIMESHEET ? [{ to: '/team/group', label: 'Group Timesheet' as const }] : []),
-      { to: '/team/leave', label: 'Leave' },
+      { to: '/team/calendar', label: 'Calendar' },
       // 2단계 PM 기능
       { to: '/team/requests', label: 'Requests' },
       { to: '/team/pm', label: 'PM view' },

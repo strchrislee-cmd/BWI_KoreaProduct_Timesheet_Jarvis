@@ -38,6 +38,12 @@ function LegacyTimesheets() {
   return <Navigate to={{ pathname: legacyPath(pathname), search, hash }} replace />
 }
 
+/** Team → Leave is Calendar since 2026-12-02: the old address (bookmarks, links) opens it, date kept */
+function ToCalendar() {
+  const { search, hash } = useLocation()
+  return <Navigate to={{ pathname: '/team/calendar', search, hash }} replace />
+}
+
 /** After signing in with an e-mail link (invite, forgotten password): go to Settings to set a password. */
 function AfterLinkSignIn() {
   const navigate = useNavigate()
@@ -79,7 +85,8 @@ export function App() {
         <Route path="team" element={<TimesheetsLayout group="team" />}>
           <Route index element={<OrgChart />} />
           <Route path="group" element={GROUP_TIMESHEET ? <GroupTimesheetPage /> : <Navigate to="/team" replace />} />
-          <Route path="leave" element={<LeavePage />} />
+          <Route path="calendar" element={<LeavePage />} />
+          <Route path="leave" element={<ToCalendar />} />
           <Route path="requests" element={<RequestsPage />} />
           <Route path="pm" element={<PmView />} />
           <Route path="report" element={<WeeklyReportPage />} />

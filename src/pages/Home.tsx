@@ -10,7 +10,6 @@ import { DEFAULT_HOME, HOME_COLS, WIDGETS, addWidget, missingWidgets, moveWidget
 import { KANBAN_LABEL, cardKey, collapseCards, dayCount, type KanbanCard, type KanbanGroup } from '../domain/kanban'
 import { mergeRows, mergeSlots, mergeTargets, ownRowId, type CardMerge } from '../domain/cardMerges'
 import { orgRows, visibleIds, withoutTestAccounts, type AccessRequest } from '../domain/org'
-import { leaveLength } from '../domain/leave'
 import { doingNow, periodStart, projectTotals, workRecords, type WorkPeriod } from '../domain/projectHub'
 import { EMPTY_TASK_LABEL } from '../domain/quickTasks'
 import { SLOT_HOURS, addDays, currentSlot, slotToTime, todayLocal } from '../domain/time'
@@ -21,7 +20,7 @@ import { useAsync, useMinuteClock } from '../lib/hooks'
 import { useT } from '../lib/i18n'
 import { categoryColor, chipBg, personColor } from './timesheets/colors'
 import { CardDetail } from './timesheets/CardDetail'
-import { LEAVE_LABEL } from './timesheets/Leave'
+import { LeaveCard } from './timesheets/LeaveCard'
 import { displayName } from './timesheets/projectUi'
 import { useColorPrefs } from './timesheets/useColorPrefs'
 import { NoticesWidget } from './board/NoticesWidget'
@@ -159,7 +158,7 @@ export function Home() {
     today: { to: `/work?date=${today}`, label: 'Daily Log' },
     team: { to: `/work/kanban?date=${today}`, label: 'Daily Kanban' },
     worklog: { to: `/work/kanban?date=${today}`, label: 'Daily Kanban' },
-    leave: { to: `/team/leave?date=${today}`, label: 'Leave' },
+    leave: { to: `/team/calendar?date=${today}`, label: 'Calendar' },
     quicklinks: { to: `/projects?date=${today}`, label: 'Project hub' },
     notices: { to: `/board?tag=${encodeURIComponent('공지사항')}`, label: '게시판' },
     news: { to: '/board', label: '게시판' },
@@ -543,7 +542,7 @@ function WorkLogWidget({ d, today, onChanged }: { d: HomeData; today: string; on
   )
 }
 
-/** 휴가: mine and the people checked in Team → Leave, from today for two weeks */
+/** 휴가: mine and the people checked in Team → Calendar, from today for two weeks — as item cards (2026-12-02) */
 function LeaveWidget({ d, today }: { d: HomeData; today: string }) {
   const { store } = useStore()
   const user = useUser()
@@ -551,37 +550,33 @@ function LeaveWidget({ d, today }: { d: HomeData; today: string }) {
   const ids = [user.id, ...prefs.leaveTeam.filter((id) => id !== user.id)]
   const to = addDays(today, LEAVE_DAYS - 1)
   const q = useAsync(() => store.listTeamLeave(ids, today, to), [store, ids.join(','), today, to])
-  // 나-설정 이름 for yourself; everyone in their own colour (as on the Leave calendar and the Daily Kanban)
+  // 나-설정 이름 for yourself; everyone in their own colour (as on the Calendar and the Daily Kanban)
   const nameOf = (id: string) => (id === user.id ? `나-${user.name}` : (d.profiles.find((p) => p.id === id)?.name ?? ''))
   const order = orgRows(d.profiles).map((r) => r.person.id)
-  const when = (from: string, until: string) => {
-    const a = from < today ? today : from
-    const f = (x: string) => (x === today ? '오늘' : x.slice(5).replace('-', '/'))
-    return a === until ? f(a) : `${f(a)}–${f(until)}`
-  }
   if (!q.data) return q.error ? <ErrorNote error={q.error} /> : <Loading />
   return (
     <>
       {q.data.length === 0 ? (
-        <p className="text-sm text-muted">앞으로 2주 동안 휴가가 없습니다{prefs.leaveTeam.length ? '' : ' (팀원은 Team → Leave에서 체크하면 함께 나옵니다)'}.</p>
+        <p className="text-sm text-muted">앞으로 2주 동안 휴가가 없습니다{prefs.leaveTeam.length ? '' : ' (팀원은 Team → Calendar에서 체크하면 함께 나옵니다)'}.</p>
       ) : (
-        <ul className="space-y-1">
+        <ul className="space-y-1.5">
           {q.data.map((l) => (
-            <li key={l.id} data-testid="leave-row" data-person={l.user_id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-control bg-white/80 px-3 py-1.5 text-sm">
-              <span className="shrink-0 font-mono text-xs">{when(l.start_date, l.end_date)}</span>
-              <span className="shrink-0 rounded-chip bg-black/[0.06] px-1.5 text-[11px] font-semibold" data-testid="leave-length" title={`${l.start_date} ~ ${l.end_date} · 평일만 셈`}>
-                {leaveLength(l).text}
-              </span>
-              <span className="te-clip shrink-0 rounded-chip px-1.5 py-0.5 text-xs font-semibold" style={{ backgroundColor: chipBg(personColor(l.user_id, prefs, order)) }} data-testid="leave-person">
-                {nameOf(l.user_id)}
-              </span>
-              {l.note && (
-                <span className="min-w-0 flex-1 truncate text-xs" title={l.note} data-testid="leave-note">
-                  {l.note}
-                </span>
-              )}
-              <span className="ml-auto shrink-0 text-xs text-muted">{LEAVE_LABEL[l.leave_type]}</span>
-            </li>
+            <LeaveCard
+              key={l.id}
+              testId="leave-row"
+              leave={l}
+              today={today}
+              person={nameOf(l.user_id)}
+              color={personColor(l.user_id, prefs, order)}
+              onDelete={
+                l.user_id === user.id
+                  ? async () => {
+                      await store.deleteLeave(l.id)
+                      q.reload()
+                    }
+                  : undefined
+              }
+            />
           ))}
         </ul>
       )}

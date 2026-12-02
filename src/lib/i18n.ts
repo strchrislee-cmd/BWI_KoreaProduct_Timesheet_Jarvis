@@ -34,7 +34,7 @@ const KO = {
   'Weekly Result': '주간 결과',
   'Group Timesheet': '그룹 타임시트',
   Projects: '프로젝트',
-  Leave: '휴가',
+  Calendar: '캘린더',
   'Org Chart': '조직도',
   Team: '팀원',
   // Daily Log
@@ -77,10 +77,10 @@ const KO = {
   Status: '상태',
   Active: '사용 중',
   'Not in sheet': '시트에 없음',
-  // Leave
-  'Request leave': '휴가 신청',
-  'This month': '이번 달',
-  'No leave.': '휴가 없음',
+  // Calendar (Team → Leave until 2026-12-02)
+  'Request calendar': '일정 신청',
+  Upcoming: '다가오는 일정',
+  'No upcoming.': '다가오는 일정 없음',
 } as const
 
 export type TextKey = keyof typeof KO
