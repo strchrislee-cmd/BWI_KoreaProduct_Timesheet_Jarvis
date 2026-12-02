@@ -4,7 +4,7 @@
 // (triggers); each person marks what they have read: unread = not read and not their own.
 
 export type NewsTab = 'team' | 'work'
-export type NewsKind = 'notice' | 'link' | 'shared' | 'done' | 'donecheck' | 'start' | 'request' | 'answer'
+export type NewsKind = 'notice' | 'link' | 'shared' | 'done' | 'donecheck' | 'start' | 'request' | 'answer' | 'leave'
 
 export interface TeamNews {
   id: string
@@ -41,6 +41,8 @@ export const NEWS_KIND_LABEL: Record<NewsKind, string> = {
   start: '새 업무',
   request: '긴급 요청',
   answer: '요청 답',
+  // 0032: someone put a leave in for a teammate
+  leave: '일정 등록',
 }
 
 export const newsTabOf = (kind: NewsKind): NewsTab => (kind === 'notice' || kind === 'link' || kind === 'shared' ? 'team' : 'work')

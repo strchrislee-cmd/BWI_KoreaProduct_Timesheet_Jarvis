@@ -17,9 +17,9 @@ const report = createReport({
   criteria: [
     'Team 메뉴 탭이 Calendar(주소 /team/calendar), 예전 주소 /team/leave?date=…는 날짜 그대로 Calendar로. Home 휴가 위젯의 바로가기도 Calendar.',
     '오른쪽 카드 제목 Request calendar · Upcoming. Upcoming은 오늘 기준 아직 안 끝난 일정 중 가까운 5개(지난 것 · 6번째는 없음).',
-    '카드: 1줄 사유(없으면 종류) · 오늘/진행 중/내일/D-n · 내 일정에만 …, 2줄 사람 칩(나-이름) · 종류 칩 · 날짜 · 일수.',
+    '카드: 1줄 사유(없으면 종류) · 오늘/진행 중/내일/D-n · 지울 수 있는 일정에만 …(본인 · 넣은 사람 · 관리자, 0032), 2줄 사람 칩(나-이름) · 종류 칩 · 날짜 · 일수.',
     '… → 이 일정 삭제 → 그 일정이 빠지고 다음 일정이 5번째로 올라옴.',
-    'Home 휴가 위젯도 같은 카드(사람 · 종류 칩, 날짜 · 일수, 내 일정에만 …).',
+    'Home 휴가 위젯도 같은 카드(사람 · 종류 칩, 날짜 · 일수, 지울 수 있는 일정에만 …).',
   ],
 })
 
@@ -102,14 +102,14 @@ const report = createReport({
   const jiaText = text(await jiaCard.innerText())
   const menus = await items.evaluateAll((els) => els.map((e) => (e.querySelector('button[aria-label^="More for"]') ? 'O' : '-')).join(''))
   report.check({
-    name: '카드: 사유 · 진행 중 · …(내 일정만) / 사람 칩(나-이름) · 종류 칩 · 날짜 · 일수',
-    expected: `첫 카드 '감기 진행 중 나-${me.name} Sick leave 11/30–12/03 · 4일', 서지아 카드 '병원 진료 내일 서지아 Half-day AM 12/03 · 4시간', … 있는 카드 O-O-O(내 것만), 사람 칩에 색`,
+    name: '카드: 사유 · 진행 중 · …(관리자는 모두 지울 수 있음) / 사람 칩(나-이름) · 종류 칩 · 날짜 · 일수',
+    expected: `첫 카드 '감기 진행 중 나-${me.name} Sick leave 11/30–12/03 · 4일', 서지아 카드 '병원 진료 내일 서지아 Half-day AM 12/03 · 4시간', … 있는 카드 O-O-O-O-O(관리자), 사람 칩에 색`,
     actual: `첫 카드 '${firstText}', 서지아 카드 '${jiaText}', … ${menus.split('').join('-')}, 사람 칩 ${personBg}`,
     how: 'leave-item 글자, button[aria-label^="More for"], leave-person background-color',
     pass:
       firstText === `감기 진행 중 나-${me.name} Sick leave 11/30–12/03 · 4일` &&
       jiaText === '병원 진료 내일 서지아 Half-day AM 12/03 · 4시간' &&
-      menus === 'O-O-O' &&
+      menus === 'OOOOO' &&
       personBg !== 'rgba(0, 0, 0, 0)',
   })
   await page.mouse.move(700, 10)
@@ -147,13 +147,13 @@ const report = createReport({
   const link = page.locator('[data-widget="leave"] a[href^="/team/calendar"]')
   const linkText = (await link.count()) ? text(await link.innerText()) : '(없음)'
   const c5 = report.check({
-    name: 'Home 휴가 위젯도 같은 카드(앞으로 2주), 내 일정에만 …, 바로가기는 Calendar',
-    expected: `[병원 진료 내일 서지아 Half-day AM 12/03 · 4시간 / 가족 여행 D-6 나-${me.name} Annual leave 12/08–01/07 · 23일 / 2라인 점검 D-13 서지아 Gemba walk 12/15 · 1일], … -O-, 칩 · 날짜 모두 있음, 바로가기 'Calendar'`,
+    name: 'Home 휴가 위젯도 같은 카드(앞으로 2주), 지울 수 있는 일정에만 …(관리자는 모두), 바로가기는 Calendar',
+    expected: `[병원 진료 내일 서지아 Half-day AM 12/03 · 4시간 / 가족 여행 D-6 나-${me.name} Annual leave 12/08–01/07 · 23일 / 2라인 점검 D-13 서지아 Gemba walk 12/15 · 1일], … O-O-O, 칩 · 날짜 모두 있음, 바로가기 'Calendar'`,
     actual: `[${homeRows.join(' / ')}], … ${homeMenus.split('').join('-')}, 칩 · 날짜 ${chipsOk}, 바로가기 '${linkText}'`,
     how: 'Home leave-row 글자 · More for 버튼 · leave-person/type/when, 위젯 머리의 Calendar 링크',
     pass:
       homeRows.join('|') === `병원 진료 내일 서지아 Half-day AM 12/03 · 4시간|가족 여행 D-6 나-${me.name} Annual leave 12/08–01/07 · 23일|2라인 점검 D-13 서지아 Gemba walk 12/15 · 1일` &&
-      homeMenus === '-O-' &&
+      homeMenus === 'OOO' &&
       chipsOk &&
       linkText === 'Calendar',
   })

@@ -1,4 +1,4 @@
-import { CheckCircle2, ClipboardCheck, Link2, Megaphone, PlayCircle, Zap } from 'lucide-react'
+import { CalendarDays, CheckCircle2, ClipboardCheck, Link2, Megaphone, PlayCircle, Zap } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ErrorNote, Loading, cx } from '../components/ui'
@@ -21,6 +21,7 @@ const ICON: Record<NewsKind, ReactNode> = {
   start: <PlayCircle size={14} />,
   request: <Zap size={14} />,
   answer: <Zap size={14} />,
+  leave: <CalendarDays size={14} />,
 }
 
 /**
@@ -112,6 +113,12 @@ export function NewsWidget({ profiles }: { profiles: Profile[] }) {
     if (n.kind === 'request' || n.kind === 'answer')
       return (
         <Link to="/team/requests" className={row} onClick={() => read(n)}>
+          {body(n)}
+        </Link>
+      )
+    if (n.kind === 'leave')
+      return (
+        <Link to="/team/calendar" className={row} onClick={() => read(n)}>
           {body(n)}
         </Link>
       )

@@ -2,14 +2,14 @@ import { useMemo, useState } from 'react'
 import { Button, Card, ErrorNote, Field, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { DEFAULT_LEAVE_HOURS } from '../../domain/aggregate'
-import { upcomingLeave } from '../../domain/leave'
+import { LEAVE_LABEL, canDeleteLeave, canSetLeaveFor, upcomingLeave } from '../../domain/leave'
 import { orgRows } from '../../domain/org'
 import { WEEKDAY_SHORT, addDays, monthGrid, todayLocal } from '../../domain/time'
 import type { LeaveRequest, LeaveType } from '../../domain/types'
 import { useAsync } from '../../lib/hooks'
 import { useT } from '../../lib/i18n'
 import { personColor } from './colors'
-import { LEAVE_COLOR, LEAVE_LABEL, LeaveCard } from './LeaveCard'
+import { LEAVE_COLOR, LeaveCard } from './LeaveCard'
 import { usePersonOrder } from './PersonColor'
 import { TeamPicker } from './TeamSheets'
 import { useTimesheets } from './TimesheetsLayout'
@@ -19,7 +19,9 @@ import { GROUP_TIMESHEET } from '../../lib/features'
 /**
  * Calendar (Team → Leave until 2026-12-02): your month with your leave, and (2026-11-29) the leave of the teammates
  * you check — everyone's leave is open to all (type, dates, hours, and since 0031 its reason). Upcoming: the next
- * five that have not ended, as item cards.
+ * five that have not ended, as item cards. Person (2026-12-02, 0032): leave can be put in for anyone of the same Org
+ * Chart team (any level; admins: anyone); it applies at once, the card shows who put it in, and the team gets a 새로운
+ * 소식. The person, whoever put it in, or an admin may delete it.
  */
 export function LeavePage() {
   const tr = useT()
@@ -28,7 +30,6 @@ export function LeavePage() {
   const { date, engineer, setDate, profiles } = useTimesheets()
   const { prefs, update } = useColorPrefs()
   const order = usePersonOrder()
-  const canEdit = engineer.id === user.id || user.role === 'admin'
   const grid = monthGrid(date)
   const month = date.slice(0, 7)
 
@@ -48,10 +49,16 @@ export function LeavePage() {
   const ahead = useAsync(() => store.listTeamLeave([engineer.id, ...shown], today, addDays(today, 730)), [store, engineer.id, today, shown.join(',')])
   const [form, setForm] = useState({ leave_type: 'annual' as LeaveType, start_date: date, end_date: date, hours_per_day: 8, note: '' })
   const [error, setError] = useState<Error | null>(null)
+  // whose leave the form puts in: me, then the people of my team (everyone for an admin)
+  const settable = useMemo(() => [user, ...orgRows(profiles).map((r) => r.person).filter((p) => p.id !== user.id && canSetLeaveFor(user, p))], [user, profiles])
+  const [whoPick, setWho] = useState('')
+  const who = settable.some((p) => p.id === whoPick) ? whoPick : settable.some((p) => p.id === engineer.id) ? engineer.id : user.id
 
   async function submit() {
     try {
-      await store.addLeave({ ...form, user_id: engineer.id })
+      await store.addLeave({ ...form, user_id: who })
+      // so what was just put in shows: check that person on the calendar
+      if (who !== engineer.id && !shown.includes(who)) setShown([...shown, who])
       setError(null)
       q.reload()
       ahead.reload()
@@ -121,11 +128,20 @@ export function LeavePage() {
       <div className="flex flex-col gap-4">
         <Card title={tr('Request calendar')}>
           <div className="space-y-3">
+            <Field label="Person">
+              <select className="field" value={who} aria-label="Person" onChange={(e) => setWho(e.target.value)}>
+                {settable.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.id === user.id ? `나-${p.name}` : p.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
             <Field label="Type">
               <select
                 className="field"
                 value={form.leave_type}
-                disabled={!canEdit}
+               
                 onChange={(e) => {
                   const t = e.target.value as LeaveType
                   setForm({ ...form, leave_type: t, hours_per_day: DEFAULT_LEAVE_HOURS[t] })
@@ -140,22 +156,23 @@ export function LeavePage() {
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <Field label="From">
-                <input type="date" className="field" value={form.start_date} disabled={!canEdit} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
+                <input type="date" className="field" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
               </Field>
               <Field label="To">
-                <input type="date" className="field" value={form.end_date} disabled={!canEdit} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
+                <input type="date" className="field" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
               </Field>
             </div>
             <Field label="Hours per day">
-              <input type="number" step="0.5" min="0.5" max="24" className="field" value={form.hours_per_day} disabled={!canEdit} onChange={(e) => setForm({ ...form, hours_per_day: Number(e.target.value) })} />
+              <input type="number" step="0.5" min="0.5" max="24" className="field" value={form.hours_per_day} onChange={(e) => setForm({ ...form, hours_per_day: Number(e.target.value) })} />
             </Field>
             <Field label="Note">
-              <input className="field" value={form.note} disabled={!canEdit} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="사유 (선택) · 모두에게 보입니다" />
+              <input className="field" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="사유 (선택) · 모두에게 보입니다" />
             </Field>
             <ErrorNote error={error ?? q.error} />
-            <Button className="w-full" onClick={() => void submit()} disabled={!canEdit}>
+            <Button className="w-full" onClick={() => void submit()}>
               Submit
             </Button>
+            {who !== user.id && <p className="text-xs font-semibold text-primary">{settable.find((p) => p.id === who)?.name}의 일정으로 바로 들어갑니다 · 카드에 '등록: {user.name}' · 팀의 새로운 소식(업무)에 남습니다</p>}
             <p className="text-xs text-muted">
               Weekdays only.{GROUP_TIMESHEET && <> Fills “00.Timelog--Leave” (company leave / business trip go to their own rows) in the group timesheet.</>} 휴가 종류 · 날짜 · 사유는 모두에게
               보입니다.
@@ -183,7 +200,8 @@ export function LeavePage() {
                     today={today}
                     person={l.user_id === user.id ? `나-${user.name}` : nameOf(l.user_id)}
                     color={personColor(l.user_id, prefs, order)}
-                    onDelete={canEdit && mine(l) ? () => remove(l.id) : undefined}
+                    registrar={l.created_by && l.created_by !== l.user_id ? (l.created_by === user.id ? '나' : nameOf(l.created_by) || '알 수 없음') : undefined}
+                    onDelete={canDeleteLeave(user, l) ? () => remove(l.id) : undefined}
                   />
                 ))}
               </ul>

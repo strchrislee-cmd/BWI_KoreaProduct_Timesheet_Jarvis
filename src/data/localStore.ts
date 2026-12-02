@@ -42,6 +42,7 @@ import { QUICK_NOTE_MAX, canDeleteQuickNote, canEditQuickLink, quickLinkProblem,
 import { mergedInto, type CardMerge } from '../domain/cardMerges'
 import { NOTICE_TAG, canEditPost, canPin, canDeleteComment, postProblem, type BoardComment, type BoardPost, type BoardTag } from '../domain/board'
 import type { NewsKind, TeamNews } from '../domain/news'
+import { LEAVE_FOR_OTHERS_PROBLEM, LEAVE_LABEL, canDeleteLeave, canSetLeaveFor, leaveRange } from '../domain/leave'
 
 // Demo mode: same behaviour as the Supabase schema, persisted in localStorage.
 const KEY = 'timecrumbs-demo-v1'
@@ -1318,10 +1319,25 @@ export class LocalStore implements DataStore {
   }
   async addLeave(leave: Omit<LeaveRequest, 'id'>) {
     if (leave.end_date < leave.start_date) throw new Error('End date is before start date')
-    this.mutate((s) => s.leaves.push({ ...leave, id: uid() }))
+    // as 0032: for me, anyone of my Org Chart team, or anyone (admin); who put it in is kept
+    const me = this.me()
+    const target = this.state.profiles.find((p) => p.id === leave.user_id)
+    if (!canSetLeaveFor(me, target)) throw new Error(LEAVE_FOR_OTHERS_PROBLEM)
+    const row: LeaveRequest = { ...leave, id: uid(), created_by: me.id }
+    this.mutate((s) => {
+      s.leaves.push(row)
+      const team = this.teamOf(row.user_id)
+      if (row.user_id !== me.id && team)
+        this.addNews(s, { kind: 'leave', team, actor_id: me.id, title: `${target!.name} · ${LEAVE_LABEL[row.leave_type]}`, detail: [leaveRange(row), row.note.trim()].filter(Boolean).join(' · '), ref_id: row.id })
+    })
   }
   async deleteLeave(id: string) {
-    this.mutate((s) => (s.leaves = s.leaves.filter((l) => l.id !== id)))
+    const l = this.state.leaves.find((x) => x.id === id)
+    if (l && !canDeleteLeave(this.me(), l)) throw new Error('이 일정은 본인, 넣은 사람, 관리자만 지울 수 있습니다.')
+    this.mutate((s) => {
+      s.leaves = s.leaves.filter((x) => x.id !== id)
+      s.teamNews = s.teamNews.filter((n) => !(n.kind === 'leave' && n.ref_id === id))
+    })
   }
 
   async listInvitations() {

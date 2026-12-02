@@ -1,4 +1,5 @@
 import type { TeamNews } from '../domain/news'
+import { LEAVE_FOR_OTHERS_PROBLEM } from '../domain/leave'
 import type { KanbanCard, KanbanMove, KanbanStatus, KanbanTask, MoveReason } from '../domain/kanban'
 import type { NewRequest, WorkRequest } from '../domain/requests'
 import type { TeamsEvent } from '../domain/teams'
@@ -740,6 +741,9 @@ export class SupabaseStore implements DataStore {
     const res = await this.sb.from('leave_requests').insert(leave)
     // Parental leave · Gemba walk need 0031
     if (res.error && /enum leave_type/.test(res.error.message)) throw new Error(NEEDS_0031)
+    // someone else's leave: same Org Chart team only, and only once 0032 is run
+    if (res.error && /row-level security/.test(res.error.message) && leave.user_id !== (await this.userId()))
+      throw new Error(`${LEAVE_FOR_OTHERS_PROBLEM} 같은 팀인데도 안 되면 DB 변경 0032를 실행해야 합니다.`)
     must(res)
   }
   async deleteLeave(id: string) {

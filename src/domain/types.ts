@@ -188,6 +188,8 @@ export interface LeaveRequest {
   end_date: string
   hours_per_day: number
   note: string
+  /** who put it in (0032): someone of the same team may put leave in for another; empty before 0032 */
+  created_by?: string | null
 }
 
 /** what POST /api/admin/invite did — invite / login_link: e-mail sent; password_new / password_reset: account made / password set, no e-mail */

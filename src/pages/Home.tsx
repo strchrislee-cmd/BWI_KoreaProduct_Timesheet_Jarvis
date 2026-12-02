@@ -21,6 +21,7 @@ import { useT } from '../lib/i18n'
 import { categoryColor, chipBg, personColor } from './timesheets/colors'
 import { CardDetail } from './timesheets/CardDetail'
 import { LeaveCard } from './timesheets/LeaveCard'
+import { canDeleteLeave } from '../domain/leave'
 import { displayName } from './timesheets/projectUi'
 import { useColorPrefs } from './timesheets/useColorPrefs'
 import { NoticesWidget } from './board/NoticesWidget'
@@ -568,8 +569,9 @@ function LeaveWidget({ d, today }: { d: HomeData; today: string }) {
               today={today}
               person={nameOf(l.user_id)}
               color={personColor(l.user_id, prefs, order)}
+              registrar={l.created_by && l.created_by !== l.user_id ? (l.created_by === user.id ? '나' : d.profiles.find((p) => p.id === l.created_by)?.name || '알 수 없음') : undefined}
               onDelete={
-                l.user_id === user.id
+                canDeleteLeave(user, l)
                   ? async () => {
                       await store.deleteLeave(l.id)
                       q.reload()

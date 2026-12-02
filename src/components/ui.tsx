@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router'
 import { MoreHorizontal, X } from 'lucide-react'
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react'
 
@@ -41,38 +42,49 @@ export function Card({
 
 /**
  * The basic list item (2026-12-02, the shape of Home 업무 기록): line 1 the title, a bold note on the right and "…"
- * only when there is something to change; line 2 coloured chips and a small value on the right. `children` go
- * below (e.g. what "…" opens).
+ * only when there is something to change; line 2 coloured chips and a small value on the right. `lead` sits on the
+ * left (an icon, a checkbox); `to` / `href` / `onOpen` make the whole card a link or a button (then no "…");
+ * `children` go below (e.g. what "…" opens, answer buttons).
  */
 export function ItemCard({
   title,
   titleHint,
+  titleClass,
   aside,
   asideClass,
   menu,
   chips,
   value,
+  lead,
+  to,
+  href,
+  onOpen,
   className,
   children,
   ...rest
 }: {
   title: ReactNode
   titleHint?: string
+  titleClass?: string
   aside?: ReactNode
   asideClass?: string
   menu?: { label: string; hint?: string; onClick: () => void }
   chips?: ReactNode
   value?: ReactNode
+  lead?: ReactNode
+  to?: string
+  href?: string
+  onOpen?: () => void
   className?: string
   children?: ReactNode
 } & Omit<HTMLAttributes<HTMLLIElement>, 'title'>) {
-  return (
-    <li className={cx('rounded-control bg-white/80 px-3 py-1.5 text-sm', className)} {...rest}>
+  const lines = (
+    <>
       <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate font-semibold" title={titleHint}>
+        <span className={cx('min-w-0 flex-1 truncate', titleClass ?? 'font-semibold')} title={titleHint}>
           {title}
         </span>
-        {aside != null && <b className={cx('shrink-0 text-xs', asideClass)}>{aside}</b>}
+        {aside != null && aside !== false && <b className={cx('shrink-0 text-xs', asideClass)}>{aside}</b>}
         {menu && (
           <button type="button" aria-label={menu.label} title={menu.hint} className="shrink-0 rounded-control px-1 text-muted hover:bg-black/5" onClick={menu.onClick}>
             <MoreHorizontal size={14} />
@@ -85,7 +97,36 @@ export function ItemCard({
           {value != null && <span className="ml-auto font-mono">{value}</span>}
         </div>
       )}
-      {children}
+    </>
+  )
+  const content = lead ? (
+    <div className="flex items-start gap-2">
+      <span className="mt-0.5 shrink-0">{lead}</span>
+      <div className="min-w-0 flex-1">{lines}</div>
+    </div>
+  ) : (
+    lines
+  )
+  const box = 'block w-full px-3 py-1.5 text-left'
+  const open = cx(box, 'rounded-control hover:bg-white')
+  return (
+    <li className={cx('rounded-control bg-white/80 text-sm', className)} {...rest}>
+      {to ? (
+        <Link to={to} className={open} onClick={onOpen}>
+          {content}
+        </Link>
+      ) : href ? (
+        <a href={href} target="_blank" rel="noopener noreferrer" className={open} onClick={onOpen}>
+          {content}
+        </a>
+      ) : onOpen ? (
+        <button type="button" className={open} onClick={onOpen}>
+          {content}
+        </button>
+      ) : (
+        <div className={box}>{content}</div>
+      )}
+      {children && <div className="px-3 pb-1.5">{children}</div>}
     </li>
   )
 }

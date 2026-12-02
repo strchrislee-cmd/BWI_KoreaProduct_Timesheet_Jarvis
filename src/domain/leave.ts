@@ -1,7 +1,18 @@
 // How long a leave is (2026-12-02, the Home 휴가 widget): leave counts weekdays only, so whole days are weekdays;
 // a leave of fewer than 8 hours a day (반차 and the like) reads in hours.
 import { addDays, isWeekend } from './time'
-import type { LeaveRequest } from './types'
+import type { LeaveRequest, LeaveType, Profile } from './types'
+
+export const LEAVE_LABEL: Record<LeaveType, string> = {
+  annual: 'Annual leave',
+  half_am: 'Half-day AM',
+  half_pm: 'Half-day PM',
+  sick: 'Sick leave',
+  company: 'Company leave',
+  biz_trip: 'Business trip',
+  parental: 'Parental leave',
+  gemba_walk: 'Gemba walk',
+}
 
 export const FULL_DAY_HOURS = 8
 
@@ -35,3 +46,21 @@ export function upcomingLeave<T extends Pick<LeaveRequest, 'start_date' | 'end_d
     .sort((a, b) => a.start_date.localeCompare(b.start_date) || a.end_date.localeCompare(b.end_date))
     .slice(0, n)
 }
+
+/**
+ * 팀원 일정 대신 넣기 (2026-12-02, 0032): whose leave I may put in — mine, anyone of my Org Chart team (any level,
+ * above or below), anyone (admin). It applies at once; who put it in is kept.
+ */
+export function canSetLeaveFor(me: Pick<Profile, 'id' | 'role' | 'team'>, target: Pick<Profile, 'id' | 'team'> | undefined): boolean {
+  if (!target) return false
+  if (target.id === me.id || me.role === 'admin') return true
+  const team = me.team?.trim()
+  return !!team && team === target.team?.trim()
+}
+
+/** what both stores say when the person is not mine to set */
+export const LEAVE_FOR_OTHERS_PROBLEM = '같은 팀(조직도) 사람의 일정만 넣을 수 있습니다.'
+
+/** who may delete a leave: the person, whoever put it in, an admin */
+export const canDeleteLeave = (me: Pick<Profile, 'id' | 'role'>, l: Pick<LeaveRequest, 'user_id' | 'created_by'>) => l.user_id === me.id || l.created_by === me.id || me.role === 'admin'
+

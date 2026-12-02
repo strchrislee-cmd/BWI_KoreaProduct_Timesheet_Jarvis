@@ -1190,3 +1190,33 @@ set role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-000000000011');
 select pg_temp.check((select string_agg(leave_type::text || ':' || note, ',' order by start_date) from list_team_leave('2027-01-01', '2027-02-28', array['00000000-0000-0000-0000-00000000000c']::uuid[])) = 'parental:육아휴직,gemba_walk:라인 점검', 'Parental leave and Gemba walk are leave kinds; someone of another team sees them with their reason');
 reset role;
+
+-- ── 0032 팀원 일정 대신 넣기: same Org Chart team, any level, at once; who put it in is kept; 새로운 소식 ──
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+-- an L1 puts one in for the L2 above, same team (설계팀)
+select pg_temp.check(pg_temp.affected($$insert into leave_requests (user_id, leave_type, start_date, end_date, hours_per_day, note) values ('00000000-0000-0000-0000-00000000000f', 'annual', '2027-03-08', '2027-03-09', 8, '대신 등록')$$) = 1, 'an L1 puts leave in for the L2 above (same team)');
+select pg_temp.check((select created_by from list_team_leave('2027-03-01', '2027-03-31', array['00000000-0000-0000-0000-00000000000f']::uuid[]) where note = '대신 등록') = '00000000-0000-0000-0000-00000000000c', '… who put it in is kept (list_team_leave gives created_by)');
+select pg_temp.expect_error($$insert into leave_requests (user_id, leave_type, start_date, end_date, hours_per_day) values ('00000000-0000-0000-0000-000000000011', 'annual', '2027-03-10', '2027-03-10', 8)$$, 'not for someone of another team (시험팀)');
+select pg_temp.expect_error($$insert into leave_requests (user_id, leave_type, start_date, end_date, hours_per_day, created_by) values ('00000000-0000-0000-0000-00000000000f', 'annual', '2027-03-11', '2027-03-11', 8, '00000000-0000-0000-0000-00000000000f')$$, 'always as yourself (created_by is you)');
+select pg_temp.check(pg_temp.affected($$update leave_requests set note = 'x' where note = '대신 등록'$$) = 0, 'putting it in does not let you change it');
+reset role;
+select pg_temp.check((select count(*) from team_news where kind = 'leave' and tab = 'work' and team = '설계팀' and actor_id = '00000000-0000-0000-0000-00000000000c') = 1, '새로운 소식 → 업무: 일정 등록, for the person''s team, by who put it in');
+select pg_temp.check((select title from team_news where kind = 'leave') = (select name from profiles where id = '00000000-0000-0000-0000-00000000000f') || ' · Annual leave', '… the person and the kind');
+select pg_temp.check((select detail from team_news where kind = 'leave') = '03/08–03/09 · 대신 등록', '… the dates and the reason');
+set role authenticated;
+-- the L2 puts one in for the L1 below: both ways
+select pg_temp.login('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check(pg_temp.affected($$insert into leave_requests (user_id, leave_type, start_date, end_date, hours_per_day, note) values ('00000000-0000-0000-0000-00000000000c', 'biz_trip', '2027-03-15', '2027-03-15', 8, '출장 대신')$$) = 1, 'an L2 puts one in for the L1 below');
+select pg_temp.check(pg_temp.affected($$delete from leave_requests where user_id = '00000000-0000-0000-0000-00000000000c' and leave_type = 'parental'$$) = 0, 'not delete what the person put in themselves');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-000000000011');
+select pg_temp.check(pg_temp.affected($$delete from leave_requests where note = '대신 등록'$$) = 0, 'someone else cannot delete it');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check(pg_temp.affected($$delete from leave_requests where note = '대신 등록'$$) = 1, 'who put it in deletes it');
+select pg_temp.check(pg_temp.affected($$delete from leave_requests where note = '출장 대신'$$) = 1, 'the person deletes what was put in for them');
+reset role;
+select pg_temp.check((select count(*) from team_news where kind = 'leave') = 0, 'deleting takes its news away');

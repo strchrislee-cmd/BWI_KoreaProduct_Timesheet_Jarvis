@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { leaveLength, leaveRange, leaveWhen, upcomingLeave } from '../src/domain/leave'
+import { canDeleteLeave, canSetLeaveFor, leaveLength, leaveRange, leaveWhen, upcomingLeave } from '../src/domain/leave'
+import { NEWS_KIND_LABEL, newsTabOf } from '../src/domain/news'
 import { DEFAULT_LEAVE_HOURS, LEAVE_TARGET } from '../src/domain/aggregate'
 
 describe('휴가 일수 (2026-12-02)', () => {
