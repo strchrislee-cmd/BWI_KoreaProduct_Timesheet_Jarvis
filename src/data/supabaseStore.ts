@@ -55,6 +55,7 @@ const NEEDS_0027 = '게시판은 DB 변경 0027을 실행한 뒤에 쓸 수 있�
 const NEEDS_0028 = '게시판 사진은 DB 변경 0028(사진 저장소)을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0029 = '팀 링크로 전환 · 새로운 소식은 DB 변경 0029를 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0030 = '카드 삭제는 DB 변경 0030을 실행한 뒤에 쓸 수 있습니다.'
+const NEEDS_0031 = 'Parental leave · Gemba walk는 DB 변경 0031을 실행한 뒤에 쓸 수 있습니다.'
 
 function must<T>(res: Result<T>): T {
   if (res.error) throw new Error(res.error.message)
@@ -736,7 +737,10 @@ export class SupabaseStore implements DataStore {
     return must<LeaveRequest[]>(res).map((l) => ({ ...l, hours_per_day: Number(l.hours_per_day) }))
   }
   async addLeave(leave: Omit<LeaveRequest, 'id'>) {
-    must(await this.sb.from('leave_requests').insert(leave))
+    const res = await this.sb.from('leave_requests').insert(leave)
+    // Parental leave · Gemba walk need 0031
+    if (res.error && /enum leave_type/.test(res.error.message)) throw new Error(NEEDS_0031)
+    must(res)
   }
   async deleteLeave(id: string) {
     must(await this.sb.from('leave_requests').delete().eq('id', id))

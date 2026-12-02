@@ -650,7 +650,7 @@ reset role;
 set role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-00000000000f');
 select pg_temp.check((select count(*) from list_team_leave('2026-11-01', '2026-12-31', array['00000000-0000-0000-0000-00000000000c']::uuid[])) = 2, 'anyone sees a teammate''s leave (type and dates)');
-select pg_temp.check((select bool_and(note = '') from list_team_leave('2026-11-01', '2026-12-31', array['00000000-0000-0000-0000-00000000000c']::uuid[])), '… but not the note');
+select pg_temp.check((select note from list_team_leave('2026-11-01', '2026-12-31', array['00000000-0000-0000-0000-00000000000c']::uuid[]) where leave_type = 'sick') = '병원 진료', '… and its reason (0031: the reason is shown to everyone, the ones written before too)');
 select pg_temp.check((select count(*) from list_team_leave('2026-12-10', '2026-12-31', array['00000000-0000-0000-0000-00000000000c']::uuid[])) = 0, 'only leave that touches the dates asked for');
 select pg_temp.check((select count(*) from leave_requests where user_id = '00000000-0000-0000-0000-00000000000c') = 0, 'the leave table itself still shows only your own');
 select pg_temp.check((select count(*) from nonwork_items) = 3 and (select string_agg(name, ',' order by sort_order) from nonwork_items) = '점심,휴식,퇴근', 'everyone reads the Non-Work list (점심 · 휴식 · 퇴근 to start)');
@@ -1177,4 +1177,16 @@ select pg_temp.check((select deleted_at is not null from kanban_cards where id =
 select pg_temp.check(pg_temp.affected($$update kanban_cards set deleted_at = null where id = '00000000-0000-0000-0000-0000000000f7'$$) = 1, 'the owner brings it back');
 select pg_temp.check((select deleted_at is null from kanban_cards where id = '00000000-0000-0000-0000-0000000000f7'), '… and it is a live card again');
 delete from kanban_cards where id = '00000000-0000-0000-0000-0000000000f7';
+reset role;
+
+-- ── 0031 휴가: Parental leave · Gemba walk; the reason for everyone ──
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+insert into leave_requests (user_id, leave_type, start_date, end_date, hours_per_day, note) values
+  ('00000000-0000-0000-0000-00000000000c', 'parental', '2027-01-04', '2027-01-29', 8, '육아휴직'),
+  ('00000000-0000-0000-0000-00000000000c', 'gemba_walk', '2027-02-01', '2027-02-01', 4, '라인 점검');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-000000000011');
+select pg_temp.check((select string_agg(leave_type::text || ':' || note, ',' order by start_date) from list_team_leave('2027-01-01', '2027-02-28', array['00000000-0000-0000-0000-00000000000c']::uuid[])) = 'parental:육아휴직,gemba_walk:라인 점검', 'Parental leave and Gemba walk are leave kinds; someone of another team sees them with their reason');
 reset role;

@@ -22,6 +22,8 @@ export const LEAVE_LABEL: Record<LeaveType, string> = {
   sick: 'Sick leave',
   company: 'Company leave',
   biz_trip: 'Business trip',
+  parental: 'Parental leave',
+  gemba_walk: 'Gemba walk',
 }
 const LEAVE_COLOR: Record<LeaveType, string> = {
   annual: 'bg-primary text-white',
@@ -30,11 +32,13 @@ const LEAVE_COLOR: Record<LeaveType, string> = {
   sick: 'bg-cat-meeting',
   company: 'bg-[#d9d9d9]',
   biz_trip: 'bg-cat-general',
+  parental: 'bg-[#fbcfe8]',
+  gemba_walk: 'bg-[#fde68a]',
 }
 
 /**
  * Leave: your month with your leave, and (2026-11-29) the leave of the teammates you check — everyone's
- * leave is open to all (type, dates, hours; the note stays with the person and admins).
+ * leave is open to all (type, dates, hours, and since 0031 its reason).
  */
 export function LeavePage() {
   const tr = useT()
@@ -84,14 +88,14 @@ export function LeavePage() {
   const mine = (l: LeaveRequest) => l.user_id === engineer.id
   const chip = (l: LeaveRequest) =>
     mine(l) ? (
-      <div key={l.id} className={cx('mt-1 truncate rounded-chip px-2 text-[11px] font-semibold', LEAVE_COLOR[l.leave_type])} data-testid="leave-chip" data-person={l.user_id}>
+      <div key={l.id} className={cx('mt-1 truncate rounded-chip px-2 text-[11px] font-semibold', LEAVE_COLOR[l.leave_type])} title={[LEAVE_LABEL[l.leave_type], l.note].filter(Boolean).join(' · ')} data-testid="leave-chip" data-person={l.user_id}>
         {LEAVE_LABEL[l.leave_type]}
       </div>
     ) : (
       <div
         key={l.id}
         className="mt-1 flex items-center gap-1 truncate rounded-chip border border-black/10 bg-white/90 px-1.5 text-[11px] font-semibold"
-        title={`${nameOf(l.user_id)} · ${LEAVE_LABEL[l.leave_type]}`}
+        title={[nameOf(l.user_id), LEAVE_LABEL[l.leave_type], l.note].filter(Boolean).join(' · ')}
         data-testid="leave-chip"
         data-person={l.user_id}
       >
@@ -160,15 +164,15 @@ export function LeavePage() {
               <input type="number" step="0.5" min="0.5" max="24" className="field" value={form.hours_per_day} disabled={!canEdit} onChange={(e) => setForm({ ...form, hours_per_day: Number(e.target.value) })} />
             </Field>
             <Field label="Note">
-              <input className="field" value={form.note} disabled={!canEdit} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="optional · 본인과 관리자만 봅니다" />
+              <input className="field" value={form.note} disabled={!canEdit} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="사유 (선택) · 모두에게 보입니다" />
             </Field>
             <ErrorNote error={error ?? q.error} />
             <Button className="w-full" onClick={() => void submit()} disabled={!canEdit}>
               Submit
             </Button>
             <p className="text-xs text-muted">
-              Weekdays only.{GROUP_TIMESHEET && <> Fills “00.Timelog--Leave” (company leave / business trip go to their own rows) in the group timesheet.</>} 휴가 종류와 날짜는 모두에게
-              보이고, 메모는 본인과 관리자만 봅니다.
+              Weekdays only.{GROUP_TIMESHEET && <> Fills “00.Timelog--Leave” (company leave / business trip go to their own rows) in the group timesheet.</>} 휴가 종류 · 날짜 · 사유는 모두에게
+              보입니다.
             </p>
           </div>
         </Card>

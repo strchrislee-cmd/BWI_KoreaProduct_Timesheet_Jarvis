@@ -1310,12 +1310,11 @@ export class LocalStore implements DataStore {
     return this.state.leaves.filter((l) => l.user_id === userId && l.start_date <= to && l.end_date >= from).map((l) => ({ ...l }))
   }
   async listTeamLeave(userIds: string[], from: string, to: string) {
-    const me = this.me()
-    // as list_team_leave() in 0018: everyone's leave, the note only your own (admins: all)
+    // as list_team_leave() in 0031: everyone's leave with its reason
     return this.state.leaves
       .filter((l) => userIds.includes(l.user_id) && l.start_date <= to && l.end_date >= from)
       .sort((a, b) => a.start_date.localeCompare(b.start_date) || a.user_id.localeCompare(b.user_id))
-      .map((l) => ({ ...l, note: l.user_id === me.id || me.role === 'admin' ? l.note : '' }))
+      .map((l) => ({ ...l }))
   }
   async addLeave(leave: Omit<LeaveRequest, 'id'>) {
     if (leave.end_date < leave.start_date) throw new Error('End date is before start date')

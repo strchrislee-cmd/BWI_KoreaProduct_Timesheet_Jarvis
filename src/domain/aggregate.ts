@@ -76,6 +76,9 @@ export const LEAVE_TARGET: Record<LeaveType, SystemKey> = {
   sick: 'leave',
   company: 'company_leave',
   biz_trip: 'biz_trip',
+  parental: 'leave',
+  // out at the line or a site, like a business trip in the group timesheet
+  gemba_walk: 'biz_trip',
 }
 
 export const DEFAULT_LEAVE_HOURS: Record<LeaveType, number> = {
@@ -85,6 +88,8 @@ export const DEFAULT_LEAVE_HOURS: Record<LeaveType, number> = {
   sick: 8,
   company: 8,
   biz_trip: 8,
+  parental: 8,
+  gemba_walk: 8,
 }
 
 export interface GroupTimesheetRow {

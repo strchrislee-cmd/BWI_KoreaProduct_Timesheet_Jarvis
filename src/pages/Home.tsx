@@ -9,7 +9,8 @@ import { readPrefs } from '../data/preferences'
 import { DEFAULT_HOME, HOME_COLS, WIDGETS, addWidget, missingWidgets, moveWidget, removeWidget, resizeWidget, type WidgetPlace, type WidgetType } from '../domain/homeLayout'
 import { KANBAN_LABEL, cardKey, collapseCards, dayCount, type KanbanCard, type KanbanGroup } from '../domain/kanban'
 import { mergeRows, mergeSlots, mergeTargets, ownRowId, type CardMerge } from '../domain/cardMerges'
-import { visibleIds, withoutTestAccounts, type AccessRequest } from '../domain/org'
+import { orgRows, visibleIds, withoutTestAccounts, type AccessRequest } from '../domain/org'
+import { leaveLength } from '../domain/leave'
 import { doingNow, periodStart, projectTotals, workRecords, type WorkPeriod } from '../domain/projectHub'
 import { EMPTY_TASK_LABEL } from '../domain/quickTasks'
 import { SLOT_HOURS, addDays, currentSlot, slotToTime, todayLocal } from '../domain/time'
@@ -18,7 +19,7 @@ import { taskIdText } from '../domain/taskIds'
 import { WORK_TYPE_GRAY, withPersonalColors } from '../domain/workTypes'
 import { useAsync, useMinuteClock } from '../lib/hooks'
 import { useT } from '../lib/i18n'
-import { categoryColor, chipBg } from './timesheets/colors'
+import { categoryColor, chipBg, personColor } from './timesheets/colors'
 import { CardDetail } from './timesheets/CardDetail'
 import { LEAVE_LABEL } from './timesheets/Leave'
 import { displayName } from './timesheets/projectUi'
@@ -26,6 +27,7 @@ import { useColorPrefs } from './timesheets/useColorPrefs'
 import { NoticesWidget } from './board/NoticesWidget'
 import { NewsWidget } from './NewsWidget'
 import { projectKeyOf } from '../domain/myProjects'
+import { CLOCK_ZONES, zonedClock, type ClockZone } from '../lib/clockZones'
 import { QuickLinksWidget } from './QuickLinksWidget'
 
 /** a teammate with no Daily Log record for this long is shown faded (as on the Kanban board) */
@@ -168,6 +170,7 @@ export function Home() {
     <div>
       <p className="text-sm text-muted">{tr('Welcome back,')}</p>
       <PageTitle
+        center={<HomeClock now={clock} zone={prefs.homeClockZone} onZone={(z) => void update((p) => ({ ...p, homeClockZone: z }))} />}
         actions={
           !editing && (
             <Button variant="outline" onClick={() => setDraft(list.map((x) => ({ ...x })))} aria-label="Edit home layout">
@@ -548,7 +551,9 @@ function LeaveWidget({ d, today }: { d: HomeData; today: string }) {
   const ids = [user.id, ...prefs.leaveTeam.filter((id) => id !== user.id)]
   const to = addDays(today, LEAVE_DAYS - 1)
   const q = useAsync(() => store.listTeamLeave(ids, today, to), [store, ids.join(','), today, to])
-  const nameOf = (id: string) => (id === user.id ? '나' : (d.profiles.find((p) => p.id === id)?.name ?? ''))
+  // 나-설정 이름 for yourself; everyone in their own colour (as on the Leave calendar and the Daily Kanban)
+  const nameOf = (id: string) => (id === user.id ? `나-${user.name}` : (d.profiles.find((p) => p.id === id)?.name ?? ''))
+  const order = orgRows(d.profiles).map((r) => r.person.id)
   const when = (from: string, until: string) => {
     const a = from < today ? today : from
     const f = (x: string) => (x === today ? '오늘' : x.slice(5).replace('-', '/'))
@@ -562,14 +567,46 @@ function LeaveWidget({ d, today }: { d: HomeData; today: string }) {
       ) : (
         <ul className="space-y-1">
           {q.data.map((l) => (
-            <li key={l.id} data-testid="leave-row" data-person={l.user_id} className="flex items-center gap-2 rounded-control bg-white/80 px-3 py-1.5 text-sm">
-              <span className="w-24 shrink-0 font-mono text-xs">{when(l.start_date, l.end_date)}</span>
-              <b className="min-w-0 truncate">{nameOf(l.user_id)}</b>
+            <li key={l.id} data-testid="leave-row" data-person={l.user_id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-control bg-white/80 px-3 py-1.5 text-sm">
+              <span className="shrink-0 font-mono text-xs">{when(l.start_date, l.end_date)}</span>
+              <span className="shrink-0 rounded-chip bg-black/[0.06] px-1.5 text-[11px] font-semibold" data-testid="leave-length" title={`${l.start_date} ~ ${l.end_date} · 평일만 셈`}>
+                {leaveLength(l).text}
+              </span>
+              <span className="te-clip shrink-0 rounded-chip px-1.5 py-0.5 text-xs font-semibold" style={{ backgroundColor: chipBg(personColor(l.user_id, prefs, order)) }} data-testid="leave-person">
+                {nameOf(l.user_id)}
+              </span>
+              {l.note && (
+                <span className="min-w-0 flex-1 truncate text-xs" title={l.note} data-testid="leave-note">
+                  {l.note}
+                </span>
+              )}
               <span className="ml-auto shrink-0 text-xs text-muted">{LEAVE_LABEL[l.leave_type]}</span>
             </li>
           ))}
         </ul>
       )}
     </>
+  )
+}
+
+/** Home 시계 (2026-12-02): the date and time now in Melbourne, Korea or North Carolina (yours to choose, kept) */
+function HomeClock({ now, zone, onZone }: { now: Date; zone: ClockZone; onZone: (z: ClockZone) => void }) {
+  const c = zonedClock(now, zone)
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1" data-testid="home-clock" data-zone={zone}>
+      <span className="font-display text-3xl font-bold tabular-nums" data-testid="home-clock-time">
+        {c.time}
+      </span>
+      <span className="text-sm font-semibold text-muted" data-testid="home-clock-date">
+        {c.date}
+      </span>
+      <div role="group" aria-label="Clock time zone" className="inline-flex rounded-chip bg-black/[0.06] p-0.5 text-[11px]">
+        {CLOCK_ZONES.map((z) => (
+          <button key={z.id} type="button" aria-pressed={zone === z.id} className={cx('rounded-chip px-1.5 py-0.5 font-semibold', zone === z.id ? 'bg-white text-primary shadow-sm' : 'text-muted hover:text-ink')} onClick={() => onZone(z.id)}>
+            {z.label}
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }

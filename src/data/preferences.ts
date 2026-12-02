@@ -10,6 +10,7 @@ import { PANEL_OPACITY_DEFAULT, PANEL_OPACITY_MIN } from '../lib/panelOpacity'
 import { readColorPrefs, type ColorPrefs } from '../pages/timesheets/colors'
 import { WIDGET_TYPES, readHome, type WidgetPlace, type WidgetType } from '../domain/homeLayout'
 import { reminderModeOf, type ReminderMode } from '../domain/reminders'
+import { DEFAULT_CLOCK_ZONE, isClockZone, type ClockZone } from '../lib/clockZones'
 
 export interface GridPrefs {
   timeWidth: number
@@ -71,6 +72,8 @@ export interface Prefs extends ColorPrefs {
   home: WidgetPlace[]
   /** the widgets Home has now, written with `home`: widgets added later are placed on it once */
   homeKnown: WidgetType[]
+  /** the place whose date and time Home shows next to its title (2026-12-02) */
+  homeClockZone: ClockZone
   /** Daily Kanban: width of the Doing column in px (drag the line between Doing and the other columns) */
   kanbanDoingWidth: number
   /** admins only: show the test accounts (@teamembedded.test) in people lists */
@@ -154,6 +157,7 @@ export function readPrefs(preferences: Profile['preferences']): Prefs {
     leaveTeam: ids(p.leaveTeam),
     home: readHome(p.home, p.homeKnown),
     homeKnown: [...WIDGET_TYPES],
+    homeClockZone: isClockZone(p.homeClockZone) ? p.homeClockZone : DEFAULT_CLOCK_ZONE,
     kanbanDoingWidth: num(p.kanbanDoingWidth, DOING_WIDTH.min, DOING_WIDTH.max, DOING_WIDTH.default),
     showTestData: p.showTestData === true,
   }

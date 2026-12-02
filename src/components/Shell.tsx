@@ -121,10 +121,12 @@ export function Shell() {
 
 export const TITLE_CLASS = 'text-on-glass font-display text-3xl font-extrabold tracking-tight md:text-4xl'
 
-export function PageTitle({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
+/** `center`: something in the middle of the title line (Home's clock); on a phone it goes under the title */
+export function PageTitle({ children, actions, center }: { children: ReactNode; actions?: ReactNode; center?: ReactNode }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div className="relative mb-4 flex flex-wrap items-center justify-between gap-3">
       <h1 className={TITLE_CLASS}>{children}</h1>
+      {center && <div className="order-last w-full md:absolute md:left-1/2 md:top-1/2 md:order-none md:w-auto md:-translate-x-1/2 md:-translate-y-1/2">{center}</div>}
       {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
   )

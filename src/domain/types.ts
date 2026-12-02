@@ -7,7 +7,8 @@ export type Role = 'admin' | 'l1' | 'l2' | 'l3'
 export type ProjectKind = 'project' | 'timelog' | 'local_section'
 export type ProjectStatus = 'active' | 'missing'
 export type SlotKind = 'work' | 'nonwork'
-export type LeaveType = 'annual' | 'half_am' | 'half_pm' | 'company' | 'biz_trip' | 'sick'
+/** parental · gemba_walk since 0031 (2026-12-02) */
+export type LeaveType = 'annual' | 'half_am' | 'half_pm' | 'company' | 'biz_trip' | 'sick' | 'parental' | 'gemba_walk'
 export type TemplateStyle = 'compact' | 'detailed' | 'project_first'
 
 /** Group rows with a fixed meaning (seeded in 0002_seed.sql). */
