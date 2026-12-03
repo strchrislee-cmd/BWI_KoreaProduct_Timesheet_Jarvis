@@ -1,6 +1,5 @@
 import { Pin } from 'lucide-react'
-import { Link } from 'react-router'
-import { Loading, cx } from '../../components/ui'
+import { ItemCard, Loading } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { NOTICE_TAG, isUnread, sortPosts } from '../../domain/board'
 import { BOARD_CHANGED } from '../../lib/boardUnread'
@@ -24,14 +23,28 @@ export function NoticesWidget() {
   return (
     <ul className="space-y-1" aria-label="최근 공지">
       {notices.map((p) => (
-        <li key={p.id} data-testid="notice-row" data-title={p.title}>
-          <Link to={`/board/${p.id}`} className="flex items-center gap-1.5 rounded-control bg-white/80 px-3 py-1.5 text-sm hover:bg-white">
-            {p.pinned && <Pin size={13} className="shrink-0 text-[#D92D20]" aria-label="상단 고정" />}
-            <span className={cx('min-w-0 flex-1 truncate', isUnread(p, read, user.id) ? 'font-bold' : 'font-medium')}>{p.title}</span>
-            {isUnread(p, read, user.id) && <span className="rounded-full bg-[#D92D20] px-1.5 text-[10px] font-bold text-white">N</span>}
-            <span className="shrink-0 font-mono text-[11px] text-muted">{p.created_at.slice(5, 10).replace('-', '/')}</span>
-          </Link>
-        </li>
+        // one notice as an item card (2026-12-03): 📌 · title · N when unread and the date
+        <ItemCard
+          key={p.id}
+          data-testid="notice-row"
+          data-title={p.title}
+          to={`/board/${p.id}`}
+          title={
+            <>
+              {p.pinned && <Pin size={13} className="mr-1 inline align-[-2px] text-[#D92D20]" aria-label="상단 고정" />}
+              {p.title}
+            </>
+          }
+          titleHint={p.title}
+          titleClass={isUnread(p, read, user.id) ? 'font-bold' : 'font-medium'}
+          aside={
+            <span className="inline-flex items-center gap-1.5">
+              {isUnread(p, read, user.id) && <span className="rounded-full bg-[#D92D20] px-1.5 text-[10px] font-bold text-white">N</span>}
+              {p.created_at.slice(5, 10).replace('-', '/')}
+            </span>
+          }
+          asideClass="text-muted"
+        />
       ))}
     </ul>
   )

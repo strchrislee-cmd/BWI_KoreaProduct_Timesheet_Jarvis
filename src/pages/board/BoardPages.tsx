@@ -2,7 +2,7 @@ import type { Editor } from '@tiptap/react'
 import { MessageSquare, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Button, Card, ErrorNote, Loading, Modal, cx } from '../../components/ui'
+import { Button, Card, ErrorNote, ItemCard, Loading, Modal, cx } from '../../components/ui'
 import { PageTitle } from '../../components/Shell'
 import { useStore, useUser } from '../../data/StoreContext'
 import {
@@ -83,26 +83,40 @@ export function BoardList() {
         ) : shown.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted">아직 글이 없습니다.</p>
         ) : (
-          <ul className="divide-y divide-dashed divide-black/10" aria-label="글 목록">
+          <ul className="space-y-1.5" aria-label="글 목록">
             {shown.map((p) => (
-              <li key={p.id} data-testid="board-row" data-title={p.title} data-unread={isUnread(p, read, user.id) || undefined}>
-                <Link to={`/board/${p.id}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 py-2.5 hover:bg-white/60">
-                  {p.pinned && <Pin size={14} className="shrink-0 text-[#D92D20]" aria-label="상단 고정" />}
-                  {p.tags.map((t) => (
-                    <TagChip key={t} tag={t} />
-                  ))}
-                  <span className={cx('min-w-0 flex-1 truncate', isUnread(p, read, user.id) ? 'font-bold' : 'font-medium')}>{p.title}</span>
-                  {isUnread(p, read, user.id) && <span className="rounded-full bg-[#D92D20] px-1.5 text-[10px] font-bold text-white">N</span>}
-                  {p.comment_count > 0 && (
-                    <span className="inline-flex items-center gap-0.5 text-xs text-muted">
-                      <MessageSquare size={12} />
-                      {p.comment_count}
-                    </span>
-                  )}
-                  <span className="w-28 shrink-0 truncate text-right text-xs text-muted">{nameOf(p.author_id)}</span>
-                  <span className="w-24 shrink-0 text-right font-mono text-xs text-muted">{p.created_at.slice(0, 10)}</span>
-                </Link>
-              </li>
+              // one post as an item card (2026-12-03): 📌 · title · N when unread; tags, author, comments · date
+              <ItemCard
+                key={p.id}
+                data-testid="board-row"
+                data-title={p.title}
+                data-unread={isUnread(p, read, user.id) || undefined}
+                to={`/board/${p.id}`}
+                title={
+                  <>
+                    {p.pinned && <Pin size={14} className="mr-1 inline align-[-2px] text-[#D92D20]" aria-label="상단 고정" />}
+                    {p.title}
+                  </>
+                }
+                titleHint={p.title}
+                titleClass={isUnread(p, read, user.id) ? 'font-bold' : 'font-medium'}
+                aside={isUnread(p, read, user.id) && <span className="rounded-full bg-[#D92D20] px-1.5 text-[10px] font-bold text-white">N</span>}
+                chips={
+                  <>
+                    {p.tags.map((t) => (
+                      <TagChip key={t} tag={t} />
+                    ))}
+                    <span className="te-clip rounded-chip bg-black/5 px-1.5 py-0.5 font-semibold text-ink">{nameOf(p.author_id)}</span>
+                    {p.comment_count > 0 && (
+                      <span className="inline-flex items-center gap-0.5">
+                        <MessageSquare size={12} />
+                        {p.comment_count}
+                      </span>
+                    )}
+                  </>
+                }
+                value={p.created_at.slice(0, 10)}
+              />
             ))}
           </ul>
         )}

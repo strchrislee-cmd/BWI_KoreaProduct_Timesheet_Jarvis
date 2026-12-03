@@ -144,7 +144,7 @@ const report = createReport({
   const href = await item.locator('a').getAttribute('href')
   const c4 = report.check({
     name: '서지아 팀(설계팀)의 새로운 소식 → 업무에 "일정 등록"(나 · 서지아 · Annual leave · 12/10–12/11 · 사유), 누르면 Calendar',
-    expected: "저장 1건(tab work · team 설계팀 · actor 나 · ref = 그 일정), 글자 '나 · 일정 등록 / 서지아 · Annual leave / 12/10–12/11 · 대신 등록 테스트', 링크 /team/calendar",
+    expected: "저장 1건(tab work · team 설계팀 · actor 나 · ref = 그 일정), 카드 글자 '서지아 · Annual leave (시간) 나 일정 등록 12/10–12/11 · 대신 등록 테스트', 링크 /team/calendar",
     actual: `저장 ${news.length}건(${news.map((n) => `tab ${n.tab} · team ${n.team} · actor ${n.actor_id === 'demo-admin' ? '나' : n.actor_id} · ref ${n.ref_id === row?.id ? '그 일정' : n.ref_id}`).join('; ')}), 글자 '${itemText}', 링크 ${href}`,
     how: 'localStorage teamNews(kind leave), Home 새로운 소식 업무 탭의 news-item[data-kind=leave]',
     pass:
@@ -153,7 +153,7 @@ const report = createReport({
       news[0].team === '설계팀' &&
       news[0].actor_id === 'demo-admin' &&
       news[0].ref_id === row?.id &&
-      itemText.startsWith('나 · 일정 등록 서지아 · Annual leave 12/10–12/11 · 대신 등록 테스트') &&
+      /^서지아 · Annual leave .+ 나 일정 등록 12\/10–12\/11 · 대신 등록 테스트$/.test(itemText) &&
       href === '/team/calendar',
   })
   await page.mouse.move(700, 10)

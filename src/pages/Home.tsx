@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { PageTitle } from '../components/Shell'
-import { Button, Card, ErrorNote, Loading, cx } from '../components/ui'
+import { Button, Card, ErrorNote, ItemCard, Loading, cx } from '../components/ui'
 import { useStore, useUser } from '../data/StoreContext'
 import { readPrefs } from '../data/preferences'
 import { DEFAULT_HOME, HOME_COLS, WIDGETS, addWidget, missingWidgets, moveWidget, removeWidget, resizeWidget, type WidgetPlace, type WidgetType } from '../domain/homeLayout'
@@ -358,32 +358,51 @@ function TodayWidget({ d, clock }: { d: HomeData; clock: Date }) {
   )
 }
 
+/**
+ * 팀 진행 업무 as item cards (2026-12-03): the task now (or 오늘 기록 없음) · since when; the person in their
+ * colour, the Project · Type as chips · how long ago the last half hour was logged.
+ */
 function TeamWidget({ d, clock }: { d: HomeData; clock: Date }) {
   const projectChip = useProjectChip()
+  const { prefs } = useColorPrefs()
   const nowSlot = currentSlot(clock).slot
   const nowMin = clock.getHours() * 60 + clock.getMinutes()
   if (d.team.length === 0) return <p className="text-sm text-muted">볼 수 있는 팀원이 없습니다 (조직도의 보기 권한을 따릅니다).</p>
+  const order = orgRows(d.profiles).map((r) => r.person.id)
+  const types = withPersonalColors(d.workTypes, prefs.categoryColors)
   return (
     <ul className="space-y-2">
       {d.team.map((p, k) => {
         const now = doingNow(d.teamSlots[k], nowSlot)
         const ago = now ? Math.max(0, nowMin - now.lastEnd * 30) : null
         const stale = ago === null || ago > STALE_MINUTES
+        const type = now?.slot.work_type_id ? types.find((x) => x.id === now.slot.work_type_id) : undefined
         return (
-          <li key={p.id} data-testid="team-doing" data-person={p.name} data-stale={stale || undefined} className={cx('rounded-control bg-white/80 px-3 py-2 text-sm', stale && 'opacity-60')}>
-            <div className="flex items-center gap-2">
-              <b>{p.name}</b>
-              <span className="ml-auto text-[11px] text-muted">
-                {now ? `${slotToTime(now.since)}부터 · 마지막 기록 ${ago! < 60 ? `${ago}분` : `${Math.floor(ago! / 60)}시간 ${ago! % 60}분`} 전` : '오늘 기록 없음'}
-              </span>
-            </div>
-            {now && (
-              <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
-                <span className="truncate">{taskOf(now.slot)}</span>
-                {projectChip(d.projects, now.slot.group_project_id, now.slot.label)}
-              </div>
-            )}
-          </li>
+          <ItemCard
+            key={p.id}
+            data-testid="team-doing"
+            data-person={p.name}
+            data-stale={stale || undefined}
+            className={cx(stale && 'opacity-60')}
+            title={now ? taskOf(now.slot) : '오늘 기록 없음'}
+            titleHint={now ? taskOf(now.slot) : undefined}
+            titleClass={now ? undefined : 'font-medium text-muted'}
+            aside={now && `${slotToTime(now.since)}부터`}
+            chips={
+              <>
+                <span className="te-clip rounded-chip px-1.5 py-0.5 font-semibold text-ink" style={{ backgroundColor: chipBg(personColor(p.id, prefs, order)) }}>
+                  {p.name}
+                </span>
+                {now && projectChip(d.projects, now.slot.group_project_id, now.slot.label)}
+                {type && (
+                  <span className="te-clip rounded-chip px-1.5 py-0.5 font-semibold" style={{ backgroundColor: chipBg(type.color ?? WORK_TYPE_GRAY) }} title={type.name}>
+                    {type.name}
+                  </span>
+                )}
+              </>
+            }
+            value={now && `마지막 기록 ${ago! < 60 ? `${ago}분` : `${Math.floor(ago! / 60)}시간 ${ago! % 60}분`} 전`}
+          />
         )
       })}
     </ul>

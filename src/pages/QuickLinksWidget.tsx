@@ -1,6 +1,6 @@
 import { ExternalLink, FolderInput, Link2, Lock, MoreHorizontal, Plus, Trash2, Users, X } from 'lucide-react'
 import { useState } from 'react'
-import { Button, ErrorNote, Modal, cx } from '../components/ui'
+import { Button, ErrorNote, ItemCard, Modal, cx } from '../components/ui'
 import { useStore, useUser } from '../data/StoreContext'
 import {
   QUICK_DESC_MAX,
@@ -360,26 +360,30 @@ function HubImport({
           {rows.map((l) => {
             const has = imported.has(l.id) || done.has(l.id)
             return (
-              <li key={l.id} className="flex items-center gap-2 rounded-control bg-white/70 px-3 py-2" data-testid="hub-link">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{l.title.trim() || linkHost(l.url)}</span>
-                  <span className="block truncate text-xs text-muted">{nameOf.get(l.project_id)}</span>
-                </span>
-                <Button
-                  variant={has ? 'ghost' : 'outline'}
-                  className="whitespace-nowrap !px-2.5 !py-1 text-xs"
-                  disabled={has}
-                  onClick={() => {
-                    setError(null)
-                    onImport(l, nameOf.get(l.project_id) ?? '').then(
-                      () => setDone((d) => new Set(d).add(l.id)),
-                      (e: Error) => setError(e.message),
-                    )
-                  }}
-                >
-                  {has ? '가져옴' : '가져오기'}
-                </Button>
-              </li>
+              // one hub link as an item card (2026-12-03): title · 가져오기; the project as a chip
+              <ItemCard
+                key={l.id}
+                data-testid="hub-link"
+                title={l.title.trim() || linkHost(l.url)}
+                titleHint={l.url}
+                aside={
+                  <Button
+                    variant={has ? 'ghost' : 'outline'}
+                    className="whitespace-nowrap !px-2.5 !py-1 text-xs"
+                    disabled={has}
+                    onClick={() => {
+                      setError(null)
+                      onImport(l, nameOf.get(l.project_id) ?? '').then(
+                        () => setDone((d) => new Set(d).add(l.id)),
+                        (e: Error) => setError(e.message),
+                      )
+                    }}
+                  >
+                    {has ? '가져옴' : '가져오기'}
+                  </Button>
+                }
+                chips={<span className="te-clip rounded-chip bg-black/5 px-1.5 py-0.5 font-semibold text-ink">{nameOf.get(l.project_id)}</span>}
+              />
             )
           })}
         </ul>
