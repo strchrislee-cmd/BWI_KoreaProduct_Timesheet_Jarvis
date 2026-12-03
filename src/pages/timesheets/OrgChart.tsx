@@ -1,7 +1,7 @@
 import { Eye, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { Button, Card, ErrorNote, Pill, cx } from '../../components/ui'
+import { Button, Card, ErrorNote, ItemCard, Pill, cx } from '../../components/ui'
 import { LocalStore } from '../../data/localStore'
 import { useStore, useUser } from '../../data/StoreContext'
 import { GRANT_HOURS, canPropose, canRequest, managerOptions, orgRows, requestState } from '../../domain/org'
@@ -232,36 +232,43 @@ export function OrgChart() {
                   const applied = p.applied ?? []
                   const status =
                     p.status === 'open' ? '기다리는 중' : applied.length === p.items.length ? '모두 적용' : applied.length ? `${applied.length}/${p.items.length}줄 적용` : '적용 안 함'
+                  // an item card (2026-12-02): whose record · status; lines and AI as chips · the day; 비교 보기 / 취소 and the diff below
                   return (
-                    <li key={p.id} className="rounded-control bg-white/70 p-2 text-sm" data-testid="sent-proposal">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <strong>{byId.get(p.owner_id)?.name ?? '알 수 없음'}</strong>
-                        <span className="text-muted">
-                          {p.work_date} · {p.items.length}줄{p.by_ai && ' · AI'}
-                        </span>
-                        <Pill tone={p.status === 'open' ? 'yellow' : 'green'}>{status}</Pill>
-                        <span className="ml-auto flex gap-1">
-                          <button type="button" className="rounded-chip px-2 py-0.5 text-xs font-semibold text-primary hover:bg-white" onClick={() => setOpenSent(openSent === p.id ? null : p.id)}>
-                            {openSent === p.id ? '접기' : '비교 보기'}
+                    <ItemCard
+                      key={p.id}
+                      data-testid="sent-proposal"
+                      title={byId.get(p.owner_id)?.name ?? '알 수 없음'}
+                      aside={status}
+                      asideClass={p.status === 'open' ? 'text-amber-700' : 'text-primary'}
+                      chips={
+                        <>
+                          <span className="rounded-chip bg-black/5 px-1.5 py-0.5 font-semibold">{p.items.length}줄</span>
+                          {p.by_ai && <span className="rounded-chip bg-cat-general px-1.5 py-0.5 font-semibold text-ink">AI</span>}
+                        </>
+                      }
+                      value={p.work_date}
+                    >
+                      <div className="flex justify-end gap-1">
+                        <button type="button" className="rounded-chip px-2 py-0.5 text-xs font-semibold text-primary hover:bg-white" onClick={() => setOpenSent(openSent === p.id ? null : p.id)}>
+                          {openSent === p.id ? '접기' : '비교 보기'}
+                        </button>
+                        {p.status === 'open' && (
+                          <button
+                            type="button"
+                            className="rounded-chip px-2 py-0.5 text-xs font-semibold text-muted hover:bg-white"
+                            onClick={() => void run(() => store.withdrawProposal(p.id)).then(() => proposalsQ.reload())}
+                          >
+                            취소
                           </button>
-                          {p.status === 'open' && (
-                            <button
-                              type="button"
-                              className="rounded-chip px-2 py-0.5 text-xs font-semibold text-muted hover:bg-white"
-                              onClick={() => void run(() => store.withdrawProposal(p.id)).then(() => proposalsQ.reload())}
-                            >
-                              취소
-                            </button>
-                          )}
-                        </span>
+                        )}
                       </div>
                       {openSent === p.id && (
-                        <div className="mt-2 space-y-2">
+                        <div className="mt-1 space-y-2">
                           {p.note && <p className="rounded-control bg-white px-3 py-2">📝 {p.note}</p>}
                           <ProposalDiff items={p.items} names={names} applied={p.status === 'answered' ? applied : null} />
                         </div>
                       )}
-                    </li>
+                    </ItemCard>
                   )
                 })}
               </ul>

@@ -1,7 +1,7 @@
 import { Send } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { Button, Card, ErrorNote, Field, Loading, cx } from '../../components/ui'
+import { Button, Card, ErrorNote, Field, ItemCard, Loading, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { isSelectable } from '../../domain/projects'
 import { PRIORITY_LABEL, STATUS_LABEL, actualHours, isOpenRequest, requestProblem, type NewRequest, type RequestPriority, type WorkRequest } from '../../domain/requests'
@@ -66,43 +66,70 @@ export function RequestsPage() {
     return c ? taskIdText(c, byId) : ''
   }
 
+  /** a request as an item card (2026-12-02): the task · its status; priority, person, Project · Type, Task ID and hours as chips · due date; reason, answer and the buttons below */
   const row = (r: WorkRequest, mine: boolean) => {
     const actual = actualHours(r, slots, (iso) => todayLocal(new Date(iso)))
+    const proj = r.group_project_id ? byId.get(r.group_project_id) : undefined
+    const project = proj ? displayName(proj) : r.group_project_id ? '' : r.label.trim()
+    const type = r.work_type_id ? (workTypes.find((w) => w.id === r.work_type_id)?.name ?? '') : ''
+    const where = [project, type].filter(Boolean).join(' · ')
+    const canAnswer = mine && (r.status === 'open' || r.status === 'deferred' || r.status === 'scheduled')
+    const canClose = r.status === 'accepted' || r.status === 'scheduled'
+    const canCancel = !mine && r.status !== 'done' && r.status !== 'cancelled'
+    const chip = 'rounded-chip px-1.5 py-0.5 font-semibold'
     return (
-      <li key={r.id} data-testid={mine ? 'received-request' : 'sent-request'} data-task={r.task} data-status={r.status} className={cx('rounded-control bg-white/85 px-3 py-2 text-sm', !isOpenRequest(r) && 'opacity-60')}>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={cx('rounded-chip px-1.5 text-[11px] font-bold', r.priority === 'urgent' ? 'bg-red-100 text-red-700' : r.priority === 'high' ? 'bg-amber-100 text-amber-800' : 'bg-black/5 text-muted')}>{PRIORITY_LABEL[r.priority]}</span>
-          <b className="min-w-0 flex-1 truncate">{r.task}</b>
-          {r.card_id && taskId(r) && <span className="font-mono text-[11px] text-muted">{taskId(r)}</span>}
-          <span className="rounded-chip bg-black/[0.06] px-1.5 text-[11px]" data-testid="request-status">
-            {STATUS_LABEL[r.status]}
-          </span>
-        </div>
-        <div className="mt-0.5 flex flex-wrap gap-x-3 text-[12px] text-muted">
-          <span>{mine ? `요청한 사람 ${nameOf(r.from_id)}` : `받는 사람 ${nameOf(r.to_id)}`}</span>
-          {r.due_date && <span>마감 {r.due_date}</span>}
-          <span data-testid="request-hours">
-            {r.budget_hours ? `예산 ${r.budget_hours}h · ` : ''}실제 {actual}h
-          </span>
-          {r.reason && <span>이유: {r.reason}</span>}
-          {r.answer && <span>답: {r.answer}</span>}
-        </div>
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
-          {mine && (r.status === 'open' || r.status === 'deferred' || r.status === 'scheduled') && (
-            <AnswerButtons r={r} onAnswer={(a, n) => run(async () => `답했습니다 · ${(await answerRequest(store, user.id, r, a, n)).teams}`)} />
-          )}
-          {(r.status === 'accepted' || r.status === 'scheduled') && (
-            <Button variant="outline" className="!px-2 !py-0.5 text-xs" onClick={() => void run(async () => (await store.closeRequest(r.id), `완료로 표시했습니다 · ${await tellTeams(store, 'done', r.id)}`))}>
-              완료
-            </Button>
-          )}
-          {!mine && r.status !== 'done' && r.status !== 'cancelled' && (
-            <Button variant="ghost" className="!px-2 !py-0.5 text-xs text-red-700" onClick={() => void run(async () => (await store.cancelRequest(r.id), `취소했습니다 · ${await tellTeams(store, 'cancelled', r.id)}`))}>
-              취소
-            </Button>
-          )}
-        </div>
-      </li>
+      <ItemCard
+        key={r.id}
+        data-testid={mine ? 'received-request' : 'sent-request'}
+        data-task={r.task}
+        data-status={r.status}
+        className={cx(!isOpenRequest(r) && 'opacity-60')}
+        title={r.task}
+        titleHint={r.task}
+        aside={<span data-testid="request-status">{STATUS_LABEL[r.status]}</span>}
+        chips={
+          <>
+            <span className={cx(chip, 'font-bold', r.priority === 'urgent' ? 'bg-red-100 text-red-700' : r.priority === 'high' ? 'bg-amber-100 text-amber-800' : 'bg-black/5 text-muted')}>{PRIORITY_LABEL[r.priority]}</span>
+            <span className={cx(chip, 'bg-black/5 text-ink')}>{mine ? `요청한 사람 ${nameOf(r.from_id)}` : `받는 사람 ${nameOf(r.to_id)}`}</span>
+            {where && (
+              <span className={cx(chip, 'te-clip bg-black/5')} title={where}>
+                {where}
+              </span>
+            )}
+            {r.card_id && taskId(r) && <span className={cx(chip, 'bg-black/5 font-mono')}>{taskId(r)}</span>}
+            <span className={cx(chip, 'bg-black/5')} data-testid="request-hours">
+              {r.budget_hours ? `예산 ${r.budget_hours}h · ` : ''}실제 {actual}h
+            </span>
+          </>
+        }
+        value={r.due_date ? `마감 ${r.due_date}` : undefined}
+      >
+        {(r.reason || r.answer || canAnswer || canClose || canCancel) && (
+          <>
+            {(r.reason || r.answer) && (
+              <div className="flex flex-wrap gap-x-3 text-[11px] text-muted [overflow-wrap:anywhere]">
+                {r.reason && <span>이유: {r.reason}</span>}
+                {r.answer && <span>답: {r.answer}</span>}
+              </div>
+            )}
+            {(canAnswer || canClose || canCancel) && (
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {canAnswer && <AnswerButtons r={r} onAnswer={(a, n) => run(async () => `답했습니다 · ${(await answerRequest(store, user.id, r, a, n)).teams}`)} />}
+                {canClose && (
+                  <Button variant="outline" className="!px-2 !py-0.5 text-xs" onClick={() => void run(async () => (await store.closeRequest(r.id), `완료로 표시했습니다 · ${await tellTeams(store, 'done', r.id)}`))}>
+                    완료
+                  </Button>
+                )}
+                {canCancel && (
+                  <Button variant="ghost" className="!px-2 !py-0.5 text-xs text-red-700" onClick={() => void run(async () => (await store.cancelRequest(r.id), `취소했습니다 · ${await tellTeams(store, 'cancelled', r.id)}`))}>
+                    취소
+                  </Button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </ItemCard>
     )
   }
 

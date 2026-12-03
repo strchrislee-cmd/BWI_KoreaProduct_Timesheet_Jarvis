@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Button, ErrorNote, Modal, cx } from '../../components/ui'
+import { Button, ErrorNote, ItemCard, Modal, cx } from '../../components/ui'
 import { useStore } from '../../data/StoreContext'
 import { mergeSlots, mergesInto, type CardMerge } from '../../domain/cardMerges'
 import { KANBAN_LABEL, KANBAN_STATUSES, cardHistory, cardKey, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
@@ -247,22 +247,29 @@ export function CardDetail({
           </div>
           <ErrorNote error={slots.error} />
           <ol className="max-h-64 space-y-1 overflow-y-auto" data-testid="detail-history">
+            {/* each stretch as an item card (2026-12-02): the Task · the time; the day and (merged cards) the Type as chips · hours; the Content below */}
             {history.map((h) => (
-              <li key={`${h.date}-${h.from}`} className="rounded-control bg-white/60 px-2.5 py-1.5" data-testid="history-entry">
-                <div className="flex flex-wrap items-baseline gap-x-2 text-[11px] text-muted">
-                  <span className="font-mono">{h.date.slice(5).replace('-', '/')}</span>
-                  <span className="font-mono">
-                    {slotToTime(h.from)}–{slotToTime(h.to)}
-                  </span>
-                  {h.ownType !== undefined && (
-                    <span className="rounded-chip bg-black/[0.06] px-1" title="합친 카드의 기록 (Daily Log의 Type)" data-testid="history-own-type">
-                      {typeName(h.ownType) || 'Type 없음'}
-                    </span>
-                  )}
-                </div>
-                <div className="font-semibold [overflow-wrap:anywhere]">{h.task || EMPTY_TASK_LABEL}</div>
+              <ItemCard
+                key={`${h.date}-${h.from}`}
+                data-testid="history-entry"
+                title={h.task || EMPTY_TASK_LABEL}
+                titleHint={h.task || EMPTY_TASK_LABEL}
+                aside={`${slotToTime(h.from)}–${slotToTime(h.to)}`}
+                asideClass="font-mono text-muted"
+                chips={
+                  <>
+                    <span className="rounded-chip bg-black/5 px-1.5 py-0.5 font-mono font-semibold">{h.date.slice(5).replace('-', '/')}</span>
+                    {h.ownType !== undefined && (
+                      <span className="rounded-chip bg-black/[0.06] px-1.5 py-0.5 font-semibold" title="합친 카드의 기록 (Daily Log의 Type)" data-testid="history-own-type">
+                        {typeName(h.ownType) || 'Type 없음'}
+                      </span>
+                    )}
+                  </>
+                }
+                value={`${(h.to - h.from) * 0.5}h`}
+              >
                 {h.content && <div className="text-xs text-muted [overflow-wrap:anywhere]">{h.content}</div>}
-              </li>
+              </ItemCard>
             ))}
             {slots.data && !history.length && <li className="text-xs text-muted">이 기간 Daily Log에 이 Project·Type 기록이 없습니다.</li>}
           </ol>
