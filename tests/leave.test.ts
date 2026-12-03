@@ -45,11 +45,11 @@ describe('Calendar → Upcoming 카드 (2026-12-02)', () => {
 describe('팀원 일정 대신 넣기 (2026-12-02, 0032)', () => {
   const me = { id: 'me', role: 'l2' as const, team: '설계팀' }
   it('mine, anyone of my Org Chart team (any level), anyone for an admin', () => {
-    expect(canSetLeaveFor(me, { id: 'me', team: null })).toBe(true)
+    expect(canSetLeaveFor(me, { id: 'me', team: '' })).toBe(true)
     expect(canSetLeaveFor(me, { id: 'up', team: '설계팀' })).toBe(true)
     expect(canSetLeaveFor(me, { id: 'down', team: ' 설계팀 ' })).toBe(true)
     expect(canSetLeaveFor(me, { id: 'other', team: '시험팀' })).toBe(false)
-    expect(canSetLeaveFor(me, { id: 'none', team: null })).toBe(false)
+    expect(canSetLeaveFor(me, { id: 'none', team: '' })).toBe(false)
     expect(canSetLeaveFor({ ...me, team: '' }, { id: 'none', team: '' })).toBe(false)
     expect(canSetLeaveFor({ ...me, role: 'admin' as const }, { id: 'other', team: '시험팀' })).toBe(true)
     expect(canSetLeaveFor(me, undefined)).toBe(false)
