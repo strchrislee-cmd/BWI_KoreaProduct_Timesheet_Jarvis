@@ -78,6 +78,13 @@ export function ItemCard({
   className?: string
   children?: ReactNode
 } & Omit<HTMLAttributes<HTMLLIElement>, 'title'>) {
+  // a card whose body opens something keeps its … outside that link / button (no control inside another)
+  const clickable = !!(to || href || onOpen)
+  const menuButton = menu && (
+    <button type="button" aria-label={menu.label} title={menu.hint} className="shrink-0 rounded-control px-1 text-muted hover:bg-black/5" onClick={menu.onClick}>
+      <MoreHorizontal size={14} />
+    </button>
+  )
   const lines = (
     <>
       <div className="flex items-center gap-2">
@@ -85,11 +92,7 @@ export function ItemCard({
           {title}
         </span>
         {aside != null && aside !== false && <b className={cx('shrink-0 text-xs', asideClass)}>{aside}</b>}
-        {menu && (
-          <button type="button" aria-label={menu.label} title={menu.hint} className="shrink-0 rounded-control px-1 text-muted hover:bg-black/5" onClick={menu.onClick}>
-            <MoreHorizontal size={14} />
-          </button>
-        )}
+        {menu && (clickable ? <span className="w-[22px] shrink-0" aria-hidden /> : menuButton)}
       </div>
       {(chips || value != null) && (
         <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
@@ -110,7 +113,7 @@ export function ItemCard({
   const box = 'block w-full px-3 py-1.5 text-left'
   const open = cx(box, 'rounded-control hover:bg-white')
   return (
-    <li className={cx('rounded-control bg-white/80 text-sm', className)} {...rest}>
+    <li className={cx('rounded-control bg-white/80 text-sm', clickable && menu && 'relative', className)} {...rest}>
       {to ? (
         <Link to={to} className={open} onClick={onOpen}>
           {content}
@@ -126,6 +129,7 @@ export function ItemCard({
       ) : (
         <div className={box}>{content}</div>
       )}
+      {clickable && menuButton && <span className="absolute right-3 top-1.5">{menuButton}</span>}
       {children && <div className="px-3 pb-1.5">{children}</div>}
     </li>
   )

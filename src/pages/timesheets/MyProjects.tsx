@@ -1,7 +1,7 @@
-import { ArrowLeft, MoreHorizontal } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
-import { Button, Card, ErrorNote, Loading, Modal, cx } from '../../components/ui'
+import { Button, Card, ErrorNote, ItemCard, Loading, Modal, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import type { CardMerge } from '../../domain/cardMerges'
 import { KANBAN_LABEL, KANBAN_STATUSES, cardKey, dayCount, nextSortOrder, type KanbanCard, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
@@ -410,39 +410,40 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
               const days = ageOf(c)
               const stuck = days > STUCK_DAYS && g.status !== 'done' && g.status !== 'donecheck'
               const k = keyOf(c)
+              // item card: 선택 on the left; title · status · "…" (card detail); the Type as a chip · hours (or 기록 없음) · n일째
               return (
-                <li
+                <ItemCard
                   key={k}
                   data-testid="my-card"
                   data-title={titleOf(g)}
                   data-status={g.status}
-                  className={cx('w-[16rem] rounded-control bg-white/95 px-2.5 py-1.5 text-[12px] shadow-sm ring-1 ring-black/10', stuck && 'ring-2 ring-[#fb923c]', picked.has(k) && '!ring-2 !ring-primary', g.status === 'done' && 'opacity-70')}
-                >
-                  <div className="flex items-center gap-1">
-                    <span className="min-w-0 flex-1 truncate font-semibold" title={titleOf(g)}>
-                      {titleOf(g)}
-                    </span>
-                    <button type="button" aria-label={`Options for ${titleOf(g)}`} title="카드 상세 (옮기기 · 이름 고치기)" className="shrink-0 rounded-control px-0.5 text-muted hover:bg-black/5" onClick={() => setOpenKey(k)}>
-                      <MoreHorizontal size={14} />
-                    </button>
-                    <label className="flex shrink-0 items-center gap-1 text-[11px] text-muted" title="선택해서 여러 카드를 한 번에 옮기기">
+                  className={cx('w-[16rem]', stuck && 'ring-2 ring-[#fb923c]', picked.has(k) && '!ring-2 !ring-primary', g.status === 'done' && 'opacity-70')}
+                  lead={
+                    <label className="flex items-center gap-1 text-[11px] text-muted" title="선택해서 여러 카드를 한 번에 옮기기">
                       <input type="checkbox" aria-label={`Select ${titleOf(g)}`} checked={picked.has(k)} onChange={(e) => toggle(k, e.target.checked)} />
                       선택
                     </label>
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted">
-                    {typeChip(g)}
-                    <span className={cx('rounded-chip px-1', g.status === 'wait' ? 'bg-[#fde68a] text-[#78350f]' : 'bg-black/[0.06]')}>{KANBAN_LABEL[g.status]}</span>
-                    {c.hours ? (
-                      <span className="font-mono">{c.hours}h</span>
-                    ) : (
-                      <span className="rounded-chip bg-[#fee2e2] px-1 font-semibold text-[#9a3a0e]" data-testid="no-record" title="Daily Log에 한 번도 기록되지 않은 카드">
-                        기록 없음
-                      </span>
-                    )}
-                    <b className={cx('ml-auto shrink-0', stuck ? 'text-[#c2410c]' : '')}>{days}일째</b>
-                  </div>
-                </li>
+                  }
+                  title={titleOf(g)}
+                  titleHint={titleOf(g)}
+                  aside={KANBAN_LABEL[g.status]}
+                  asideClass={g.status === 'wait' ? 'text-[#b45309]' : undefined}
+                  menu={{ label: `Options for ${titleOf(g)}`, hint: '카드 상세 (옮기기 · 이름 고치기)', onClick: () => setOpenKey(k) }}
+                  chips={typeChip(g)}
+                  value={
+                    <>
+                      {c.hours ? (
+                        `${c.hours}h`
+                      ) : (
+                        <span className="rounded-chip bg-[#fee2e2] px-1 font-sans font-semibold text-[#9a3a0e]" data-testid="no-record" title="Daily Log에 한 번도 기록되지 않은 카드">
+                          기록 없음
+                        </span>
+                      )}
+                      {' · '}
+                      <span className={cx(stuck && 'font-semibold text-[#c2410c]')}>{days}일째</span>
+                    </>
+                  }
+                />
               )
             })}
           </ul>

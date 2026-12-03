@@ -1,7 +1,7 @@
-import { ArrowLeft, ExternalLink, MoreHorizontal, Trash2 } from 'lucide-react'
+import { ArrowLeft, ExternalLink, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
-import { Button, Card, ErrorNote, Loading, cx } from '../../components/ui'
+import { Button, Card, ErrorNote, ItemCard, Loading, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { KANBAN_LABEL, cardKey, collapseCards, dayCount, nextSortOrder, type KanbanCard, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
 import { STUCK_DAYS, hoursByPerson, hoursByWeek } from '../../domain/projectHub'
@@ -268,45 +268,45 @@ export function ProjectPage() {
             {cards.map(({ g, days }) => {
               const gone = !!g.deleted_at
               const stuck = !gone && days > STUCK_DAYS && g.status !== 'done' && g.status !== 'donecheck'
+              const title = g.description || EMPTY_TASK_LABEL
+              // item card: title · status (or 삭제됨) · "…" (card detail); owner and Type as chips · n일째; the merge note below
               return (
-                <li
+                <ItemCard
                   key={keyOf(g)}
                   data-testid="project-card"
-                  data-title={g.description || EMPTY_TASK_LABEL}
+                  data-title={title}
                   data-status={g.status}
                   data-deleted={gone ? 'true' : undefined}
-                  className={cx('w-[14rem] rounded-control bg-white/95 px-2.5 py-1.5 text-[12px] shadow-sm ring-1 ring-black/10', stuck && 'ring-2 ring-[#fb923c]', g.status === 'done' && 'opacity-60', gone && 'opacity-50')}
-                >
-                  <div className="flex items-center gap-1">
-                    <span className="min-w-0 flex-1 truncate font-semibold">{g.description || EMPTY_TASK_LABEL}</span>
-                    <button
-                      type="button"
-                      aria-label={`Options for ${g.description || EMPTY_TASK_LABEL}`}
-                      title={g.user_id === user.id ? '카드 상세 (옮기기 · 이름 고치기)' : '카드 상세'}
-                      className="shrink-0 rounded-control px-0.5 text-muted hover:bg-black/5"
-                      onClick={() => setOpenKey(keyOf(g))}
-                    >
-                      <MoreHorizontal size={14} />
-                    </button>
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted">
-                    <span className="truncate">{nameOf(g.user_id)}</span>
-                    {typeChip(g)}
-                    {gone ? (
-                      <span className="rounded-chip bg-[#fee2e2] px-1 font-semibold text-[#9a3a0e]" data-testid="project-card-deleted" title="보드 · Home 업무 기록 · 내 프로젝트에서 삭제한 카드">
+                  className={cx('w-[14rem]', stuck && 'ring-2 ring-[#fb923c]', g.status === 'done' && 'opacity-60', gone && 'opacity-50')}
+                  title={title}
+                  titleHint={title}
+                  aside={
+                    gone ? (
+                      <span data-testid="project-card-deleted" title="보드 · Home 업무 기록 · 내 프로젝트에서 삭제한 카드">
                         삭제됨
                       </span>
                     ) : (
-                      <span className="rounded-chip bg-black/[0.06] px-1">{KANBAN_LABEL[g.status]}</span>
-                    )}
-                    <b className={cx('ml-auto shrink-0', stuck ? 'text-[#c2410c]' : '')}>{days}일째</b>
-                  </div>
+                      KANBAN_LABEL[g.status]
+                    )
+                  }
+                  asideClass={gone ? 'text-[#9a3a0e]' : undefined}
+                  menu={{ label: `Options for ${title}`, hint: g.user_id === user.id ? '카드 상세 (옮기기 · 이름 고치기)' : '카드 상세', onClick: () => setOpenKey(keyOf(g)) }}
+                  chips={
+                    <>
+                      <span className="te-clip rounded-chip bg-black/[0.06] px-1.5 py-0.5 font-semibold text-ink" title={nameOf(g.user_id)}>
+                        {nameOf(g.user_id)}
+                      </span>
+                      {typeChip(g)}
+                    </>
+                  }
+                  value={<span className={cx(stuck && 'font-semibold text-[#c2410c]')}>{days}일째</span>}
+                >
                   {mergeNote(g) && (
-                    <div className="mt-0.5 truncate text-[11px] font-semibold text-primary" data-testid="project-card-merge" title={mergeNote(g) ?? undefined}>
+                    <div className="truncate text-[11px] font-semibold text-primary" data-testid="project-card-merge" title={mergeNote(g) ?? undefined}>
                       {mergeNote(g)}
                     </div>
                   )}
-                </li>
+                </ItemCard>
               )
             })}
           </ul>
@@ -318,21 +318,33 @@ export function ProjectPage() {
       <Card title="링크 (SharePoint 문서 · 폴더)">
         {links.length > 0 && (
           <ul className="mb-3 space-y-1.5" aria-label="Project links">
+            {/* item card: the link (new tab) as the title, the trash button on the right when allowed; who added it · date.
+                The link stays the title (not the whole card) so its text is just the title and the trash button is not inside it. */}
             {links.map((l) => (
-              <li key={l.id} className="flex items-center gap-2 text-sm" data-testid="project-link">
-                <a href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1 font-semibold text-primary hover:underline">
-                  <ExternalLink size={13} className="shrink-0" />
-                  <span className="truncate">{l.title || l.url}</span>
-                </a>
-                <span className="shrink-0 text-[11px] text-muted">
-                  {nameOf(l.created_by)} · {l.created_at.slice(0, 10)}
-                </span>
-                {canRemove(l.created_by) && (
-                  <button type="button" aria-label={`Remove link ${l.title || l.url}`} className="ml-auto rounded-chip p-1 text-muted hover:bg-red-50 hover:text-red-700" onClick={() => void run(() => store.deleteProjectLink(l.id))}>
-                    <Trash2 size={14} />
-                  </button>
-                )}
-              </li>
+              <ItemCard
+                key={l.id}
+                data-testid="project-link"
+                title={
+                  <a href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1 text-primary hover:underline">
+                    <ExternalLink size={13} className="shrink-0" />
+                    <span className="truncate">{l.title || l.url}</span>
+                  </a>
+                }
+                titleHint={l.url}
+                aside={
+                  canRemove(l.created_by) && (
+                    <button type="button" aria-label={`Remove link ${l.title || l.url}`} className="rounded-chip p-1 text-muted hover:bg-red-50 hover:text-red-700" onClick={() => void run(() => store.deleteProjectLink(l.id))}>
+                      <Trash2 size={14} />
+                    </button>
+                  )
+                }
+                chips={
+                  <span className="te-clip rounded-chip bg-black/[0.06] px-1.5 py-0.5 font-semibold text-ink" title={nameOf(l.created_by)}>
+                    {nameOf(l.created_by)}
+                  </span>
+                }
+                value={l.created_at.slice(0, 10)}
+              />
             ))}
           </ul>
         )}
