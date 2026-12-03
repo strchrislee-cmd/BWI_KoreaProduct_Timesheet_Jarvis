@@ -83,6 +83,7 @@ npm run dev
 |---|---|
 | `npm test` | 도메인 로직, 엑셀 입출력, ingest 핸들러 단위 테스트(Vitest) |
 | `npm run test:db` | 마이그레이션을 임시 로컬 Postgres(15+)에 적용하고 권한(RLS)·트리거·마스터 반영 동작 테스트 |
+| `SNAPSHOT=1 npm run test:db` | 위와 같고, 끝난 뒤의 스키마를 `supabase/schema-current.sql`(읽기용)로 다시 씁니다. 마이그레이션을 바꾸면 함께 갱신 |
 | `npm run typecheck` / `npm run build` | 타입 검사 / 프로덕션 빌드 |
 | `npm run test:e2e` | 브라우저 테스트(Playwright·Chromium). 데모 빌드와 가상 Supabase 빌드를 띄우고 `tests/e2e/*.e2e.cjs`를 모두 실행. `npm run test:e2e -- batchL batchM`처럼 이름을 주면 그것만 |
 | `REPORT=1 npm run test:e2e -- batchL` | 위와 같고, 검증 보고서도 만듭니다(아래) |
@@ -200,6 +201,7 @@ src/excel/               ExcelJS 읽기(마스터, 개인 로그) / 쓰기(그�
 src/data/                DataStore 인터페이스 + SupabaseStore / LocalStore(데모)
 src/pages/               화면 (timesheets/*, Settings, Admin, Login, Home)
 supabase/migrations/     스키마 + RLS + 트리거 + apply_master_import(), 시드
+supabase/schema-current.sql  지금 스키마 한눈에 보기(읽기용, 실행하지 않음 · migrations가 원본)
 tests/                   Vitest 단위 테스트, tests/db/ (SQL 동작 테스트)
 ```
 

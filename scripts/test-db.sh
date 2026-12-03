@@ -69,3 +69,17 @@ psql -h "$WORK" -p "$PORT" -U postgres -d postgres -X -q -v ON_ERROR_STOP=1 \
   -f tests/db/rls.sql -o /dev/null 2>&1 | sed -e 's/^psql:[^ ]* NOTICE:  /  /'
 
 echo "DB tests passed."
+
+# SNAPSHOT=1: also write the schema after all migrations to supabase/schema-current.sql (for reading only)
+if [ "${SNAPSHOT:-}" = "1" ]; then
+  {
+    echo "-- 읽기용 · 실행하지 마세요 (for reading only, do not run)."
+    echo "-- supabase/migrations 0001~ 를 차례로 적용한 뒤의 public · private 스키마 (pg_dump --schema-only, 로컬 테스트 DB)."
+    echo "-- 새 DB는 이 파일이 아니라 migrations를 순서대로 적용해서 만듭니다. Supabase 전용인 0023(pg_cron 예약) ·"
+    echo "-- 0028(Storage 버킷)은 로컬 테스트 DB에 없어서 빠져 있습니다. 다시 만들기: SNAPSHOT=1 npm run test:db"
+    echo
+    "$PGBIN/pg_dump" -h "$WORK" -p "$PORT" -U postgres -d postgres --schema-only --no-owner -n public -n private \
+      | grep -v -e '^\\restrict' -e '^\\unrestrict' -e '^-- Dumped from' -e '^-- Dumped by'
+  } > supabase/schema-current.sql
+  echo "Wrote supabase/schema-current.sql"
+fi
