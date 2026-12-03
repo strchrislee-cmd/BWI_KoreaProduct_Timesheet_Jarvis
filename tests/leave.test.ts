@@ -41,3 +41,28 @@ describe('Calendar → Upcoming 카드 (2026-12-02)', () => {
     expect(upcomingLeave(list, today, 2).map((x) => x.id)).toEqual(['now', 'a'])
   })
 })
+
+describe('팀원 일정 대신 넣기 (2026-12-02, 0032)', () => {
+  const me = { id: 'me', role: 'l2' as const, team: '설계팀' }
+  it('mine, anyone of my Org Chart team (any level), anyone for an admin', () => {
+    expect(canSetLeaveFor(me, { id: 'me', team: null })).toBe(true)
+    expect(canSetLeaveFor(me, { id: 'up', team: '설계팀' })).toBe(true)
+    expect(canSetLeaveFor(me, { id: 'down', team: ' 설계팀 ' })).toBe(true)
+    expect(canSetLeaveFor(me, { id: 'other', team: '시험팀' })).toBe(false)
+    expect(canSetLeaveFor(me, { id: 'none', team: null })).toBe(false)
+    expect(canSetLeaveFor({ ...me, team: '' }, { id: 'none', team: '' })).toBe(false)
+    expect(canSetLeaveFor({ ...me, role: 'admin' as const }, { id: 'other', team: '시험팀' })).toBe(true)
+    expect(canSetLeaveFor(me, undefined)).toBe(false)
+  })
+  it('the person, whoever put it in, or an admin may delete it', () => {
+    expect(canDeleteLeave(me, { user_id: 'me', created_by: 'x' })).toBe(true)
+    expect(canDeleteLeave(me, { user_id: 'x', created_by: 'me' })).toBe(true)
+    expect(canDeleteLeave(me, { user_id: 'x', created_by: 'y' })).toBe(false)
+    expect(canDeleteLeave(me, { user_id: 'x' })).toBe(false)
+    expect(canDeleteLeave({ ...me, role: 'admin' as const }, { user_id: 'x', created_by: 'y' })).toBe(true)
+  })
+  it('the 새로운 소식 "일정 등록" sits in 업무', () => {
+    expect(newsTabOf('leave')).toBe('work')
+    expect(NEWS_KIND_LABEL.leave).toBe('일정 등록')
+  })
+})
