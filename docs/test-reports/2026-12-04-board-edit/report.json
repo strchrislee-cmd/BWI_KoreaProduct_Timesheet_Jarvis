@@ -1,0 +1,140 @@
+{
+  "id": "board-edit",
+  "title": "게시판 편집기: 링크 이름 · 사진 크기 끌기 · 정렬 · FIG 캡션",
+  "suite": "tests/e2e/boardedit.e2e.cjs",
+  "request": "게시판에 하이퍼링크를 주소 그대로 노출하던데, 주소를 감싸는 이름을 만들어주세요. 게시글에서 이미지 사이즈를 마우스로 늘렸다 줄였다 할 수 있게. 게시글에 정렬 기능. 이미지를 클릭하면 이미지 아래 FIG 같은 캡션을 작은 회색 글자로. (결정) 링크는 표시 이름 + 주소 두 칸 · 링크를 누르면 고치기, 정렬은 글 + 사진, 크기는 모서리 끌기(비율 유지 · 글 폭의 %), 캡션은 FIG. 번호 자동 + 설명.",
+  "criteria": [
+    "링크 버튼: 표시 이름 · 주소 두 칸. 글에는 이름이 보이고 주소는 링크(새 탭). 이름 뒤에 이어 쓴 글은 링크가 아님.",
+    "본문의 링크를 누르면 링크 칸이 그 링크의 이름 · 주소로 열리고, 이름을 바꾸면 주소는 그대로.",
+    "정렬 버튼(왼쪽 · 가운데 · 오른쪽): 커서가 있는 문단에, 사진을 누른 상태면 그 사진에.",
+    "사진을 누르면 아래 모서리에 손잡이. 끌면 비율을 지킨 채 크기가 바뀌고 글 폭의 %로 저장, 글 화면에서도 같은 %.",
+    "사진을 누르면 아래에 캡션 칸. 적은 캡션은 작은 회색 글자로 FIG. 1, FIG. 2 … 순서대로(캡션 없는 사진은 번호 없음)."
+  ],
+  "date": "2026-12-04",
+  "commit": "e8e28c4 + 커밋 전 변경",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×900, 데모 모드, 가상의 글"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "링크: 표시 이름이 글에, 주소는 링크로 · 이어 쓴 글은 링크 아님",
+      "expected": "링크 글자 '장비 사용 안내서' → https://example.com/lab-guide, 뒤 '를 보세요.'는 보통 글",
+      "actual": "링크 글자 '장비 사용 안내서' · 문단 '자세한 내용은 장비 사용 안내서를 보세요.'",
+      "how": "post-editor 안의 a[href]",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 2,
+      "name": "사진을 누르면 모서리 손잡이 · 캡션 칸, 끌면 비율 유지한 채 줄어듦(글 폭의 %)",
+      "expected": "손잡이 2개 · 캡션 칸 보임 · 끄는 동안 % 표시 · 240px 줄임 → 폭 % 저장, 가로:세로 2.00 그대로",
+      "actual": "손잡이 2 · 캡션 칸 true · 끄는 중 '51%' · 800px → 563px (글 폭 1340px의 42%) · 비율 2.00",
+      "how": "첫 사진 클릭 → 오른쪽 모서리 손잡이를 마우스로 왼쪽 240px",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 3,
+      "name": "정렬: 문단은 커서가 있는 곳, 사진은 누른 사진 · 캡션 FIG. 번호 순서대로",
+      "expected": "첫 문단 center · 둘째 문단 left(start) · 사진 center / right · FIG. 1 시험 장비 배치, FIG. 2 측정 결과",
+      "actual": "문단 center / start · 사진 center / right · FIG. 1 시험 장비 배치, FIG. 2 측정 결과",
+      "how": "computed text-align, .te-fig-wrap[data-align], 캡션의 FIG. 번호 글자",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 4,
+      "name": "저장한 글: 이름 링크(새 탭, 주소 안 보임) · 정렬 · 사진 크기 % · 회색 작은 FIG 캡션",
+      "expected": "'장비 사용 안내서' target=_blank · 'example.com' 글자 없음 · 첫 사진 글 폭의 42% · center / right · FIG. 1 · FIG. 2 · 캡션 12px 회색",
+      "actual": "'장비 사용 안내서' target=_blank · 주소 글자 false · 첫 사진 42% · center / right · FIG. 1 시험 장비 배치, FIG. 2 측정 결과 · 캡션 12px rgb(107, 107, 107)",
+      "how": "post-body DOM · figure 폭 / 글 폭 · computed style",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 5,
+      "name": "저장 모양: 사진은 경로 · 폭(%) · 정렬 · 캡션만, 문단은 가운데 정렬만",
+      "expected": "[{path, width 42, align center, caption '시험 장비 배치'}, {path, align right, caption '측정 결과'}] · 첫 문단 textAlign center",
+      "actual": "[{\"path\":true,\"width\":42,\"align\":\"center\",\"caption\":\"시험 장비 배치\"},{\"path\":true,\"align\":\"right\",\"caption\":\"측정 결과\"}] · 첫 문단 {\"textAlign\":\"center\"}",
+      "how": "localStorage boardPosts",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 6,
+      "name": "링크를 누르면 이름 · 주소로 열림 → 이름만 바꿈 · 캡션 지우면 번호 다시 매김",
+      "expected": "열린 칸 '장비 사용 안내서 · https://example.com/lab-guide' → '장비 안내서 (PDF)' 같은 주소 · 남은 캡션 FIG. 1 측정 결과",
+      "actual": "열린 칸 '장비 사용 안내서 · https://example.com/lab-guide' → '장비 안내서 (PDF)' https://example.com/lab-guide · 편집기 FIG. 1 측정 결과 (첫 캡션 칸 숨김 true) · 글 FIG. 1 측정 결과",
+      "how": "수정 → 본문 링크 클릭 → 링크 이름 바꾸고 Enter, 첫 사진 캡션 비움",
+      "pass": true,
+      "shot": 3
+    },
+    {
+      "n": 7,
+      "name": "휴대폰 폭(390px)에서도 사진은 같은 %, 가로 넘침 없음",
+      "expected": "42% · 넘침 0",
+      "actual": "42% · 넘침 0px",
+      "how": "viewport 390×844",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 8,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "사진을 누르면 모서리 손잡이와 캡션 칸 — 크기를 줄이고 가운데 정렬, 캡션 입력",
+      "marks": [
+        {
+          "n": 2,
+          "label": "줄인 사진 · 캡션"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "저장한 글: 가운데 제목 · 이름 링크 · 줄인 사진(가운데) · 오른쪽 사진 · FIG 캡션",
+      "marks": [
+        {
+          "n": 4,
+          "label": "이름 링크"
+        },
+        {
+          "n": 4,
+          "label": "FIG. 1"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "file": "shot-03.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "링크 이름을 바꾸고 첫 캡션을 지운 뒤: 남은 캡션이 FIG. 1",
+      "marks": [
+        {
+          "n": 6,
+          "label": "바꾼 이름"
+        }
+      ]
+    }
+  ],
+  "passed": 8,
+  "total": 8
+}

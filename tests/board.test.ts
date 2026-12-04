@@ -45,6 +45,33 @@ describe('게시판 (0027)', () => {
     expect(withImageUrls(doc, {}).content?.map((n) => n.type)).toEqual(['paragraph', 'bulletList']) // no link yet: not shown
   })
 
+  it('(2026-12-04) keeps 가운데 · 오른쪽 on text and pictures, a picture\'s width % (10–100) and caption; drops the rest', () => {
+    const doc = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', attrs: { textAlign: 'center' }, content: [t('가운데')] },
+        { type: 'heading', attrs: { level: 2, textAlign: 'right' }, content: [t('오른쪽 제목')] },
+        { type: 'paragraph', attrs: { textAlign: 'left' }, content: [t('왼쪽은 기본')] },
+        { type: 'paragraph', attrs: { textAlign: 'justify;color:red' }, content: [t('이상한 값')] },
+        { type: 'image', attrs: { path: 'u-1/a-1.webp', src: 'blob:x', width: 55.4, align: 'center', caption: '  시험 장비\n 배치  ', alt: 'x', title: 'y' } },
+        { type: 'image', attrs: { path: 'u-1/a-2.webp', width: 500, align: 'middle', caption: '   ' } },
+        { type: 'image', attrs: { path: 'u-1/a-3.webp', width: 3, caption: 'x'.repeat(300) } },
+        { type: 'image', attrs: { path: 'u-1/a-4.webp', width: null, align: null, caption: null } },
+      ],
+    }
+    const c = sanitizeDoc(doc).content ?? []
+    expect(c[0].attrs).toEqual({ textAlign: 'center' })
+    expect(c[1].attrs).toEqual({ level: 2, textAlign: 'right' })
+    expect(c[2].attrs).toBeUndefined()
+    expect(c[3].attrs).toBeUndefined()
+    expect(c[4]).toEqual({ type: 'image', attrs: { path: 'u-1/a-1.webp', width: 55, align: 'center', caption: '시험 장비 배치' } })
+    expect(c[5]).toEqual({ type: 'image', attrs: { path: 'u-1/a-2.webp', width: 100 } })
+    expect(c[6].attrs).toEqual({ path: 'u-1/a-3.webp', width: 10, caption: 'x'.repeat(200) })
+    expect(c[7]).toEqual({ type: 'image', attrs: { path: 'u-1/a-4.webp' } })
+    // shown with its link and keeps width · align · caption
+    expect(withImageUrls(doc, { 'u-1/a-1.webp': 'https://signed/1' }).content?.find((n) => n.type === 'image')).toEqual({ type: 'image', attrs: { path: 'u-1/a-1.webp', width: 55, align: 'center', caption: '시험 장비 배치', src: 'https://signed/1' } })
+  })
+
   it('a post needs a title and one to three known tags', () => {
     expect(postProblem({ title: ' ', tags: ['일반'], text: '' })).toBe('제목을 입력하세요.')
     expect(postProblem({ title: '공지', tags: [], text: '' })).toBe('태그를 하나 이상 고르세요.')

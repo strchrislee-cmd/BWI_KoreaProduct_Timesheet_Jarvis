@@ -340,13 +340,92 @@ body[data-layout-editing] .te-dock-root {
   text-decoration: underline;
 }
 .te-prose img {
+  display: block;
   max-width: 100%;
   height: auto;
   border-radius: 10px;
+}
+/* a picture (2026-12-04): width as % of the post (data-width), 왼쪽 · 가운데 · 오른쪽, caption as FIG. n */
+.te-fig-wrap {
   margin: 0.4em 0;
 }
-.te-prose img.ProseMirror-selectednode {
+.te-fig {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+}
+.te-fig-wrap[data-align='center'] > .te-fig {
+  margin-left: auto;
+  margin-right: auto;
+}
+.te-fig-wrap[data-align='right'] > .te-fig {
+  margin-left: auto;
+}
+.te-fig[data-width] img {
+  width: 100%;
+}
+.te-fig-selected img {
   outline: 3px solid rgba(31, 77, 58, 0.4);
+}
+.te-fig-handle {
+  position: absolute;
+  bottom: -5px;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 2px solid #1f4d3a;
+  border-radius: 4px;
+  background: #fff;
+  touch-action: none;
+}
+.te-fig-handle[data-side='right'] {
+  right: -5px;
+  cursor: nwse-resize;
+}
+.te-fig-handle[data-side='left'] {
+  left: -5px;
+  cursor: nesw-resize;
+}
+.te-fig-size {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 12px;
+}
+.te-fig-cap {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  margin-top: 0.35em;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-muted);
+  text-align: center;
+}
+.te-fig-no {
+  margin-right: 0.4em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.te-fig-cap input {
+  min-width: 4em;
+  max-width: 100%;
+  field-sizing: content;
+  border: 0;
+  border-bottom: 1px dashed rgba(0, 0, 0, 0.2);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  outline: none;
+}
+.te-fig-cap input:focus {
+  border-bottom-color: #1f4d3a;
 }
 .te-prose hr {
   border: 0;

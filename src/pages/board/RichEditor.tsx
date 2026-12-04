@@ -1,24 +1,52 @@
-import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
+import { EditorContent, ReactNodeViewRenderer, getMarkRange, useEditor, useEditorState, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
+import TextAlign from '@tiptap/extension-text-align'
 import { Color, FontSize, TextStyle } from '@tiptap/extension-text-style'
-import { Bold, Italic, Link2 } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, Link2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { cx } from '../../components/ui'
 import { useStore } from '../../data/StoreContext'
 import { FONT_SIZES, TEXT_COLORS, imagePaths, safeHref, sanitizeDoc, withImageUrls, type DocNode } from '../../domain/board'
 import { useAsync } from '../../lib/hooks'
 import { shrinkImage } from '../../lib/imageShrink'
+import { BoardImageView } from './BoardImageView'
 
-/** a picture keeps its storage path (data-path); its src is a short-lived link added only for showing */
+/** an attribute kept in the HTML as data-<name> (copy and paste inside the editor keeps it) */
+const dataAttr = (name: string, parse: (v: string) => unknown = (v) => v) => ({
+  default: null,
+  parseHTML: (el: HTMLElement) => {
+    const v = el.getAttribute(`data-${name}`)
+    return v ? parse(v) : null
+  },
+  renderHTML: (a: Record<string, unknown>) => (a[name] ? { [`data-${name}`]: String(a[name]) } : {}),
+})
+
+/**
+ * a picture keeps its storage path (data-path); its src is a short-lived link added only for showing.
+ * (2026-12-04) also its width (% of the post width), alignment and caption, shown by BoardImageView.
+ */
 const BoardImage = Image.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
-      path: { default: null, parseHTML: (el: HTMLElement) => el.getAttribute('data-path'), renderHTML: (a: { path?: string | null }) => (a.path ? { 'data-path': a.path } : {}) },
+      path: dataAttr('path'),
+      width: dataAttr('width', (v) => Number(v) || null),
+      align: dataAttr('align'),
+      caption: dataAttr('caption'),
     }
   },
+  addNodeView() {
+    return ReactNodeViewRenderer(BoardImageView)
+  },
 })
+
+const ALIGNS = [
+  { value: 'left', label: '왼쪽 정렬', Icon: AlignLeft },
+  { value: 'center', label: '가운데 정렬', Icon: AlignCenter },
+  { value: 'right', label: '오른쪽 정렬', Icon: AlignRight },
+] as const
+type Align = (typeof ALIGNS)[number]['value']
 
 /** what the board's editor can make (the same list sanitizeDoc keeps) */
 export const boardExtensions = [
@@ -37,12 +65,14 @@ export const boardExtensions = [
   TextStyle,
   Color,
   FontSize,
+  TextAlign.configure({ types: ['heading', 'paragraph'], alignments: ['left', 'center', 'right'] }),
   BoardImage.configure({ inline: false, allowBase64: false }),
 ]
 
 /**
  * The post editor (2026-12-01): 글자 크기 · 굵게 · 기울임 · 글자 색 · 링크, and pictures by Ctrl+V (shrunk, then
- * stored; the document keeps their storage paths).
+ * stored; the document keeps their storage paths). (2026-12-04) 정렬 (글, or the selected picture), a link has a
+ * name shown instead of its address (click a link to change either), pictures resize and take a caption.
  */
 export function RichEditor({ initial, onReady }: { initial: DocNode; onReady: (editor: Editor) => void }) {
   const { store } = useStore()
@@ -51,6 +81,20 @@ export function RichEditor({ initial, onReady }: { initial: DocNode; onReady: (e
   const [error, setError] = useState<string | null>(null)
   const [linkOpen, setLinkOpen] = useState(false)
   const [href, setHref] = useState('')
+  const [linkName, setLinkName] = useState('')
+  /** what the link bar changes: the link under the cursor, or the selected text (empty = insert at the cursor) */
+  const linkRange = useRef({ from: 0, to: 0 })
+
+  function openLink() {
+    const e = ref.current
+    if (!e) return
+    const { from, to } = e.state.selection
+    const range = (e.isActive('link') && getMarkRange(e.state.doc.resolve(from), e.schema.marks.link)) || { from, to }
+    linkRange.current = range
+    setLinkName(e.state.doc.textBetween(range.from, range.to, ' '))
+    setHref((e.getAttributes('link').href as string | undefined) ?? '')
+    setLinkOpen(true)
+  }
 
   async function insertImages(files: File[]) {
     setError(null)
@@ -61,7 +105,10 @@ export function RichEditor({ initial, onReady }: { initial: DocNode; onReady: (e
         const demo = store.mode !== 'supabase'
         const { blob, ext } = await shrinkImage(f, demo ? 1000 : 1600, demo ? 0.7 : 0.85)
         const path = await store.uploadBoardImage(blob, ext)
-        ref.current?.chain().focus().insertContent({ type: 'image', attrs: { src: URL.createObjectURL(blob), path } }).run()
+        const e = ref.current
+        e?.chain().focus().insertContent({ type: 'image', attrs: { src: URL.createObjectURL(blob), path } }).run()
+        // a picture at the end stays selected, so the next Ctrl+V would replace it: go on in a new line under it
+        if (e && e.isActive('image')) e.chain().insertContentAt(e.state.selection.to, { type: 'paragraph' }).run()
       } catch (e) {
         setError((e as Error).message)
       } finally {
@@ -75,6 +122,12 @@ export function RichEditor({ initial, onReady }: { initial: DocNode; onReady: (e
     content: initial,
     editorProps: {
       attributes: { class: 'te-prose min-h-[260px] px-3 py-2 outline-none', 'aria-label': '본문', 'data-testid': 'post-editor' },
+      // a click on a link opens the link bar for it (name and address)
+      handleClick: (view, pos) => {
+        if (view.state.doc.resolve(pos).marks().some((m) => m.type.name === 'link')) setTimeout(openLink, 0)
+        else setLinkOpen(false)
+        return false
+      },
       handlePaste: (_view, event) => {
         const files = [...(event.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'))
         if (!files.length) return false
@@ -97,6 +150,8 @@ export function RichEditor({ initial, onReady }: { initial: DocNode; onReady: (e
             bold: e.isActive('bold'),
             italic: e.isActive('italic'),
             link: e.isActive('link'),
+            image: e.isActive('image'),
+            align: (e.isActive('image') ? ((e.getAttributes('image').align as string | null) ?? 'left') : e.isActive({ textAlign: 'center' }) ? 'center' : e.isActive({ textAlign: 'right' }) ? 'right' : 'left') as Align,
             size: (e.getAttributes('textStyle').fontSize as string | undefined) ?? '',
             color: (e.getAttributes('textStyle').color as string | undefined) ?? '',
           }
@@ -105,19 +160,32 @@ export function RichEditor({ initial, onReady }: { initial: DocNode; onReady: (e
 
   function applyLink() {
     if (!editor) return
+    const size = editor.state.doc.content.size
+    const range = { from: Math.min(linkRange.current.from, size), to: Math.min(linkRange.current.to, size) }
     const raw = href.trim()
     if (!raw) {
-      editor.chain().focus().extendMarkRange('link').unsetLink().run()
+      editor.chain().focus().setTextSelection(range).unsetLink().run()
       setLinkOpen(false)
       return
     }
     const url = safeHref(/^[a-z]+:/i.test(raw) ? raw : `https://${raw}`)
     if (!url) return setError('http(s):// 또는 mailto: 주소만 링크로 걸 수 있습니다.')
     setError(null)
-    if (editor.state.selection.empty && !editor.isActive('link')) editor.chain().focus().insertContent({ type: 'text', text: raw, marks: [{ type: 'link', attrs: { href: url } }] }).run()
-    else editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
+    // the name is what the post shows (none: the address as typed)
+    const name = linkName.trim() || raw
+    if (range.from < range.to && editor.state.doc.textBetween(range.from, range.to, ' ') === name) editor.chain().focus().setTextSelection(range).setLink({ href: url }).run()
+    else editor.chain().focus().insertContentAt(range, { type: 'text', text: name, marks: [{ type: 'link', attrs: { href: url } }] }).unsetMark('link').run()
     setLinkOpen(false)
     setHref('')
+    setLinkName('')
+  }
+
+  function setAlign(a: Align) {
+    if (!editor) return
+    const c = editor.chain().focus()
+    if (editor.isActive('image')) c.updateAttributes('image', { align: a === 'left' ? null : a }).run()
+    else if (a === 'left') c.unsetTextAlign().run()
+    else c.setTextAlign(a).run()
   }
 
   /** toolbar buttons keep the cursor in the text, so a toggle applies to what is typed next */
@@ -168,38 +236,51 @@ export function RichEditor({ initial, onReady }: { initial: DocNode; onReady: (e
           ))}
         </div>
         <span className="mx-1 h-5 w-px bg-black/10" aria-hidden />
+        <div role="group" aria-label="정렬" className="flex items-center gap-0.5">
+          {ALIGNS.map(({ value, label, Icon }) => (
+            <button key={value} type="button" onMouseDown={keepFocus} aria-label={label} aria-pressed={state?.align === value} title={`${label} (사진을 누른 상태면 그 사진)`} className={btn(state?.align === value)} onClick={() => setAlign(value)}>
+              <Icon size={16} />
+            </button>
+          ))}
+        </div>
+        <span className="mx-1 h-5 w-px bg-black/10" aria-hidden />
         <button
           type="button"
           onMouseDown={keepFocus}
           aria-label="링크"
           aria-pressed={!!state?.link}
-          title="링크 (글자를 고르고 누르면 그 글자에, 아니면 주소를 그대로 넣음)"
-          className={btn(!!state?.link || linkOpen)}
-          onClick={() => {
-            setHref((editor?.getAttributes('link').href as string | undefined) ?? '')
-            setLinkOpen((o) => !o)
-          }}
+          title="링크 (표시 이름 + 주소. 본문의 링크를 누르면 고치기)"
+          disabled={!!state?.image}
+          className={cx(btn(!!state?.link || linkOpen), 'disabled:opacity-40')}
+          onClick={() => (linkOpen ? setLinkOpen(false) : openLink())}
         >
           <Link2 size={16} />
         </button>
         <span className="ml-auto text-[11px] text-muted">{uploading ? `사진 올리는 중… (${uploading})` : '사진: 복사(Ctrl+C) 후 본문에 붙여넣기(Ctrl+V)'}</span>
       </div>
       {linkOpen && (
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-black/10 px-2 py-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-black/10 px-2 py-1.5" onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            applyLink()
+          }
+          if (e.key === 'Escape') setLinkOpen(false)
+        }}>
           <input
-            autoFocus
-            aria-label="링크 주소"
+            autoFocus={!linkName}
+            aria-label="링크 이름"
             className="field !py-1 min-w-0 flex-1 text-sm"
+            placeholder="표시 이름 (예: 안전 교육 자료)"
+            value={linkName}
+            onChange={(e) => setLinkName(e.target.value)}
+          />
+          <input
+            autoFocus={!!linkName}
+            aria-label="링크 주소"
+            className="field !py-1 min-w-0 flex-[2] text-sm"
             placeholder="https://… (비우고 적용하면 링크 해제)"
             value={href}
             onChange={(e) => setHref(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                applyLink()
-              }
-              if (e.key === 'Escape') setLinkOpen(false)
-            }}
           />
           <button type="button" className="rounded-chip bg-primary px-2.5 py-1 text-xs font-semibold text-white" onClick={applyLink}>
             적용

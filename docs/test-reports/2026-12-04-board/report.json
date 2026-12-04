@@ -12,7 +12,7 @@
     "javascript: 링크와 바깥 사진은 저장된 글에 있어도 보이지 않음."
   ],
   "date": "2026-12-04",
-  "commit": "70f75f7",
+  "commit": "e8e28c4 + 커밋 전 변경",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900, 데모 모드, 가상의 글"
@@ -121,7 +121,7 @@
       "n": 12,
       "name": "저장 모양: 사진은 경로로만 (blob 주소 저장 안 함)",
       "expected": "본문 image attrs = { path: 'demo-admin/….webp|jpg' }",
-      "actual": "{\"path\":\"demo-admin/2caecce7-48dc-4fd2-8f3d-701283f1e5e8.webp\"}",
+      "actual": "{\"path\":\"demo-admin/9433ec03-f51b-43b6-8787-6fd4533630d1.webp\"}",
       "how": "localStorage boardPosts",
       "pass": true,
       "shot": null

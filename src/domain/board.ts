@@ -1,8 +1,9 @@
 // 게시판 (2026-12-01, DB 0027 · 0028): posts with tags, formatted text and pasted pictures, pinned posts,
 // comments and unread marks. The body is the editor's document (TipTap JSON). Before it is saved or shown it
 // is cleaned (sanitizeDoc): only the nodes and marks the editor makes, links to http(s)/mailto only, colours
-// and font sizes from a safe form, pictures only as this board's storage paths. Pure helpers, tested in
-// tests/board.test.ts.
+// and font sizes from a safe form, pictures only as this board's storage paths. (2026-12-04) text and pictures
+// may be aligned (가운데 · 오른쪽), a picture keeps its width (% of the post width) and a caption (shown as
+// FIG. n). Pure helpers, tested in tests/board.test.ts.
 import type { Role } from './types'
 
 export const BOARD_TAGS = ['공지사항', '온보딩안내서', '업데이트 히스토리', '일반'] as const
@@ -54,6 +55,11 @@ export const TITLE_MAX = 200
 export const BODY_TEXT_MAX = 20000
 export const COMMENT_MAX = 2000
 export const EDIT_NOTE_MAX = 500
+/** a picture's caption (shown under it as FIG. n …) */
+export const CAPTION_MAX = 200
+/** a picture's width, % of the post width */
+export const IMAGE_WIDTH_MIN = 10
+export const IMAGE_WIDTH_MAX = 100
 
 /** font sizes the editor offers (기본 = none) */
 export const FONT_SIZES = [
@@ -85,6 +91,17 @@ export const safeHref = (href: unknown): string | null => {
 export const safeColor = (c: unknown): string | null => (typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c.trim()) ? c.trim() : null)
 export const safeFontSize = (s: unknown): string | null => (typeof s === 'string' && /^(1[0-9]|2[0-9]|3[0-2])px$/.test(s.trim()) ? s.trim() : null)
 export const safeImagePath = (p: unknown): string | null => (typeof p === 'string' && IMAGE_PATH.test(p) ? p : null)
+/** 가운데 · 오른쪽 (왼쪽 is the default, not kept) */
+export const safeAlign = (a: unknown): 'center' | 'right' | null => (a === 'center' || a === 'right' ? a : null)
+export const safeImageWidth = (w: unknown): number | null => {
+  const n = Math.round(Number(w))
+  return w !== null && w !== '' && Number.isFinite(n) ? Math.min(IMAGE_WIDTH_MAX, Math.max(IMAGE_WIDTH_MIN, n)) : null
+}
+export const safeCaption = (c: unknown): string | null => {
+  if (typeof c !== 'string') return null
+  const t = c.replace(/\s+/g, ' ').trim().slice(0, CAPTION_MAX)
+  return t || null
+}
 
 function cleanMarks(marks: DocNode['marks']): DocNode['marks'] {
   const out: NonNullable<DocNode['marks']> = []
@@ -116,12 +133,24 @@ function cleanNode(n: unknown): DocNode | null {
   }
   if (node.type === 'image') {
     const path = safeImagePath(node.attrs?.path)
-    return path ? { type: 'image', attrs: { path } } : null
+    if (!path) return null
+    const attrs: Record<string, unknown> = { path }
+    const width = safeImageWidth(node.attrs?.width)
+    const align = safeAlign(node.attrs?.align)
+    const caption = safeCaption(node.attrs?.caption)
+    if (width) attrs.width = width
+    if (align) attrs.align = align
+    if (caption) attrs.caption = caption
+    return { type: 'image', attrs }
   }
   const out: DocNode = { type: node.type }
   if (node.type === 'heading') {
     const level = Number(node.attrs?.level)
     out.attrs = { level: level >= 1 && level <= 3 ? level : 2 }
+  }
+  if (node.type === 'paragraph' || node.type === 'heading') {
+    const textAlign = safeAlign(node.attrs?.textAlign)
+    if (textAlign) out.attrs = { ...out.attrs, textAlign }
   }
   if (node.type === 'orderedList') {
     const start = Number(node.attrs?.start)
@@ -169,7 +198,7 @@ export function withImageUrls(doc: unknown, urls: Record<string, string>): DocNo
   const map = (n: DocNode): DocNode | null => {
     if (n.type === 'image') {
       const path = n.attrs?.path as string
-      return urls[path] ? { type: 'image', attrs: { path, src: urls[path] } } : null
+      return urls[path] ? { type: 'image', attrs: { ...n.attrs, src: urls[path] } } : null
     }
     return n.content ? { ...n, content: n.content.map(map).filter((x): x is DocNode => !!x) } : n
   }
