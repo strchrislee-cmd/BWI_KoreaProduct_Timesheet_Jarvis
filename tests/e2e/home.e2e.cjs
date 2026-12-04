@@ -224,7 +224,7 @@ const report = createReport({
     pass:
       home.widgets.join('|') === 'today 1×2|team 1×2|worklog 2×2|leave 2×1|quicklinks 2×2|notices 2×1|news 2×2' &&
       week.length === 2 && week[0].startsWith('설계 검토') && week[0].includes('18일째') && week[0].includes('1h') && week[1].startsWith('도면 정리') && week[1].includes('3일째') &&
-      leaveRows.length === 2 && leaveRows[0].includes('나') && leaveRows[1].includes('서지아') && !leaveRows.some((t) => t.includes('한서윤')),
+      leaveRows.length === 2 && leaveRows[0].includes('Demo User') && !leaveRows[0].includes('나-') && leaveRows[1].includes('서지아') && !leaveRows.some((t) => t.includes('한서윤')),
   })
   await page.mouse.move(700, 10)
   await report.shot(page, { caption: 'Home: 기본 위젯 — 오늘 내 업무 · 팀 진행 업무 · 업무 기록(이번 주) · 휴가 · 퀵링크', marks: [{ target: page.locator('[data-widget="worklog"]'), n: c6, label: '업무 기록' }, { target: page.locator('[data-widget="leave"]'), n: c6, label: '휴가' }] })
