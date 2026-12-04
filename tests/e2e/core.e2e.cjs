@@ -149,10 +149,10 @@ function expect(cond, msg) {
   expect(dl1.suggestedFilename() === 'WeeklyResult_W47_DU.xlsx', 'weekly result export downloads ' + dl1.suggestedFilename())
   await shot('03_weekly_plan')
 
-  // Group timesheet: switched off since 2026-11-29 (src/lib/features.ts) — its address goes to the Org Chart
+  // Group timesheet: switched off since 2026-11-29 (src/lib/features.ts) — its address goes to the Calendar
   await page.goto(BASE + '/timesheets/group?date=2026-11-16')
-  await page.waitForURL((u) => u.pathname === '/team')
-  expect((await page.getByRole('link', { name: 'Group Timesheet' }).count()) === 0, 'Group Timesheet is off: no tab, its address opens the Org Chart')
+  await page.waitForURL((u) => u.pathname === '/team/calendar')
+  expect((await page.getByRole('link', { name: 'Group Timesheet' }).count()) === 0, 'Group Timesheet is off: no tab, its address opens the Calendar')
 
   // Settings
   await page.goto(BASE + '/settings')

@@ -68,18 +68,18 @@ const report = createReport({
   await report.shot(page, { caption: 'Dock: 홈 · 내 업무 · 팀 · 프로젝트 · 게시판 · 설정 · 관리 · 도움말, 내 업무 묶음의 탭 3개', marks: [{ target: dock, n: c1, label: 'Dock 8개' }, { target: page.locator('main nav').first(), n: c1, label: '내 업무 탭' }] })
 
   await dock.getByRole('link', { name: 'Team · Hermes' }).click()
-  await page.waitForURL(/\/team/)
+  await page.waitForURL((u) => u.pathname === '/team/calendar')
   await page.getByRole('link', { name: 'Org Chart' }).waitFor()
   const team = { url: new URL(page.url()).pathname, title: await heading(), tabs: await tabsOf() }
   await page.goto(BASE + `/projects/mapping?date=${DAY}`)
   await page.getByTestId('group-nonwork').waitFor()
   const projects = { title: await heading(), tabs: await tabsOf() }
   report.check({
-    name: '팀 = Org Chart · Leave · Requests · PM view · Weekly report (Group Timesheet 꺼짐), 프로젝트 = 프로젝트 허브 · 매핑',
-    expected: "Dock의 Team → /team, 제목 'Team', 탭 [Org Chart, Calendar, Requests, PM view, Weekly report] · /projects/mapping 제목 'Projects', 탭 [Project hub, My projects, Mapping]",
+    name: '팀 = Calendar · Requests · Org Chart (Group Timesheet 꺼짐, PM view · Weekly report 없음), 프로젝트 = 프로젝트 허브 · 매핑',
+    expected: "Dock의 Team → /team/calendar, 제목 'Team', 탭 [Calendar, Requests, Org Chart] · /projects/mapping 제목 'Projects', 탭 [Project hub, My projects, Mapping]",
     actual: `${team.url}, 제목 '${team.title}', 탭 [${team.tabs.join(', ')}] · 제목 '${projects.title}', 탭 [${projects.tabs.join(', ')}]`,
     how: 'Dock 링크 누르기, main h1, 묶음 탭',
-    pass: team.url === '/team' && team.title === 'Team' && team.tabs.join('|') === 'Org Chart|Calendar|Requests|PM view|Weekly report' && projects.title === 'Projects' && projects.tabs.join('|') === 'Project hub|My projects|Mapping',
+    pass: team.url === '/team/calendar' && team.title === 'Team' && team.tabs.join('|') === 'Calendar|Requests|Org Chart' && projects.title === 'Projects' && projects.tabs.join('|') === 'Project hub|My projects|Mapping',
   })
 
   // ── old addresses ──
@@ -87,7 +87,7 @@ const report = createReport({
   for (const [from, to] of [
     [`/timesheets?date=${DAY}`, `/work?date=${DAY}`],
     [`/timesheets/kanban?date=${DAY}`, `/work/kanban?date=${DAY}`],
-    ['/timesheets/org', '/team'],
+    ['/timesheets/org', '/team/org'],
     [`/timesheets/projects?date=${DAY}`, `/projects/mapping?date=${DAY}`],
   ]) {
     await page.goto(BASE + from)

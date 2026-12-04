@@ -173,8 +173,8 @@ export function Home() {
         center={<HomeClock now={clock} zone={prefs.homeClockZone} onZone={(z) => void update((p) => ({ ...p, homeClockZone: z }))} />}
         actions={
           !editing && (
-            <Button variant="outline" onClick={() => setDraft(list.map((x) => ({ ...x })))} aria-label="Edit home layout">
-              <LayoutDashboard size={16} /> 배치 편집
+            <Button variant="outline" className="!gap-1 !px-2.5 !py-1 text-xs" onClick={() => setDraft(list.map((x) => ({ ...x })))} aria-label="Edit home layout">
+              <LayoutDashboard size={13} /> 배치 편집
             </Button>
           )
         }

@@ -1325,3 +1325,70 @@ select set_config('request.jwt.claims', '{"role":"anon"}', false);
 select pg_temp.expect_error($$select retag_tasks(array['00000000-0000-0000-0000-0000000000a7']::uuid[], '00000000-0000-0000-0000-000000000000', 'x', null)$$, 'anon cannot change cards');
 select set_config('request.jwt.claims', '', false);
 reset role;
+
+-- ── 수정 제안 거절 사유 · 다시 요청 · 잔여휴가 (0036) ────────────────────────
+-- c (L1) declines f's (L2) proposal with a reason; f reads it and asks again (once); L3s and admins set remaining leave
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000f');
+insert into correction_proposals (id, owner_id, author_id, work_date, items, note) values
+  ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000f', '2026-12-03', '[{"slots":[18]},{"slots":[19]}]', '');
+select pg_temp.expect_error($$insert into correction_proposals (owner_id, author_id, work_date, items, resent_from) values ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000f', '2026-12-03', '[{"slots":[18]}]', '00000000-0000-0000-0000-0000000000b1')$$, 'an open proposal is not asked again');
+select pg_temp.expect_error($$insert into correction_proposals (owner_id, author_id, work_date, items, answer_note) values ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000f', '2026-12-03', '[{"slots":[18]}]', 'x')$$, 'a new proposal has no answer');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+select pg_temp.expect_error($$select answer_proposal('00000000-0000-0000-0000-0000000000b1', '{}', repeat('가', 1001))$$, 'a reason of at most 1000 characters');
+select answer_proposal('00000000-0000-0000-0000-0000000000b1', '{1}', '  18시는 회의가 맞습니다  ');
+select pg_temp.check((select status = 'answered' and applied = '{1}' and answer_note = '18시는 회의가 맞습니다' and author_read_at is null from correction_proposals where id = '00000000-0000-0000-0000-0000000000b1'),
+  'the person answers with a reason (trimmed); unread for the author');
+select mark_proposals_read(array['00000000-0000-0000-0000-0000000000b1']::uuid[]);
+select pg_temp.check((select author_read_at is null from correction_proposals where id = '00000000-0000-0000-0000-0000000000b1'), 'only the author marks the answer read');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000e');
+select pg_temp.expect_error($$insert into correction_proposals (owner_id, author_id, work_date, items, resent_from) values ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000e', '2026-12-03', '[{"slots":[18]}]', '00000000-0000-0000-0000-0000000000b1')$$, 'only the author asks their proposal again');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000f');
+select mark_proposals_read(array['00000000-0000-0000-0000-0000000000b1']::uuid[]);
+select pg_temp.check((select author_read_at is not null from correction_proposals where id = '00000000-0000-0000-0000-0000000000b1'), 'the author reads the answer');
+insert into correction_proposals (owner_id, author_id, work_date, items, note, resent_from) values
+  ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000f', '2026-12-03', '[{"slots":[18]}]', '회의록에 18시 회의가 없습니다', '00000000-0000-0000-0000-0000000000b1');
+select pg_temp.check((select count(*) from correction_proposals where resent_from = '00000000-0000-0000-0000-0000000000b1' and status = 'open' and note = '회의록에 18시 회의가 없습니다') = 1,
+  'the author asks again (the lines not applied, with a reason)');
+select pg_temp.expect_error($$insert into correction_proposals (owner_id, author_id, work_date, items, resent_from) values ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000f', '2026-12-03', '[{"slots":[18]}]', '00000000-0000-0000-0000-0000000000b1')$$, '… once per proposal');
+reset role;
+
+-- 잔여휴가: L1 and L2 cannot set it; an L3 sets it for anyone, everyone reads it; an admin clears it
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+select pg_temp.expect_error($$select set_leave_balance('00000000-0000-0000-0000-00000000000c', '2026-12-04', 20)$$, 'an L1 cannot set remaining leave (not even their own)');
+select pg_temp.expect_error($$insert into leave_balances (user_id, base_date, base_days) values ('00000000-0000-0000-0000-00000000000c', '2026-12-04', 20)$$, '… nor write the table');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000f');
+select pg_temp.expect_error($$select set_leave_balance('00000000-0000-0000-0000-00000000000c', '2026-12-04', 20)$$, 'an L2 cannot set remaining leave');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000e');
+select set_leave_balance('00000000-0000-0000-0000-00000000000c', '2026-12-04', 12.5);
+select set_leave_balance('00000000-0000-0000-0000-00000000000c', '2026-12-05', 11);
+select pg_temp.expect_error($$select set_leave_balance('00000000-0000-0000-0000-00000000000c', null, 3)$$, 'a remaining leave needs its day');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check((select base_date = '2026-12-05' and base_days = 11 and updated_by = '00000000-0000-0000-0000-00000000000e' from leave_balances where user_id = '00000000-0000-0000-0000-00000000000c'),
+  'an L3 sets someone''s remaining leave (the second time replaces it) and everyone reads it');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
+select set_leave_balance('00000000-0000-0000-0000-00000000000c', null, null);
+select pg_temp.check(not exists (select 1 from leave_balances where user_id = '00000000-0000-0000-0000-00000000000c'), 'an admin clears it');
+reset role;
+set role anon;
+select pg_temp.login('');
+select set_config('request.jwt.claims', '{"role":"anon"}', false);
+select pg_temp.expect_error($$select count(*) from leave_balances$$, 'anon cannot read remaining leave');
+select pg_temp.expect_error($$select mark_proposals_read(array[]::uuid[])$$, 'anon cannot mark answers read');
+select set_config('request.jwt.claims', '', false);
+reset role;

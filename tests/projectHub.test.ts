@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { KanbanCard } from '../src/domain/kanban'
-import { doingNow, hoursByPerson, hoursByWeek, periodStart, projectTotals, stuckCards, workRecords } from '../src/domain/projectHub'
+import { doingNow, hoursByPerson, hoursByWeek, periodStart, projectTotals, workRecords } from '../src/domain/projectHub'
 import type { TimeSlot } from '../src/domain/types'
 
 const slot = (user_id: string, work_date: string, slot_index: number, p: Partial<TimeSlot> = {}): TimeSlot => ({
@@ -54,19 +54,6 @@ describe('project hub sums', () => {
     const t = projectTotals(slots)
     expect(t.get('p1')).toEqual({ hours: 1.5, people: 2 })
     expect(t.get('p2')).toEqual({ hours: 0.5, people: 1 })
-  })
-})
-
-describe('stuckCards: more than 7 days without DoneCheck / Done', () => {
-  it('counts from the first task row of the Project · Type, longest first', () => {
-    const rows = [
-      card('a', { created_at: '2026-11-01T09:00:00Z' }),
-      card('b', { description: 'Task 2', created_at: '2026-11-20T09:00:00Z' }),
-      card('c', { group_project_id: 'p2', created_at: '2026-11-25T09:00:00Z' }),
-      card('d', { group_project_id: 'p3', status: 'done', created_at: '2026-10-01T09:00:00Z' }),
-    ]
-    const out = stuckCards(rows, '2026-11-28')
-    expect(out.map((x) => [x.card.group_project_id, x.days])).toEqual([['p1', 28]])
   })
 })
 

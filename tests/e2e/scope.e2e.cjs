@@ -62,7 +62,7 @@ const report = createReport({
   }
 
   // ── the demo team, as admin ──
-  await page.goto(BASE + '/team?date=2026-11-30')
+  await page.goto(BASE + '/team/org?date=2026-11-30')
   await page.getByRole('button', { name: '데모 팀원 만들기' }).click()
   await page.getByRole('button', { name: '데모 팀원 만들기' }).waitFor({ state: 'detached' })
   await page.goto(BASE + '/projects/mapping?date=2026-11-30')

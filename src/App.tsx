@@ -17,9 +17,7 @@ import { ProjectsPage } from './pages/timesheets/Projects'
 import { ProjectHub } from './pages/timesheets/ProjectHub'
 import { ProjectPage } from './pages/timesheets/ProjectPage'
 import { MyProjects } from './pages/timesheets/MyProjects'
-import { PmView } from './pages/timesheets/PmView'
 import { RequestsPage } from './pages/timesheets/Requests'
-import { WeeklyReportPage } from './pages/timesheets/WeeklyReportPage'
 import { TimesheetsLayout } from './pages/timesheets/TimesheetsLayout'
 import { WeeklyPlanPage } from './pages/timesheets/WeeklyPlan'
 import { takeLinkSignIn } from './lib/authLink'
@@ -38,7 +36,10 @@ function LegacyTimesheets() {
   return <Navigate to={{ pathname: legacyPath(pathname), search, hash }} replace />
 }
 
-/** Team → Leave is Calendar since 2026-12-02: the old address (bookmarks, links) opens it, date kept */
+/**
+ * Team → Leave is Calendar since 2026-12-02: the old address (bookmarks, links) opens it, date kept. Team opens on
+ * Calendar, its first tab (2026-12-04: Calendar · Requests · Org Chart).
+ */
 function ToCalendar() {
   const { search, hash } = useLocation()
   return <Navigate to={{ pathname: '/team/calendar', search, hash }} replace />
@@ -83,13 +84,14 @@ export function App() {
           <Route path="weekly" element={<WeeklyPlanPage />} />
         </Route>
         <Route path="team" element={<TimesheetsLayout group="team" />}>
-          <Route index element={<OrgChart />} />
-          <Route path="group" element={GROUP_TIMESHEET ? <GroupTimesheetPage /> : <Navigate to="/team" replace />} />
+          <Route index element={<ToCalendar />} />
           <Route path="calendar" element={<LeavePage />} />
-          <Route path="leave" element={<ToCalendar />} />
           <Route path="requests" element={<RequestsPage />} />
-          <Route path="pm" element={<PmView />} />
-          <Route path="report" element={<WeeklyReportPage />} />
+          <Route path="org" element={<OrgChart />} />
+          <Route path="group" element={GROUP_TIMESHEET ? <GroupTimesheetPage /> : <Navigate to="/team" replace />} />
+          <Route path="leave" element={<ToCalendar />} />
+          {/* PM view · Weekly report were removed (2026-12-04): their old addresses open Team */}
+          <Route path="*" element={<ToCalendar />} />
         </Route>
         <Route path="projects" element={<TimesheetsLayout group="projects" />}>
           <Route index element={<ProjectHub />} />

@@ -24,8 +24,6 @@ const KO = {
   'Project hub': '프로젝트 허브',
   'My projects': '내 프로젝트',
   Requests: '요청',
-  'PM view': 'PM 보기',
-  'Weekly report': '주간 보고',
   Mapping: '매핑',
   'Welcome back,': '다시 오셨네요,',
   // Timesheets tabs

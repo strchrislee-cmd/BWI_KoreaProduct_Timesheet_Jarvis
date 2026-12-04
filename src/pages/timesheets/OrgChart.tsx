@@ -1,16 +1,16 @@
 import { Eye, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { Button, Card, ErrorNote, ItemCard, Pill, cx } from '../../components/ui'
+import { Button, Card, ErrorNote, Pill, cx } from '../../components/ui'
 import { LocalStore } from '../../data/localStore'
 import { useStore, useUser } from '../../data/StoreContext'
-import { GRANT_HOURS, canPropose, canRequest, managerOptions, orgRows, requestState } from '../../domain/org'
+import { GRANT_HOURS, canRequest, managerOptions, orgRows, requestState } from '../../domain/org'
+import { showsLeave } from '../../domain/leave'
+import { todayLocal } from '../../domain/time'
 import { roleLabel } from '../../domain/roles'
 import type { Profile } from '../../domain/types'
 import { useTimesheets } from './TimesheetsLayout'
-import { useAsync } from '../../lib/hooks'
-import { ProposalDiff, fieldNames } from './ProposalDiff'
-import type { CorrectionProposal } from '../../domain/aiCleanup'
+import { BalanceInputs, useLeaveBalances } from './LeaveBalance'
 
 const LEVEL_TONE = { admin: 'orange', l3: 'blue', l2: 'yellow', l1: 'grey' } as const
 
@@ -20,20 +20,21 @@ const untilText = (iso: string) =>
 /**
  * Org Chart: everyone sees the whole organisation (reporting line + team). Admins set each person's
  * manager, team and (2026-11-29) 직책 (job title). An L2 reads the L1s below them and an L3 the L2s and L1s below them; an L1 asks an
- * L2 to read their time, and that L2 approves for 1 hour, 1 day or 1 week (or declines).
+ * L2 to read their time, and that L2 approves for 1 hour, 1 day or 1 week (or declines). 잔여휴가 (2026-12-04, 0036):
+ * admins and L3s put in each person's remaining days (the Calendar shows them). The sent correction proposals moved
+ * to Team → Requests → TimeLog수정요청.
  */
 export function OrgChart() {
   const { store } = useStore()
   const user = useUser()
   const { search } = useLocation()
-  const { date, profiles, visible, requests, orgReady, reloadMaster, projects, workTypes } = useTimesheets()
-  const proposalsQ = useAsync(() => store.listProposals().catch(() => [] as CorrectionProposal[]), [store])
-  const sent = (proposalsQ.data ?? []).filter((p) => p.author_id === user.id)
-  const canSend = profiles.some((p) => canPropose(user, p, profiles))
-  const [openSent, setOpenSent] = useState<string | null>(null)
-  const names = fieldNames(new Map(projects.map((p) => [p.id, p])), new Map(workTypes.map((w) => [w.id, w])))
+  const { date, profiles, visible, requests, orgReady, reloadMaster } = useTimesheets()
   const [error, setError] = useState<Error | null>(null)
   const isAdmin = user.role === 'admin'
+  // 잔여휴가: admins and L3s put it in (not for admins — they are not on the team)
+  const canSetBalance = isAdmin || user.role === 'l3'
+  const balances = useLeaveBalances(canSetBalance ? profiles.filter(showsLeave).map((p) => p.id) : [])
+  const today = todayLocal()
   const now = new Date()
   const byId = new Map(profiles.map((p) => [p.id, p]))
   const teams = [...new Set(profiles.map((p) => p.team).filter(Boolean))].sort()
@@ -130,6 +131,14 @@ export function OrgChart() {
                       </span>
                     ))}
                   {requestCell(p)}
+                  {canSetBalance && showsLeave(p) && (
+                    <BalanceInputs
+                      person={p}
+                      row={balances.data?.get(p.id)}
+                      today={today}
+                      onSave={(baseDate, days) => void run(() => store.setLeaveBalance(p.id, baseDate, days)).then(balances.reload)}
+                    />
+                  )}
                   {isAdmin && (
                     <>
                       <input
@@ -222,59 +231,6 @@ export function OrgChart() {
             </ul>
           )}
         </Card>
-        {(canSend || sent.length > 0) && (
-          <Card title="보낸 수정 제안">
-            {sent.length === 0 ? (
-              <p className="text-sm text-muted">Daily Log의 팀원 기록에서 <strong>수정 제안</strong>을 누르면 비교 화면으로 보낼 수 있습니다.</p>
-            ) : (
-              <ul className="space-y-2" aria-label="Sent proposals">
-                {sent.map((p) => {
-                  const applied = p.applied ?? []
-                  const status =
-                    p.status === 'open' ? '기다리는 중' : applied.length === p.items.length ? '모두 적용' : applied.length ? `${applied.length}/${p.items.length}줄 적용` : '적용 안 함'
-                  // an item card (2026-12-02): whose record · status; lines and AI as chips · the day; 비교 보기 / 취소 and the diff below
-                  return (
-                    <ItemCard
-                      key={p.id}
-                      data-testid="sent-proposal"
-                      title={byId.get(p.owner_id)?.name ?? '알 수 없음'}
-                      aside={status}
-                      asideClass={p.status === 'open' ? 'text-amber-700' : 'text-primary'}
-                      chips={
-                        <>
-                          <span className="rounded-chip bg-black/5 px-1.5 py-0.5 font-semibold">{p.items.length}줄</span>
-                          {p.by_ai && <span className="rounded-chip bg-cat-general px-1.5 py-0.5 font-semibold text-ink">AI</span>}
-                        </>
-                      }
-                      value={p.work_date}
-                    >
-                      <div className="flex justify-end gap-1">
-                        <button type="button" className="rounded-chip px-2 py-0.5 text-xs font-semibold text-primary hover:bg-white" onClick={() => setOpenSent(openSent === p.id ? null : p.id)}>
-                          {openSent === p.id ? '접기' : '비교 보기'}
-                        </button>
-                        {p.status === 'open' && (
-                          <button
-                            type="button"
-                            className="rounded-chip px-2 py-0.5 text-xs font-semibold text-muted hover:bg-white"
-                            onClick={() => void run(() => store.withdrawProposal(p.id)).then(() => proposalsQ.reload())}
-                          >
-                            취소
-                          </button>
-                        )}
-                      </div>
-                      {openSent === p.id && (
-                        <div className="mt-1 space-y-2">
-                          {p.note && <p className="rounded-control bg-white px-3 py-2">📝 {p.note}</p>}
-                          <ProposalDiff items={p.items} names={names} applied={p.status === 'answered' ? applied : null} />
-                        </div>
-                      )}
-                    </ItemCard>
-                  )
-                })}
-              </ul>
-            )}
-          </Card>
-        )}
         <Card title="열람 규칙" tone="sage">
           <ul className="list-disc space-y-1 pl-5 text-sm">
             <li>L1: 자기 기록만</li>
@@ -282,7 +238,8 @@ export function OrgChart() {
             <li>L3: + 아래에 있는 L2와 그 아래 L1</li>
             <li>L1이 L2의 기록을 보려면 조직도에서 <strong>열람 요청</strong> → 그 L2가 1시간·하루·1주 중 골라 승인</li>
             <li>보는 곳: Daily Log의 팀원 창 · 데일리 칸반의 팀원 줄 (읽기만)</li>
-            <li>관리자와 상위자는 아래 사람의 기록에 <strong>수정 제안</strong>(비교 화면)을 보낼 수 있고, 받은 사람이 줄마다 골라 적용합니다</li>
+            <li>관리자와 상위자는 아래 사람의 기록에 <strong>수정 제안</strong>(비교 화면)을 보낼 수 있고, 받은 사람이 줄마다 골라 적용하거나 사유를 적어 거절합니다 (Team → Requests → TimeLog수정요청)</li>
+            {canSetBalance && <li>잔여휴가: 관리자와 L3가 사람마다 <strong>남은 일수와 기준일</strong>을 넣으면, 기준일 다음 날부터 Calendar에 넣은 Annual leave · 반차(평일)만큼 빠져 Calendar에 보입니다</li>}
           </ul>
         </Card>
       </div>

@@ -12,14 +12,98 @@ import { displayName } from './projectUi'
 import { answerRequest, tellTeams, type Answer } from './requestFlow'
 import { useTimesheets } from './TimesheetsLayout'
 import { taskIdText } from '../../domain/taskIds'
+import { myProposals, proposalUnread } from '../../domain/proposals'
+import { ProposalCards, useProposals } from './TimeLogProposals'
 
 const EMPTY = (to = ''): NewRequest => ({ to_id: to, group_project_id: null, label: '', work_type_id: null, task: '', reason: '', priority: 'urgent', due_date: null, budget_hours: null })
+
+const TABS = [
+  { tab: 'work', label: '업무' },
+  { tab: 'timelog', label: 'TimeLog수정요청' },
+] as const
+
+/**
+ * Team → Requests (2026-12-04): 업무 (urgent work requests) and TimeLog수정요청 (the Daily Log correction proposals
+ * sent to me and by me — they were on the Org Chart before) as tabs; `?tab=timelog` opens the second.
+ */
+export function RequestsPage() {
+  const user = useUser()
+  const { profiles } = useTimesheets()
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'timelog' ? 'timelog' : 'work'
+  const proposals = useProposals()
+  const mine = myProposals(proposals.data ?? [], user.id)
+  const unread = mine.filter((p) => proposalUnread(p, user.id)).length
+  const [note, setNote] = useState<string | null>(null)
+  return (
+    <div className="space-y-4">
+      <div role="tablist" aria-label="Requests" className="flex flex-wrap items-center gap-1">
+        {TABS.map((t) => (
+          <button
+            key={t.tab}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.tab}
+            data-tab={t.tab}
+            className={cx('flex items-center gap-1 rounded-chip px-3 py-1 text-sm font-semibold', tab === t.tab ? 'bg-primary text-white' : 'bg-white/70 text-muted hover:bg-white')}
+            onClick={() => {
+              const q = new URLSearchParams(params)
+              if (t.tab === 'work') q.delete('tab')
+              else q.set('tab', t.tab)
+              setParams(q, { replace: true })
+              setNote(null)
+            }}
+          >
+            {t.label}
+            {t.tab === 'timelog' && unread > 0 && (
+              <span data-testid="timelog-count" className="min-w-4 rounded-full bg-[#D92D20] px-1 text-center text-[10px] font-bold text-white">
+                {unread}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+      {tab === 'work' ? (
+        <WorkRequests />
+      ) : (
+        <>
+          {note && (
+            <p className="rounded-control bg-primary/10 px-3 py-2 text-sm" role="status" data-testid="proposal-notice">
+              {note}
+            </p>
+          )}
+          <ErrorNote error={proposals.error} />
+          <div className="grid items-start gap-4 lg:grid-cols-2">
+            <Card title="받은 수정 제안">
+              <ProposalCards
+                list={mine.filter((p) => p.owner_id === user.id)}
+                all={proposals.data ?? []}
+                profiles={profiles}
+                onNotice={setNote}
+                empty="받은 제안이 없습니다. 상위자가 내 Daily Log에 수정 제안을 보내면 여기와 Home 새로운 소식에 나옵니다."
+              />
+            </Card>
+            <Card title="보낸 수정 제안">
+              <ProposalCards
+                list={mine.filter((p) => p.author_id === user.id)}
+                all={proposals.data ?? []}
+                profiles={profiles}
+                onNotice={setNote}
+                empty="보낸 제안이 없습니다. Daily Log의 팀원 기록에서 수정 제안을 누르면 비교 화면으로 보낼 수 있습니다."
+              />
+            </Card>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
 
 /**
  * 요청 (2단계): send a 긴급 업무 요청 to anyone (priority, due date, budget), answer the ones you got
  * (지금 시작 · 일정 잡기 · 연기), follow the ones you sent. Budget vs actual comes from the Daily Log.
  */
-export function RequestsPage() {
+function WorkRequests() {
   const { store } = useStore()
   const user = useUser()
   const { profiles, projects, usableProjects, workTypes } = useTimesheets()

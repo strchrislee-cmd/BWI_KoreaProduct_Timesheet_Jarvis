@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Button, Card, ErrorNote, Field, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { DEFAULT_LEAVE_HOURS } from '../../domain/aggregate'
-import { LEAVE_LABEL, canDeleteLeave, canSetLeaveFor, showsLeave, upcomingLeave } from '../../domain/leave'
+import { LEAVE_LABEL, canDeleteLeave, canSetLeaveFor, daysText, showsLeave, upcomingLeave } from '../../domain/leave'
 import { orgRows } from '../../domain/org'
 import { WEEKDAY_SHORT, addDays, monthGrid, todayLocal } from '../../domain/time'
 import type { LeaveRequest, LeaveType } from '../../domain/types'
@@ -10,6 +10,7 @@ import { useAsync } from '../../lib/hooks'
 import { useT } from '../../lib/i18n'
 import { personColor } from './colors'
 import { LEAVE_COLOR, LeaveCard } from './LeaveCard'
+import { balanceDetail, useLeaveBalances } from './LeaveBalance'
 import { usePersonOrder } from './PersonColor'
 import { TeamPicker } from './TeamSheets'
 import { useTimesheets } from './TimesheetsLayout'
@@ -50,6 +51,8 @@ export function LeavePage() {
   // Upcoming: from today (not the page's date), far enough ahead for the next five
   const today = todayLocal()
   const ahead = useAsync(() => store.listTeamLeave(ids, today, addDays(today, 730)), [store, today, ids.join(',')])
+  // 잔여휴가 (0036): what the Org Chart says, minus the Annual leave / half days put in after that day
+  const balances = useLeaveBalances(ids)
   const [form, setForm] = useState({ leave_type: 'annual' as LeaveType, start_date: date, end_date: date, hours_per_day: 8, note: '' })
   const [error, setError] = useState<Error | null>(null)
   // whose leave the form puts in: me, then the people of my team (everyone for an admin); never an admin
@@ -65,6 +68,7 @@ export function LeavePage() {
       setError(null)
       q.reload()
       ahead.reload()
+      balances.reload()
     } catch (e) {
       setError(e as Error)
     }
@@ -75,6 +79,7 @@ export function LeavePage() {
       await store.deleteLeave(id)
       q.reload()
       ahead.reload()
+      balances.reload()
     } catch (e) {
       setError(e as Error)
     }
@@ -183,8 +188,43 @@ export function LeavePage() {
           </div>
         </Card>
 
+        <Card title="잔여휴가">
+          <p className="mb-2 text-xs text-muted">Org Chart에서 관리자 · L3가 넣은 기준일의 남은 일수에서, 그 뒤에 넣은 Annual leave · 반차(평일)를 뺀 값입니다.</p>
+          {!ids.length ? (
+            <p className="text-sm text-muted">보여 줄 사람이 없습니다.</p>
+          ) : balances.error ? (
+            <ErrorNote error={balances.error} />
+          ) : !balances.data ? (
+            <p className="text-sm text-muted">…</p>
+          ) : (
+            <ul className="space-y-1">
+              {ids.map((id) => {
+                const row = balances.data?.get(id)
+                return (
+                  <li key={id} className="rounded-control bg-white/70 px-2.5 py-1.5 text-sm" data-testid="leave-balance-row" data-person={id}>
+                    <div className="flex items-center gap-2">
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: personColor(id, prefs, order) }} />
+                      <span className="min-w-0 flex-1 truncate font-semibold">{id === user.id ? user.name : nameOf(id)}</span>
+                      {row ? (
+                        <b className={cx('whitespace-nowrap', row.remaining < 0 ? 'text-red-700' : 'text-primary')} data-testid="leave-balance-days">
+                          {daysText(row.remaining)}
+                        </b>
+                      ) : (
+                        <span className="text-xs text-muted" data-testid="leave-balance-days">
+                          미입력
+                        </span>
+                      )}
+                    </div>
+                    {row && <p className="truncate pl-4 text-xs text-muted">{balanceDetail(row)}</p>}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </Card>
+
         <Card title="팀원 휴가">
-          <p className="mb-2 text-xs text-muted">체크한 사람의 휴가가 달력에 함께 나옵니다 (Home의 휴가 위젯도 같은 사람) · 끌어서 순서 바꾸기</p>
+          <p className="mb-2 text-xs text-muted">체크한 사람의 휴가가 달력에 함께 나옵니다 (Home의 휴가 & 회사 지정일 위젯도 같은 사람) · 끌어서 순서 바꾸기</p>
           {people.length ? <TeamPicker people={people} checked={shown} onChange={setShown} /> : <p className="text-sm text-muted">다른 사람이 없습니다.</p>}
         </Card>
 

@@ -120,7 +120,7 @@ const report = createReport({
   // team links: no team yet → a note; with the demo team (설계팀) → shared
   await w.getByRole('tab', { name: /팀 링크/ }).click()
   const noTeam = await w.innerText()
-  await page.goto(BASE + '/team')
+  await page.goto(BASE + '/team/org')
   await page.getByRole('button', { name: '데모 팀원 만들기' }).click()
   await page.getByRole('button', { name: '데모 팀원 만들기' }).waitFor({ state: 'detached' })
   await edit((s) => {

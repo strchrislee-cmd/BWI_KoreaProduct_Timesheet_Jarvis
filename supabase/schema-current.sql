@@ -208,15 +208,16 @@ $$;
 
 
 --
--- Name: answer_proposal(uuid, integer[]); Type: FUNCTION; Schema: public; Owner: -
+-- Name: answer_proposal(uuid, integer[], text); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.answer_proposal(p_id uuid, p_applied integer[]) RETURNS void
+CREATE FUNCTION public.answer_proposal(p_id uuid, p_applied integer[], p_note text DEFAULT ''::text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
 declare
   v public.correction_proposals%rowtype;
+  v_note text := btrim(coalesce(p_note, ''));
 begin
   select * into v from public.correction_proposals where id = p_id for update;
   if not found or v.owner_id is distinct from auth.uid() then
@@ -228,8 +229,11 @@ begin
   if exists (select 1 from unnest(coalesce(p_applied, '{}')) i where i < 0 or i >= jsonb_array_length(v.items)) then
     raise exception 'unknown item' using errcode = '22023';
   end if;
+  if char_length(v_note) > 1000 then
+    raise exception '사유가 너무 깁니다' using errcode = '22023';
+  end if;
   update public.correction_proposals
-     set status = 'answered', applied = coalesce(p_applied, '{}'), answered_at = now()
+     set status = 'answered', applied = coalesce(p_applied, '{}'), answer_note = v_note, answered_at = now()
    where id = p_id;
 end $$;
 
@@ -513,6 +517,19 @@ begin
       or exists (select 1 from public.kanban_cards k where k.group_project_id = p_id and k.user_id in (select public.visible_user_ids()))
       or exists (select 1 from public.work_requests r where r.group_project_id = p_id and (r.from_id = me or r.to_id = me));
 end $$;
+
+
+--
+-- Name: can_resend_proposal(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.can_resend_proposal(p_from uuid, p_owner uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select exists (select 1 from public.correction_proposals o
+                  where o.id = p_from and o.author_id = auth.uid() and o.owner_id = p_owner and o.status = 'answered')
+$$;
 
 
 --
@@ -1084,6 +1101,19 @@ $$;
 
 
 --
+-- Name: mark_proposals_read(uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.mark_proposals_read(p_ids uuid[]) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  update public.correction_proposals set author_read_at = now()
+   where id = any (p_ids) and author_id = auth.uid() and status = 'answered' and author_read_at is null
+$$;
+
+
+--
 -- Name: merge_kanban_cards(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1594,6 +1624,31 @@ end $$;
 
 
 --
+-- Name: set_leave_balance(uuid, date, numeric); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.set_leave_balance(p_user uuid, p_date date, p_days numeric) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not (public.is_admin() or public.current_app_role() = 'l3') then
+    raise exception 'only admins and L3s set remaining leave' using errcode = '42501';
+  end if;
+  if p_days is null then
+    delete from public.leave_balances where user_id = p_user;
+    return;
+  end if;
+  if p_date is null then
+    raise exception '기준일을 넣어 주세요' using errcode = '22023';
+  end if;
+  insert into public.leave_balances (user_id, base_date, base_days, updated_by, updated_at)
+  values (p_user, p_date, p_days, auth.uid(), now())
+  on conflict (user_id) do update set base_date = excluded.base_date, base_days = excluded.base_days, updated_by = excluded.updated_by, updated_at = now();
+end $$;
+
+
+--
 -- Name: set_project_id_code(uuid, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2013,6 +2068,10 @@ CREATE TABLE public.correction_proposals (
     applied integer[],
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     answered_at timestamp with time zone,
+    answer_note text DEFAULT ''::text NOT NULL,
+    resent_from uuid,
+    author_read_at timestamp with time zone,
+    CONSTRAINT correction_proposals_answer_note_check CHECK ((length(answer_note) <= 1000)),
     CONSTRAINT correction_proposals_check CHECK ((owner_id <> author_id)),
     CONSTRAINT correction_proposals_items_check CHECK (((jsonb_typeof(items) = 'array'::text) AND ((jsonb_array_length(items) >= 1) AND (jsonb_array_length(items) <= 48)))),
     CONSTRAINT correction_proposals_note_check CHECK ((length(note) <= 1000)),
@@ -2128,6 +2187,20 @@ ALTER TABLE public.kanban_moves ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY
     NO MINVALUE
     NO MAXVALUE
     CACHE 1
+);
+
+
+--
+-- Name: leave_balances; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.leave_balances (
+    user_id uuid NOT NULL,
+    base_date date NOT NULL,
+    base_days numeric(6,2) NOT NULL,
+    updated_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT leave_balances_base_days_check CHECK (((base_days >= ('-99'::integer)::numeric) AND (base_days <= (999)::numeric)))
 );
 
 
@@ -2648,6 +2721,14 @@ ALTER TABLE ONLY public.kanban_moves
 
 
 --
+-- Name: leave_balances leave_balances_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leave_balances
+    ADD CONSTRAINT leave_balances_pkey PRIMARY KEY (user_id);
+
+
+--
 -- Name: leave_requests leave_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2893,6 +2974,13 @@ CREATE INDEX correction_proposals_author_idx ON public.correction_proposals USIN
 --
 
 CREATE INDEX correction_proposals_owner_idx ON public.correction_proposals USING btree (owner_id, status);
+
+
+--
+-- Name: correction_proposals_resent_from_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX correction_proposals_resent_from_idx ON public.correction_proposals USING btree (resent_from) WHERE (resent_from IS NOT NULL);
 
 
 --
@@ -3377,6 +3465,14 @@ ALTER TABLE ONLY public.correction_proposals
 
 
 --
+-- Name: correction_proposals correction_proposals_resent_from_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.correction_proposals
+    ADD CONSTRAINT correction_proposals_resent_from_fkey FOREIGN KEY (resent_from) REFERENCES public.correction_proposals(id) ON DELETE SET NULL;
+
+
+--
 -- Name: group_projects group_projects_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3494,6 +3590,22 @@ ALTER TABLE ONLY public.kanban_moves
 
 ALTER TABLE ONLY public.kanban_moves
     ADD CONSTRAINT kanban_moves_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: leave_balances leave_balances_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leave_balances
+    ADD CONSTRAINT leave_balances_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: leave_balances leave_balances_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leave_balances
+    ADD CONSTRAINT leave_balances_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
 
 
 --
@@ -4062,6 +4174,19 @@ CREATE POLICY kanban_moves_select ON public.kanban_moves FOR SELECT TO authentic
 
 
 --
+-- Name: leave_balances; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.leave_balances ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: leave_balances leave_balances_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY leave_balances_select ON public.leave_balances FOR SELECT TO authenticated USING (true);
+
+
+--
 -- Name: leave_requests leave_delete; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -4240,7 +4365,7 @@ CREATE POLICY proposals_delete ON public.correction_proposals FOR DELETE TO auth
 -- Name: correction_proposals proposals_insert; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY proposals_insert ON public.correction_proposals FOR INSERT TO authenticated WITH CHECK (((author_id = auth.uid()) AND (status = 'open'::text) AND (applied IS NULL) AND (answered_at IS NULL) AND public.can_propose(auth.uid(), owner_id)));
+CREATE POLICY proposals_insert ON public.correction_proposals FOR INSERT TO authenticated WITH CHECK (((author_id = auth.uid()) AND (status = 'open'::text) AND (applied IS NULL) AND (answered_at IS NULL) AND (answer_note = ''::text) AND (author_read_at IS NULL) AND public.can_propose(auth.uid(), owner_id) AND ((resent_from IS NULL) OR public.can_resend_proposal(resent_from, owner_id))));
 
 
 --
@@ -4521,12 +4646,12 @@ GRANT ALL ON FUNCTION public.ai_key_hint() TO service_role;
 
 
 --
--- Name: FUNCTION answer_proposal(p_id uuid, p_applied integer[]); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION answer_proposal(p_id uuid, p_applied integer[], p_note text); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.answer_proposal(p_id uuid, p_applied integer[]) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.answer_proposal(p_id uuid, p_applied integer[]) TO authenticated;
-GRANT ALL ON FUNCTION public.answer_proposal(p_id uuid, p_applied integer[]) TO service_role;
+REVOKE ALL ON FUNCTION public.answer_proposal(p_id uuid, p_applied integer[], p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.answer_proposal(p_id uuid, p_applied integer[], p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.answer_proposal(p_id uuid, p_applied integer[], p_note text) TO service_role;
 
 
 --
@@ -4614,6 +4739,15 @@ GRANT ALL ON FUNCTION public.can_propose(p_author uuid, p_owner uuid) TO service
 REVOKE ALL ON FUNCTION public.can_read_project(p_id uuid, p_scope text, p_owner uuid, p_creator uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.can_read_project(p_id uuid, p_scope text, p_owner uuid, p_creator uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.can_read_project(p_id uuid, p_scope text, p_owner uuid, p_creator uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION can_resend_proposal(p_from uuid, p_owner uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.can_resend_proposal(p_from uuid, p_owner uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.can_resend_proposal(p_from uuid, p_owner uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.can_resend_proposal(p_from uuid, p_owner uuid) TO service_role;
 
 
 --
@@ -4836,6 +4970,15 @@ GRANT ALL ON FUNCTION public.list_team_leave(p_from date, p_to date, p_users uui
 
 
 --
+-- Name: FUNCTION mark_proposals_read(p_ids uuid[]); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.mark_proposals_read(p_ids uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mark_proposals_read(p_ids uuid[]) TO authenticated;
+GRANT ALL ON FUNCTION public.mark_proposals_read(p_ids uuid[]) TO service_role;
+
+
+--
 -- Name: FUNCTION merge_kanban_cards(p_from uuid, p_to uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -5002,6 +5145,15 @@ GRANT ALL ON FUNCTION public.set_ai_key(p_key text) TO service_role;
 REVOKE ALL ON FUNCTION public.set_board_pin(p_id uuid, p_pinned boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.set_board_pin(p_id uuid, p_pinned boolean) TO authenticated;
 GRANT ALL ON FUNCTION public.set_board_pin(p_id uuid, p_pinned boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION set_leave_balance(p_user uuid, p_date date, p_days numeric); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.set_leave_balance(p_user uuid, p_date date, p_days numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_leave_balance(p_user uuid, p_date date, p_days numeric) TO authenticated;
+GRANT ALL ON FUNCTION public.set_leave_balance(p_user uuid, p_date date, p_days numeric) TO service_role;
 
 
 --
@@ -5220,6 +5372,14 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.kanban_moves TO service_role;
 
 GRANT SELECT,USAGE ON SEQUENCE public.kanban_moves_id_seq TO authenticated;
 GRANT SELECT,USAGE ON SEQUENCE public.kanban_moves_id_seq TO service_role;
+
+
+--
+-- Name: TABLE leave_balances; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.leave_balances TO service_role;
+GRANT SELECT ON TABLE public.leave_balances TO authenticated;
 
 
 --

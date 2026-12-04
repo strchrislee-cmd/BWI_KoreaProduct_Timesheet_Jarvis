@@ -32,6 +32,7 @@ import { orgRows } from '../../domain/org'
 import { TeamPicker, TeamSheets, type SheetBase } from './TeamSheets'
 import { applyItems, type AiCleanupResult, type ProposalItem } from '../../domain/aiCleanup'
 import { ApplyItemsDialog } from './ProposalDialogs'
+import { proposalsChanged, useProposals } from './TimeLogProposals'
 import { fieldNames } from './ProposalDiff'
 
 export function DailyLog() {
@@ -212,7 +213,7 @@ export function DailyLog() {
   const [aiBusy, setAiBusy] = useState(false)
   const [aiNotice, setAiNotice] = useState('')
   const [openProposal, setOpenProposal] = useState<string | null>(null)
-  const proposalsQ = useAsync(() => store.listProposals().catch(() => []), [store, user.id])
+  const proposalsQ = useProposals()
   const received = engineer.id === user.id ? (proposalsQ.data ?? []).filter((p) => p.status === 'open' && p.owner_id === user.id) : []
   const shownProposal = received.find((p) => p.id === openProposal && p.work_date === date)
   const nameOf = (id: string) => profiles.find((p) => p.id === id)?.name ?? '알 수 없음'
@@ -767,16 +768,17 @@ export function DailyLog() {
           }
           items={shownProposal.items}
           names={names}
-          onApply={async (idx) => {
+          onApply={async (idx, note) => {
             await applyChosen(idx.map((i) => shownProposal.items[i]))
-            await store.answerProposal(shownProposal.id, idx)
+            await store.answerProposal(shownProposal.id, idx, note)
             setOpenProposal(null)
-            proposalsQ.reload()
+            proposalsChanged()
           }}
-          onDismissAll={async () => {
-            await store.answerProposal(shownProposal.id, [])
+          onDecline={async (note) => {
+            await store.answerProposal(shownProposal.id, [], note)
             setOpenProposal(null)
-            proposalsQ.reload()
+            setAiNotice('제안을 거절했습니다')
+            proposalsChanged()
           }}
           onClose={() => setOpenProposal(null)}
         />

@@ -6,6 +6,12 @@ import { NEWS_DAYS, NEWS_KIND_LABEL, NEWS_TABS, isUnreadNews, newsCounts, newsOf
 import type { Profile } from '../domain/types'
 import { BOARD_CHANGED } from '../lib/boardUnread'
 import { useAsync } from '../lib/hooks'
+import { myProposals, proposalUnread } from '../domain/proposals'
+import { ProposalCards, proposalsChanged, useProposals } from './timesheets/TimeLogProposals'
+
+/** the tabs (2026-12-04): 팀공지 · 업무 from the team news, TimeLog수정제안 from the correction proposals to me and by me */
+type Tab = NewsTab | 'timelog'
+const TABS: { tab: Tab; label: string }[] = [...NEWS_TABS, { tab: 'timelog', label: 'TimeLog수정제안' }]
 
 /** something the news is about changed here (a link turned into a team link, …): read the news again */
 export const NEWS_CHANGED = 'te-news-changed'
@@ -27,12 +33,16 @@ const ICON: Record<NewsKind, ReactNode> = {
  * Home 새로운 소식 (2026-12-01): 팀공지 (공지사항 posts, team links added or turned) and 업무 (teammates' cards to
  * Done / DoneCheck, new tasks, urgent requests), each tab with its unread number (0 when none). Opening an item
  * marks it read (a notice opens the post, a team link the link, a request the requests page); 모두 읽음 per tab.
+ * TimeLog수정제안 (2026-12-04): proposals to my Daily Log (open one → apply or decline with a reason) and the answers
+ * to mine (open one → read; 다시 요청 with a reason); its number is what needs a look.
  */
 export function NewsWidget({ profiles }: { profiles: Profile[] }) {
   const { store } = useStore()
   const user = useUser()
-  const [tab, setTab] = useState<NewsTab>('team')
+  const [tab, setTab] = useState<Tab>('team')
   const [error, setError] = useState<Error | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const proposals = useProposals()
   const since = useMemo(() => new Date(Date.now() - NEWS_DAYS * 86_400_000).toISOString(), [])
   const q = useAsync(() => Promise.all([store.listTeamNews(since), store.listNewsReads(since), store.listQuickLinks().catch(() => [])]), [store, since])
   useEffect(() => {
@@ -57,9 +67,16 @@ export function NewsWidget({ profiles }: { profiles: Profile[] }) {
   const [news, readList, links] = q.data
   const reads = new Set(readList)
   const now = new Date()
-  const counts = newsCounts(news, user.id, reads, now)
-  const list = newsOfTab(news, tab, now)
+  const from = new Date(now.getTime() - NEWS_DAYS * 86_400_000).toISOString()
+  // TimeLog수정제안: what needs a look, and the rest of the last NEWS_DAYS
+  const timelog = myProposals(proposals.data ?? [], user.id)
+    .filter((p) => proposalUnread(p, user.id) || (p.answered_at ?? p.created_at) >= from)
+    .slice(0, 50)
+  const counts: Record<Tab, number> = { ...newsCounts(news, user.id, reads, now), timelog: timelog.filter((p) => proposalUnread(p, user.id)).length }
+  const list = tab === 'timelog' ? [] : newsOfTab(news, tab, now)
   const unread = list.filter((n) => isUnreadNews(n, user.id, reads))
+  // 모두 읽음 on TimeLog수정제안: the answers to mine (one sent to me is done by answering it)
+  const unreadAnswers = timelog.filter((p) => p.author_id === user.id && proposalUnread(p, user.id)).map((p) => p.id)
   const urlOf = new Map(links.map((l) => [l.id, l.url]))
   const nameOf = (id: string | null) => (id === user.id ? '나' : (profiles.find((p) => p.id === id)?.name ?? '알 수 없음'))
 
@@ -131,7 +148,7 @@ export function NewsWidget({ profiles }: { profiles: Profile[] }) {
       {/* the tabs and their numbers stay in view while the list scrolls */}
       <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 rounded-control bg-white/85 px-1 py-1 backdrop-blur-sm">
         <div role="tablist" aria-label="새로운 소식" className="flex flex-wrap items-center gap-1">
-          {NEWS_TABS.map((t) => (
+          {TABS.map((t) => (
             <button
               key={t.tab}
               type="button"
@@ -148,13 +165,34 @@ export function NewsWidget({ profiles }: { profiles: Profile[] }) {
             </button>
           ))}
         </div>
-        <button type="button" className="ml-auto text-xs font-semibold text-primary hover:underline disabled:text-muted disabled:no-underline" disabled={!unread.length} onClick={() => markRead(unread.map((n) => n.id))}>
+        <button
+          type="button"
+          className="ml-auto text-xs font-semibold text-primary hover:underline disabled:text-muted disabled:no-underline"
+          disabled={tab === 'timelog' ? !unreadAnswers.length : !unread.length}
+          onClick={() =>
+            tab === 'timelog'
+              ? void store
+                  .markProposalsRead(unreadAnswers)
+                  .then(proposalsChanged)
+                  .catch((e) => setError(e as Error))
+              : markRead(unread.map((n) => n.id))
+          }
+        >
           모두 읽음
         </button>
       </div>
       <ErrorNote error={error} />
-      {list.length ? (
-        <ul className="space-y-1" aria-label={`새로운 소식 ${NEWS_TABS.find((t) => t.tab === tab)?.label}`}>
+      {tab === 'timelog' ? (
+        <div data-testid="news-timelog">
+          {notice && (
+            <p className="mb-1 rounded-control bg-primary/10 px-2 py-1 text-xs" role="status" data-testid="proposal-notice">
+              {notice}
+            </p>
+          )}
+          <ProposalCards list={timelog} all={proposals.data ?? []} profiles={profiles} onNotice={setNotice} empty={`최근 ${NEWS_DAYS}일 동안 TimeLog 수정 제안이 없습니다. 상위자가 내 Daily Log에 수정 제안을 보내면 여기서 바로 적용하거나 거절할 수 있습니다.`} />
+        </div>
+      ) : list.length ? (
+        <ul className="space-y-1" aria-label={`새로운 소식 ${TABS.find((t) => t.tab === tab)?.label}`}>
           {list.map(item)}
         </ul>
       ) : (

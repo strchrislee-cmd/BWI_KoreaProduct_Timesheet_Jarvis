@@ -9,7 +9,8 @@ import { displayName } from './projectUi'
 
 /**
  * Proposed changes to your own log (AI 정리, or a proposal you received): the diff with a checkbox per
- * run; apply the checked ones. Nothing changes until you press apply.
+ * run; apply the checked ones. Nothing changes until you press apply. A received proposal (2026-12-04, 0036) also
+ * has a reason box: why you decline it (거절), or why you apply only some lines — the person who sent it sees it.
  */
 export function ApplyItemsDialog({
   title,
@@ -17,21 +18,22 @@ export function ApplyItemsDialog({
   items,
   names,
   onApply,
-  onDismissAll,
+  onDecline,
   onClose,
 }: {
   title: string
   intro?: ReactNode
   items: ProposalItem[]
   names: FieldNames
-  onApply: (indexes: number[]) => Promise<void>
-  /** a received proposal: answer it without applying anything */
-  onDismissAll?: () => Promise<void>
+  onApply: (indexes: number[], note: string) => Promise<void>
+  /** a received proposal: decline it (apply nothing), with the reason */
+  onDecline?: (note: string) => Promise<void>
   onClose: () => void
 }) {
   const [checked, setChecked] = useState(() => items.map(() => true))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<Error | null>(null)
+  const [note, setNote] = useState('')
   const chosen = checked.flatMap((c, i) => (c ? [i] : []))
   const run = async (fn: () => Promise<void>) => {
     setBusy(true)
@@ -52,17 +54,23 @@ export function ApplyItemsDialog({
         ) : (
           <ProposalDiff items={items} names={names} checked={checked} onToggle={(i) => setChecked((c) => c.map((v, k) => (k === i ? !v : v)))} />
         )}
+        {onDecline && (
+          <label className="block text-sm">
+            <span className="mb-1 block font-semibold text-muted">사유 (거절하거나 일부만 적용할 때 · 보낸 사람에게 보입니다)</span>
+            <textarea aria-label="Answer reason" className="field min-h-14" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="예: 18시는 회의가 맞습니다" />
+          </label>
+        )}
         <div className="flex flex-wrap justify-end gap-2 pt-1">
-          {onDismissAll && (
-            <Button variant="ghost" disabled={busy} onClick={() => void run(onDismissAll)}>
-              모두 적용 안 함
+          {onDecline && (
+            <Button variant="ghost" className="text-red-700" disabled={busy} onClick={() => void run(() => onDecline(note.trim()))}>
+              거절
             </Button>
           )}
           <Button variant="ghost" onClick={onClose}>
             닫기
           </Button>
           {items.length > 0 && (
-            <Button disabled={busy || !chosen.length} onClick={() => void run(() => onApply(chosen))}>
+            <Button disabled={busy || !chosen.length} onClick={() => void run(() => onApply(chosen, note.trim()))}>
               선택한 {chosen.length}개 적용
             </Button>
           )}

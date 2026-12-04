@@ -1,5 +1,6 @@
 import type { TeamNews } from '../domain/news'
-import { LEAVE_FOR_OTHERS_PROBLEM } from '../domain/leave'
+import { LEAVE_FOR_OTHERS_PROBLEM, type LeaveBalance } from '../domain/leave'
+import { unappliedItems } from '../domain/proposals'
 import type { KanbanCard, KanbanMove, KanbanStatus, KanbanTask, MoveReason } from '../domain/kanban'
 import type { NewRequest, WorkRequest } from '../domain/requests'
 import type { TeamsEvent } from '../domain/teams'
@@ -55,6 +56,7 @@ const NEEDS_0022 = '서버 알림은 DB 변경 0022를 실행한 뒤에 쓸 수 
 const NEEDS_0025 = '카드 합치기는 DB 변경 0025를 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0027 = '게시판은 DB 변경 0027을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0033 = '글 수정은 DB 변경 0033(온보딩안내서)을 실행한 뒤에 할 수 있습니다.'
+const NEEDS_0036 = '이 기능(수정 제안 사유 · 다시 요청 · 잔여휴가)은 DB 변경 0036을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0028 = '게시판 사진은 DB 변경 0028(사진 저장소)을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0029 = '팀 링크로 전환 · 새로운 소식은 DB 변경 0029를 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0030 = '카드 삭제는 DB 변경 0030을 실행한 뒤에 쓸 수 있습니다.'
@@ -694,9 +696,6 @@ export class SupabaseStore implements DataStore {
     if (res.error && /teams_webhook_hint/.test(res.error.message)) return null
     return must<string | null>(res) ?? null
   }
-  async polishReport(draft: string, week: string) {
-    return this.callApi<{ text: string; remaining: number }>('/api/ai/report', { draft, week }, 'AI 다듬기에 실패했습니다')
-  }
 
   async aiCleanup(date: string, ownerId: string) {
     const { data } = await this.sb.auth.getSession()
@@ -717,11 +716,29 @@ export class SupabaseStore implements DataStore {
     const { data } = await this.sb.auth.getSession()
     must(await this.sb.from('correction_proposals').insert({ ...p, author_id: data.session?.user.id }))
   }
-  async answerProposal(id: string, applied: number[]) {
-    must(await this.sb.rpc('answer_proposal', { p_id: id, p_applied: applied }))
+  async answerProposal(id: string, applied: number[], note = '') {
+    // a reason needs 0036; without one the answer works as before
+    const res = await this.sb.rpc('answer_proposal', note.trim() ? { p_id: id, p_applied: applied, p_note: note } : { p_id: id, p_applied: applied })
+    if (missingFn(res, 'answer_proposal')) throw new Error(NEEDS_0036)
+    must(res)
   }
   async withdrawProposal(id: string) {
     must(await this.sb.from('correction_proposals').delete().eq('id', id))
+  }
+  async resendProposal(from: CorrectionProposal, note: string) {
+    const items = unappliedItems(from)
+    if (!items.length) throw new Error('다시 보낼 줄이 없습니다')
+    const { data } = await this.sb.auth.getSession()
+    const res = await this.sb.from('correction_proposals').insert({ owner_id: from.owner_id, work_date: from.work_date, items, note: note.trim(), by_ai: from.by_ai, resent_from: from.id, author_id: data.session?.user.id })
+    if (missingTable(res, 'resent_from')) throw new Error(NEEDS_0036)
+    must(res)
+  }
+  async markProposalsRead(ids: string[]) {
+    if (!ids.length) return
+    const res = await this.sb.rpc('mark_proposals_read', { p_ids: ids })
+    // before 0036 there is nothing to mark
+    if (missingFn(res, 'mark_proposals_read')) return
+    must(res)
   }
 
   async getBackground(userId: string) {
@@ -766,6 +783,17 @@ export class SupabaseStore implements DataStore {
   }
   async deleteLeave(id: string) {
     must(await this.sb.from('leave_requests').delete().eq('id', id))
+  }
+  async listLeaveBalances() {
+    const res = await this.sb.from('leave_balances').select('*')
+    // before 0036: nobody has one yet
+    if (missingTable(res, 'leave_balances')) return []
+    return must<LeaveBalance[]>(res).map((b) => ({ ...b, base_days: Number(b.base_days) }))
+  }
+  async setLeaveBalance(userId: string, baseDate: string | null, days: number | null) {
+    const res = await this.sb.rpc('set_leave_balance', { p_user: userId, p_date: baseDate, p_days: days })
+    if (missingFn(res, 'set_leave_balance')) throw new Error(NEEDS_0036)
+    must(res)
   }
 
   async listInvitations() {

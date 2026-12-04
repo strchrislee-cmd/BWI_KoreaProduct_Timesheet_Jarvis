@@ -56,7 +56,7 @@ const report = createReport({
   const sizes = () => page.$$eval('[data-widget]', (els) => els.map((e) => `${e.dataset.widget} ${e.dataset.w}×${e.dataset.h}`))
 
   await page.clock.setFixedTime(new Date(`${DAY}T10:40:00`))
-  await page.goto(BASE + `/team?date=${DAY}`)
+  await page.goto(BASE + `/team/org?date=${DAY}`)
   await page.getByRole('button', { name: '데모 팀원 만들기' }).click()
   await page.waitForTimeout(400)
   const s0 = await state()
@@ -74,13 +74,13 @@ const report = createReport({
   await page.getByRole('link', { name: 'Org Chart' }).waitFor()
   const teamTabs = await tabsOf()
   await page.goto(BASE + `/team/group?date=${DAY}`)
-  await page.waitForURL((u) => u.pathname === '/team')
+  await page.waitForURL((u) => u.pathname === '/team/calendar')
   report.check({
-    name: 'My Work → Work log, Group Timesheet 꺼짐(탭 없음, 예전 주소는 Org Chart)',
-    expected: "제목 'Work log', Dock 'Work log · Chronos', 팀 탭 [Org Chart, Calendar, Requests, PM view, Weekly report], /team/group → /team",
+    name: 'My Work → Work log, Group Timesheet 꺼짐(탭 없음, 예전 주소는 Calendar)',
+    expected: "제목 'Work log', Dock 'Work log · Chronos', 팀 탭 [Calendar, Requests, Org Chart], /team/group → /team/calendar",
     actual: `제목 '${work.title}', Dock ${work.dock}개, 팀 탭 [${teamTabs.join(', ')}], ${new URL(page.url()).pathname}`,
     how: 'main h1, Dock aria-label, 팀 묶음 탭, /team/group 주소 이동',
-    pass: work.title === 'Work log' && work.dock === 1 && teamTabs.join('|') === 'Org Chart|Calendar|Requests|PM view|Weekly report' && new URL(page.url()).pathname === '/team',
+    pass: work.title === 'Work log' && work.dock === 1 && teamTabs.join('|') === 'Calendar|Requests|Org Chart' && new URL(page.url()).pathname === '/team/calendar',
   })
 
   // ── 2. Mapping: add a Non-Work item, its own colour, Daily Log uses it ──
@@ -274,14 +274,14 @@ const report = createReport({
   const saved = await sizes()
   const savedPref = (await state()).profiles.find((p) => p.id === 'demo-admin').preferences.home
   await page.getByRole('button', { name: 'Edit home layout' }).click()
-  await page.getByRole('button', { name: 'Remove 휴가', exact: true }).click()
+  await page.getByRole('button', { name: 'Remove 휴가 & 회사 지정일', exact: true }).click()
   await page.getByTestId('home-layout-toast').getByRole('button', { name: '취소' }).click()
   const cancelled = await sizes()
   report.check({
     name: '저장하면 새로 고쳐도 유지(사람마다), 취소하면 그대로',
     expected: "[휴가 2×1, 오늘 내 업무 1×2, 업무 기록 3×3, 퀵링크 2×2, 최근 공지 2×1, 새로운 소식 2×2, 팀 진행 업무 1×2], preferences.home 7개, 취소 후에도 같음",
     actual: `저장 후 [${saved.join(', ')}], home ${savedPref?.length}개, 취소 후 [${cancelled.join(', ')}]`,
-    how: '+ 팀 진행 업무 → 저장 → 새로 고침, profiles.preferences.home, 배치 편집 → Remove 휴가 → 취소',
+    how: '+ 팀 진행 업무 → 저장 → 새로 고침, profiles.preferences.home, 배치 편집 → Remove 휴가 & 회사 지정일 → 취소',
     pass: saved.join('|') === 'leave 2×1|today 1×2|worklog 3×3|quicklinks 2×2|notices 2×1|news 2×2|team 1×2' && savedPref?.length === 7 && cancelled.join('|') === saved.join('|'),
   })
 

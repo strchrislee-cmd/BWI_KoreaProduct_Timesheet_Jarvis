@@ -43,7 +43,8 @@ import { QUICK_NOTE_MAX, canDeleteQuickNote, canEditQuickLink, quickLinkProblem,
 import { mergedInto, type CardMerge } from '../domain/cardMerges'
 import { EDIT_NOTE_MAX, NOTICE_TAG, ONBOARDING_TAG, canDeletePost, canEditPost, canPin, canDeleteComment, editChanges, keepsEditHistory, keepsOnboardingTag, postProblem, type BoardComment, type BoardPost, type BoardPostEdit, type BoardTag } from '../domain/board'
 import type { NewsKind, TeamNews } from '../domain/news'
-import { LEAVE_FOR_OTHERS_PROBLEM, LEAVE_LABEL, canDeleteLeave, canSetLeaveFor, leaveRange } from '../domain/leave'
+import { LEAVE_FOR_OTHERS_PROBLEM, LEAVE_LABEL, canDeleteLeave, canSetLeaveFor, leaveRange, type LeaveBalance } from '../domain/leave'
+import { unappliedItems } from '../domain/proposals'
 
 // Demo mode: same behaviour as the Supabase schema, persisted in localStorage.
 const KEY = 'timecrumbs-demo-v1'
@@ -82,6 +83,8 @@ interface DemoState {
   aiKeyHint: string | null
   aiUsage: AiUsage[]
   proposals: CorrectionProposal[]
+  /** 잔여휴가 (0036) */
+  leaveBalances: LeaveBalance[]
   projectLinks: ProjectLink[]
   workRequests: WorkRequest[]
   /** demo: only the end of the Teams address is kept */
@@ -169,6 +172,7 @@ function seed(): DemoState {
     aiKeyHint: null,
     aiUsage: [],
     proposals: [],
+    leaveBalances: [],
     projectLinks: [],
     workRequests: [],
     teamsHint: null,
@@ -211,7 +215,7 @@ export class LocalStore implements DataStore {
     const legacy = localStorage.getItem(LEGACY_KEY)
     const raw = localStorage.getItem(KEY) ?? legacy
     if (raw) {
-      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'projectLinks' | 'workRequests' | 'teamsHint' | 'nextTaskNo' | 'nonworkItems' | 'shareRequests' | 'projectDeletions' | 'quickLinks' | 'quickLinkNotes'>
+      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'leaveBalances' | 'projectLinks' | 'workRequests' | 'teamsHint' | 'nextTaskNo' | 'nonworkItems' | 'shareRequests' | 'projectDeletions' | 'quickLinks' | 'quickLinkNotes'>
       // demo data saved by older versions lacks these collections / fields
       const epoch = '2026-01-01T00:00:00.000Z'
       this.state = {
@@ -237,6 +241,7 @@ export class LocalStore implements DataStore {
         aiKeyHint: saved.aiKeyHint ?? null,
         aiUsage: saved.aiUsage ?? [],
         proposals: saved.proposals ?? [],
+        leaveBalances: saved.leaveBalances ?? [],
         projectLinks: saved.projectLinks ?? [],
         workRequests: saved.workRequests ?? [],
         teamsHint: saved.teamsHint ?? null,
@@ -490,18 +495,34 @@ export class LocalStore implements DataStore {
     if (!owner || !canPropose(this.me(), owner, this.state.profiles)) throw new Error('이 사람의 기록에는 제안할 수 없습니다.')
     if (!p.items.length || p.items.length > 48) throw new Error('바꿀 줄이 없습니다')
     this.mutate((s) => {
-      s.proposals.push({ ...p, id: uid(), author_id: DEMO_USER_ID, status: 'open', applied: null, created_at: new Date().toISOString(), answered_at: null })
+      s.proposals.push({ ...p, id: uid(), author_id: DEMO_USER_ID, status: 'open', applied: null, created_at: new Date().toISOString(), answered_at: null, answer_note: '', resent_from: null, author_read_at: null })
     })
   }
-  async answerProposal(id: string, applied: number[]) {
+  async answerProposal(id: string, applied: number[], note = '') {
     const p = this.state.proposals.find((x) => x.id === id)
     if (!p || p.owner_id !== DEMO_USER_ID) throw new Error('only the person it was sent to can answer')
     if (p.status !== 'open') throw new Error('this proposal has already been answered')
     if (applied.some((i) => i < 0 || i >= p.items.length)) throw new Error('unknown item')
-    this.mutate((s) => Object.assign(s.proposals.find((x) => x.id === id)!, { status: 'answered', applied, answered_at: new Date().toISOString() }))
+    if (note.trim().length > 1000) throw new Error('사유가 너무 깁니다')
+    this.mutate((s) => Object.assign(s.proposals.find((x) => x.id === id)!, { status: 'answered', applied, answer_note: note.trim(), answered_at: new Date().toISOString(), author_read_at: null }))
   }
   async withdrawProposal(id: string) {
     this.mutate((s) => void (s.proposals = s.proposals.filter((x) => !(x.id === id && x.author_id === DEMO_USER_ID && x.status === 'open'))))
+  }
+  async resendProposal(from: CorrectionProposal, note: string) {
+    const p = this.state.proposals.find((x) => x.id === from.id)
+    if (!p || p.author_id !== DEMO_USER_ID || p.status !== 'answered') throw new Error('답을 받은 내 제안만 다시 보낼 수 있습니다.')
+    if (this.state.proposals.some((x) => x.resent_from === p.id)) throw new Error('이미 다시 보낸 제안입니다.')
+    const items = unappliedItems(p)
+    if (!items.length) throw new Error('다시 보낼 줄이 없습니다')
+    await this.sendProposal({ owner_id: p.owner_id, work_date: p.work_date, items, note: note.trim(), by_ai: p.by_ai })
+    this.mutate((s) => void (s.proposals[s.proposals.length - 1].resent_from = p.id))
+  }
+  async markProposalsRead(ids: string[]) {
+    const now = new Date().toISOString()
+    this.mutate((s) => {
+      for (const p of s.proposals) if (ids.includes(p.id) && p.author_id === DEMO_USER_ID && p.status === 'answered' && !p.author_read_at) p.author_read_at = now
+    })
   }
 
   /** Reading someone's time follows the org chart, as in the database (0013 → visible_user_ids). */
@@ -1261,9 +1282,6 @@ export class LocalStore implements DataStore {
   async teamsWebhookHint() {
     return this.me().role === 'admin' ? this.state.teamsHint : null
   }
-  async polishReport(_draft: string, _week: string): Promise<{ text: string; remaining: number }> {
-    throw new Error('데모 모드에서는 AI 다듬기를 쓸 수 없습니다 (Supabase에 연결된 사이트에서 됩니다).')
-  }
 
   async listKanban(userId: string, withDeleted = false) {
     if (!this.canRead(userId)) return []
@@ -1377,6 +1395,18 @@ export class LocalStore implements DataStore {
       const team = this.teamOf(row.user_id)
       if (row.user_id !== me.id && team)
         this.addNews(s, { kind: 'leave', team, actor_id: me.id, title: `${target!.name} · ${LEAVE_LABEL[row.leave_type]}`, detail: [leaveRange(row), row.note.trim()].filter(Boolean).join(' · '), ref_id: row.id })
+    })
+  }
+  async listLeaveBalances() {
+    return [...this.state.leaveBalances]
+  }
+  async setLeaveBalance(userId: string, baseDate: string | null, days: number | null) {
+    const me = this.me()
+    if (me.role !== 'admin' && me.role !== 'l3') throw new Error('잔여휴가는 관리자와 L3만 넣을 수 있습니다.')
+    if (days !== null && !baseDate) throw new Error('기준일을 넣어 주세요')
+    this.mutate((s) => {
+      s.leaveBalances = s.leaveBalances.filter((b) => b.user_id !== userId)
+      if (days !== null && baseDate) s.leaveBalances.push({ user_id: userId, base_date: baseDate, base_days: days, updated_by: me.id, updated_at: new Date().toISOString() })
     })
   }
   async deleteLeave(id: string) {

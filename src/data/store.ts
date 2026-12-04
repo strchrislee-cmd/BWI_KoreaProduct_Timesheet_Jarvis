@@ -29,6 +29,7 @@ import type { QuickLink, QuickLinkNote } from '../domain/quickLinks'
 import type { TeamNews } from '../domain/news'
 import type { CardMerge } from '../domain/cardMerges'
 import type { BoardComment, BoardPost, BoardPostEdit, BoardTag } from '../domain/board'
+import type { LeaveBalance } from '../domain/leave'
 
 /**
  * Everything the UI needs from persistence. Two implementations:
@@ -165,10 +166,14 @@ export interface DataStore {
   /** proposals sent to you or by you (admins: all), newest first */
   listProposals(): Promise<CorrectionProposal[]>
   sendProposal(p: Pick<CorrectionProposal, 'owner_id' | 'work_date' | 'items' | 'note' | 'by_ai'>): Promise<void>
-  /** the person it was sent to: which items they applied (their log is changed separately) */
-  answerProposal(id: string, applied: number[]): Promise<void>
+  /** the person it was sent to: which items they applied (their log is changed separately) and why (0036) */
+  answerProposal(id: string, applied: number[], note?: string): Promise<void>
   /** the author takes back a proposal that is not answered yet */
   withdrawProposal(id: string): Promise<void>
+  /** the author asks again (0036): the lines of an answered proposal that were not applied, with a reason */
+  resendProposal(from: CorrectionProposal, note: string): Promise<void>
+  /** the author has opened these answers (0036) */
+  markProposalsRead(ids: string[]): Promise<void>
 
   /** Uploaded background photo of the signed-in user (data URL), or null. */
   getBackground(userId: string): Promise<string | null>
@@ -178,6 +183,10 @@ export interface DataStore {
   /** everyone's leave is open to all (0018): type, dates and hours; the note only your own (admins: all) */
   listTeamLeave(userIds: string[], from: string, to: string): Promise<LeaveRequest[]>
   addLeave(leave: Omit<LeaveRequest, 'id'>): Promise<void>
+  /** 잔여휴가 (0036): everyone's, open to all */
+  listLeaveBalances(): Promise<LeaveBalance[]>
+  /** admins and L3s: someone's remaining days on a day (days null: clear it) */
+  setLeaveBalance(userId: string, baseDate: string | null, days: number | null): Promise<void>
   deleteLeave(id: string): Promise<void>
 
   listInvitations(): Promise<Invitation[]>
@@ -241,7 +250,7 @@ export interface DataStore {
   listProjectSlots(from: string, to: string, projectId?: string): Promise<TimeSlot[]>
   /** the Kanban cards of one project, of everyone you can see (deleted ones too, 0030) */
   listProjectKanban(projectId: string): Promise<KanbanCard[]>
-  // 2단계 PM (0017): 긴급 업무 요청 (anyone → anyone; the person answers), Teams, weekly report polish
+  // 2단계 PM (0017): 긴급 업무 요청 (anyone → anyone; the person answers), Teams
   /** requests you sent or got, and those of people whose time you may read */
   listRequests(): Promise<WorkRequest[]>
   sendRequest(r: NewRequest): Promise<string>
@@ -253,8 +262,6 @@ export interface DataStore {
   setTeamsWebhook(url: string | null): Promise<void>
   /** admins: the end of the Teams address when one is set */
   teamsWebhookHint(): Promise<string | null>
-  /** AI polishes a weekly report draft (same key and daily limit as AI 정리) */
-  polishReport(draft: string, week: string): Promise<{ text: string; remaining: number }>
 
   /** Admins: every record they can read, table by table, for a JSON backup (no keys or invite tokens) */
   exportBackup(): Promise<Backup>

@@ -6,7 +6,7 @@ const LEGACY: Record<string, string> = {
   '': '/work',
   kanban: '/work/kanban',
   weekly: '/work/weekly',
-  org: '/team',
+  org: '/team/org',
   group: '/team/group',
   leave: '/team/calendar',
   projects: '/projects/mapping',

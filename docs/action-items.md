@@ -126,5 +126,9 @@
 ## 내 프로젝트 합계 → 전체 프로젝트 · 카드 상세 Project · Type 바꾸기 — 2026-12-04 개발 ([작업 기록](./worklog/2026-12-04.md) 8)
 - DB 변경 `0035_retag_tasks.sql`(카드 · Daily Log 기록을 함께 옮기는 함수) — **서울 DB 적용 완료**(Claude가 MCP로, 사용자 승인 뒤). **배포 완료**(2026-12-04 14:51 KST).
 
+## TimeLog 수정 제안 거절 사유 · 다시 요청 · Requests 탭 · Team 메뉴 · 잔여휴가 — 2026-12-04 개발 ([작업 기록](./worklog/2026-12-04.md) 9)
+- DB 변경 `0036_proposal_reasons_leave_balance.sql` — **서울 DB 적용 완료**(Claude가 MCP로, 적용 기록 36개) · 실제 계정으로 시험 후 되돌림. 배포는 요청 시.
+- 확인 필요: 잔여휴가에서 **Company leave(회사 지정일)도 빼야 하는지**(지금은 Annual leave · 반차만, 평일만).
+
 ## 그 다음 (후보, 로드맵)
 - 위키와 설계 규칙 · 체크리스트, 위키 질문 창구, 해시태그, Obsidian 연동, Wrike 읽기 전용, FMEA 조치 추적, 활동 피드.

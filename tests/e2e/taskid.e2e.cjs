@@ -158,7 +158,7 @@ const report = createReport({
   report.check({ name: '바꾼 코드가 Task ID에', expected: "'MEET-0002 안돈 발표자료'처럼 MEET로 시작", actual: `[${after5.join(' / ')}]`, how: 'detail-task-id 글자', pass: after5.length === 1 && /^MEET-\d{4} 안돈 발표자료$/.test(after5[0]) })
 
   // ── 6. Org Chart: 직책 next to the team ──
-  await page.goto(BASE + `/team?date=${DAY}`)
+  await page.goto(BASE + `/team/org?date=${DAY}`)
   const title = page.getByLabel('Job title of Demo User')
   await title.fill('PM')
   await title.press('Enter')

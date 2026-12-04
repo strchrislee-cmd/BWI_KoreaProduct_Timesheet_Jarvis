@@ -38,7 +38,7 @@ const report = createReport({
   }
 
   await page.clock.setFixedTime(new Date(NOW))
-  await page.goto(BASE + `/team?date=${DAY}`)
+  await page.goto(BASE + `/team/org?date=${DAY}`)
   await page.getByRole('button', { name: '데모 팀원 만들기' }).click()
   await page.waitForTimeout(400)
   const s0 = await state()

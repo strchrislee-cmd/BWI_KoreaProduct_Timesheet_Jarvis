@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { aiReportCore, type AiReportDeps } from '../api/_lib/aiReportCore'
 import { teamsNotifyCore, type TeamsDeps } from '../api/_lib/teamsCore'
 import type { WorkRequest } from '../src/domain/requests'
 
@@ -52,42 +51,5 @@ describe('Teams notify: who may send, what is posted', () => {
     expect((await teamsNotifyCore({ event: 'test' }, teams({ userId: 'admin' }).deps)).status).toBe(200)
     expect((await teamsNotifyCore({ event: 'answered', request_id: 'r1' }, teams({ userId: 'u1', webhook: async () => null }).deps)).body).toEqual({ sent: false, reason: 'Teams 주소가 아직 없습니다' })
     expect((await teamsNotifyCore({ event: 'done', request_id: 'r1' }, teams({ post: async () => ({ ok: false, status: 400 }) }).deps)).status).toBe(502)
-  })
-})
-
-const ai = (p: Partial<AiReportDeps> = {}) => {
-  const log: string[] = []
-  const deps: AiReportDeps = {
-    userId: 'u1',
-    settings: async () => ({ enabled: true, dailyLimit: 10 }),
-    apiKey: async () => 'sk-test-key-long-enough',
-    begin: async () => (log.push('begin'), 7),
-    finish: async (_id, u) => void log.push(`finish ${u.input_tokens}/${u.output_tokens}`),
-    release: async () => void log.push('release'),
-    usedToday: async () => 3,
-    callModel: async () => ({ text: '# 다듬은 보고', refused: false, input_tokens: 100, output_tokens: 50 }),
-    ...p,
-  }
-  return { deps, log }
-}
-
-describe('AI report polish: the switch, the key, the daily limit', () => {
-  it('needs sign-in, a draft, AI on and a key; counts toward the daily limit', async () => {
-    expect((await aiReportCore({ draft: 'x' }, ai({ userId: null }).deps)).status).toBe(401)
-    expect((await aiReportCore({ draft: '  ' }, ai().deps)).status).toBe(400)
-    expect((await aiReportCore({ draft: 'x' }, ai({ settings: async () => ({ enabled: false, dailyLimit: 10 }) }).deps)).status).toBe(403)
-    expect((await aiReportCore({ draft: 'x' }, ai({ apiKey: async () => null }).deps)).status).toBe(503)
-    expect((await aiReportCore({ draft: 'x' }, ai({ begin: async () => null }).deps)).status).toBe(429)
-  })
-  it('returns the polished text and what is left today; a failed call does not count; a refusal is recorded', async () => {
-    const ok = ai()
-    expect(await aiReportCore({ draft: '# 초안', week: '2026-11-23' }, ok.deps)).toEqual({ status: 200, body: { text: '# 다듬은 보고', remaining: 7 } })
-    expect(ok.log).toEqual(['begin', 'finish 100/50'])
-    const down = ai({ callModel: async () => Promise.reject(new Error('AI에 연결하지 못했습니다.')) })
-    expect((await aiReportCore({ draft: 'x' }, down.deps)).status).toBe(502)
-    expect(down.log).toEqual(['begin', 'release'])
-    const refused = ai({ callModel: async () => ({ text: null, refused: true, input_tokens: 10, output_tokens: 0 }) })
-    expect((await aiReportCore({ draft: 'x' }, refused.deps)).status).toBe(502)
-    expect(refused.log).toEqual(['begin', 'finish 10/0'])
   })
 })

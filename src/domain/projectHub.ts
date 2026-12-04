@@ -40,19 +40,6 @@ export const cardStart = (g: KanbanGroup, rows: KanbanCard[]): string => {
   return g.memberIds.map((id) => byId.get(id)?.created_at ?? g.created_at).sort()[0].slice(0, 10)
 }
 
-/** cards (one per person and Project · Type) not in DoneCheck / Done for more than STUCK_DAYS, longest first */
-export function stuckCards(rows: KanbanCard[], today: string, localDay: (iso: string) => string = (iso) => iso.slice(0, 10)): { card: KanbanGroup; days: number }[] {
-  const byId = new Map(rows.map((r) => [r.id, r]))
-  return collapseCards(rows)
-    .filter((g) => g.status !== 'done' && g.status !== 'donecheck')
-    .map((g) => {
-      const start = g.memberIds.map((id) => byId.get(id)?.created_at ?? g.created_at).sort()[0]
-      return { card: g, days: dayCount(localDay(start), today) }
-    })
-    .filter((x) => x.days > STUCK_DAYS)
-    .sort((a, b) => b.days - a.days)
-}
-
 export type WorkPeriod = 'week' | 'month' | 'all'
 
 /** first day of a period ending today (this week from Monday, this month from the 1st, all: none) */

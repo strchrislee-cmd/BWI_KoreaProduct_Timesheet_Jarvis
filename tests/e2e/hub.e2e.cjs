@@ -46,7 +46,7 @@ const report = createReport({
   await page.goto(BASE + `/work/kanban?date=${DAY}`)
   await page.getByTestId('kanban-board').waitFor()
   await page.clock.setFixedTime(new Date(`${DAY}T16:30:00`))
-  await page.goto(BASE + `/team?date=${DAY}`)
+  await page.goto(BASE + `/team/org?date=${DAY}`)
   await page.getByRole('button', { name: '데모 팀원 만들기' }).click()
   await page.waitForTimeout(500)
 

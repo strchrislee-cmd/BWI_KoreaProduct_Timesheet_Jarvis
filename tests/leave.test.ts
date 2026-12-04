@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { canDeleteLeave, canSetLeaveFor, leaveLength, leaveRange, leaveWhen, showsLeave, upcomingLeave } from '../src/domain/leave'
+import { canDeleteLeave, canSetLeaveFor, daysText, leaveBalance, leaveLength, leaveRange, leaveWhen, showsLeave, upcomingLeave } from '../src/domain/leave'
+import type { LeaveType } from '../src/domain/types'
 import { NEWS_KIND_LABEL, newsTabOf } from '../src/domain/news'
 import { DEFAULT_LEAVE_HOURS, LEAVE_TARGET } from '../src/domain/aggregate'
 
@@ -73,5 +74,30 @@ describe('팀원 일정 대신 넣기 (2026-12-02, 0032)', () => {
   it('the 새로운 소식 "일정 등록" sits in 업무', () => {
     expect(newsTabOf('leave')).toBe('work')
     expect(NEWS_KIND_LABEL.leave).toBe('일정 등록')
+  })
+})
+
+describe('잔여휴가 (2026-12-04, 0036)', () => {
+  const b = { user_id: 'u', base_date: '2026-12-04', base_days: 12 }
+  const l = (start: string, end: string, type: LeaveType = 'annual', hours = 8, user = 'u') => ({ user_id: user, leave_type: type, start_date: start, end_date: end, hours_per_day: hours })
+
+  it('takes off the Annual leave and half days after the day it was set — weekdays only', () => {
+    // 12/04 (Fri) itself is in the number already; 12/07 (Mon) used, 12/11–12/14 Fri + Mon (the weekend is not), a half day planned
+    const r = leaveBalance(b, [l('2026-12-04', '2026-12-04'), l('2026-12-07', '2026-12-07'), l('2026-12-11', '2026-12-14'), l('2026-12-16', '2026-12-16', 'half_pm', 4)], '2026-12-09')
+    expect(r).toEqual({ remaining: 8.5, used: 1, planned: 2.5 })
+  })
+
+  it('leaves the other types and other people alone', () => {
+    const r = leaveBalance(b, [l('2026-12-08', '2026-12-08', 'company'), l('2026-12-08', '2026-12-08', 'sick'), l('2026-12-08', '2026-12-08', 'biz_trip'), l('2026-12-08', '2026-12-08', 'annual', 8, 'v')], '2026-12-09')
+    expect(r).toEqual({ remaining: 12, used: 0, planned: 0 })
+  })
+
+  it('counts a leave that started before the day from the next day on', () => {
+    expect(leaveBalance(b, [l('2026-12-02', '2026-12-08')], '2026-12-04')).toEqual({ remaining: 10, used: 0, planned: 2 })
+  })
+
+  it('reads in days', () => {
+    expect(daysText(9.5)).toBe('9.5일')
+    expect(daysText(-1)).toBe('-1일')
   })
 })

@@ -1,6 +1,6 @@
 // 2026-11-29 (2단계 PM 기능): work requests (send, the popup, start now → current Doing on Hold, Task ID,
-// budget vs actual, done), PM view, weekly report draft, Admin → Teams address. Demo mode (Teams is not
-// sent, AI polish is off). REPORT=1 writes docs/test-reports/<date>-pm/ (see report.cjs).
+// budget vs actual, done), Admin → Teams address (PM view and the weekly report were removed on 2026-12-04). Demo mode (Teams is not
+// sent). REPORT=1 writes docs/test-reports/<date>-pm/ (see report.cjs).
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
@@ -9,7 +9,7 @@ const STORE = 'timecrumbs-demo-v1'
 
 const report = createReport({
   id: 'pm',
-  title: '2단계: 긴급 업무 요청 · Task ID · PM 보기 · 주간 보고 초안 · Teams 알림',
+  title: '2단계: 긴급 업무 요청 · Task ID · Teams 알림',
   suite: 'tests/e2e/pm.e2e.cjs',
   request:
     '2단계 PM 관리 기능: 업무 고유 번호(Task ID), 긴급 업무 요청(현재 업무 중단 → 우선순위와 예산 파악 → 일정 재배분 → 진행, 예산 대비 실제 투입 시간), Teams 알림, PM용 보기(팀 Doing · 부하), 주간 보고 초안 자동 작성. (결정) Task ID는 업무(Task)마다, 요청은 누구나 누구에게, Teams는 팀 채널 하나(Workflows 주소), 주간 보고는 자동 요약 + AI 다듬기.',
@@ -41,7 +41,7 @@ const report = createReport({
   }
 
   await page.clock.setFixedTime(new Date(`${DAY}T10:40:00`))
-  await page.goto(BASE + `/team?date=${DAY}`)
+  await page.goto(BASE + `/team/org?date=${DAY}`)
   await page.getByRole('button', { name: '데모 팀원 만들기' }).click()
   await page.waitForTimeout(400)
   // what I am Doing now: 설계 검토 (09:00–10:30)
@@ -156,52 +156,6 @@ const report = createReport({
   const wantId = `${sId.projects.find((p) => p.id === newCard.group_project_id).id_code}-${String(sId.kanbanCards.find((c) => c.id === newCard.id).project_no).padStart(4, '0')}`
   report.check({ name: '칸반 카드 상세에 Task ID (프로젝트 코드 + 번호)', expected: `${wantId} 긴급 고객 대응`, actual: ids.replace(/\s+/g, ' '), how: 'detail-task-ids', pass: ids.includes(wantId) && ids.includes('긴급 고객 대응') && /^[A-Z0-9]{2,6}-\d{4}$/.test(wantId) })
   await page.getByRole('dialog', { name: '카드 상세' }).getByRole('button', { name: 'Close' }).click()
-
-  // ── PM view ──
-  await page.goto(BASE + `/team/pm?date=${DAY}`)
-  const jiaRow = page.locator('[data-testid="pm-row"][data-person="서지아"]')
-  await jiaRow.waitFor()
-  const pm = {
-    rows: await page.getByTestId('pm-row').count(),
-    me: (await page.locator('[data-testid="pm-row"][data-person="Demo User"]').innerText()).replace(/\s+/g, ' '),
-    jia: (await jiaRow.getByTestId('pm-requests').innerText()).trim(),
-    meWeek: (await page.locator('[data-testid="pm-row"][data-person="Demo User"]').getByTestId('pm-week').innerText()).trim(),
-  }
-  await page.mouse.move(700, 10)
-  const c4 = report.check({
-    name: 'PM 보기: 볼 수 있는 사람마다 지금 · 이번 주 시간/목표 · 열린 요청 · 오래 머문 카드',
-    expected: "나와 데모 팀원 줄, 나: 지금 '긴급 고객 대응', 이번 주 2h / 40h(금요일까지 5일), 서지아: 열린 요청 '1건 · 예산 3h · 실제 0h'",
-    actual: `줄 ${pm.rows}개, 나 '${pm.me.slice(0, 80)}', 이번 주 ${pm.meWeek}, 서지아 '${pm.jia}'`,
-    how: 'pm-row, pm-now, pm-week, pm-requests',
-    pass: pm.rows >= 6 && pm.me.includes('긴급 고객 대응') && pm.meWeek === '2h / 40h' && pm.jia === '1건 · 예산 3h · 실제 0h',
-  })
-  await report.shot(page, { caption: 'PM 보기: 지금 하는 일 · 이번 주 시간 · 열린 요청(예산 · 실제) · 오래 머문 카드', marks: [{ target: jiaRow, n: c4, label: '열린 요청' }] })
-
-  // ── weekly report draft ──
-  await page.goto(BASE + `/team/report?date=${DAY}`)
-  const box = page.getByTestId('weekly-report')
-  await box.waitFor()
-  await page.waitForFunction(() => document.querySelector('[data-testid="weekly-report"]').value.includes('##'))
-  const mine = await box.inputValue()
-  const aiButton = page.getByRole('button', { name: 'AI로 다듬기' })
-  const aiOff = await aiButton.isDisabled()
-  await page.getByRole('group', { name: 'Report scope' }).getByRole('button', { name: /볼 수 있는 사람/ }).click()
-  await page.waitForFunction(() => document.querySelector('[data-testid="weekly-report"]').value.includes('서지아'))
-  const team = await box.inputValue()
-  await page.mouse.move(700, 10)
-  const c5 = report.check({
-    name: '주간 보고 초안: 한 일(프로젝트 · 업무) · 요청 받은 일(Task ID · 예산 · 실제), 나 / 볼 수 있는 사람',
-    expected: `나: '# 주간 보고 초안 · 2026-11-23 ~ 2026-11-29', '## Demo User · 2h', '### 요청 받은 일' 에 '${reqId} 긴급 고객 대응 · 예산 2h · 실제 0.5h · 완료' · 볼 수 있는 사람: 서지아의 요청 받은 일 '고객 회의 자료 · 예산 3h · 실제 0h · 답 기다림' · AI로 다듬기는 AI가 꺼져 있어 누를 수 없음`,
-    actual: `나 [${mine.split('\n').slice(0, 3).join(' / ')} …], 요청 줄 '${mine.split('\n').find((l) => l.includes('긴급 고객 대응')) ?? ''}' · 서지아 '${team.split('\n').find((l) => l.includes('고객 회의 자료')) ?? ''}' · AI 버튼 비활성 ${aiOff}`,
-    how: 'weekly-report 글자, Report scope, AI로 다듬기 disabled',
-    pass:
-      mine.startsWith('# 주간 보고 초안 · 2026-11-23 ~ 2026-11-29') &&
-      mine.includes('## Demo User · 2h') &&
-      mine.includes(`${reqId} 긴급 고객 대응 · 예산 2h · 실제 0.5h · 완료`) &&
-      team.includes('고객 회의 자료 · 예산 3h · 실제 0h · 답 기다림') &&
-      aiOff,
-  })
-  await report.shot(page, { caption: '주간 보고 초안: 규칙으로 쓴 초안(고쳐 쓰기 · 복사 · .md · AI로 다듬기)', marks: [{ target: box, n: c5, label: '초안' }] })
 
   // ── Admin → Teams address ──
   await page.goto(BASE + '/admin')

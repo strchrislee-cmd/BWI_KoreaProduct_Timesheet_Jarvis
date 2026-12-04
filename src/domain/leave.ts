@@ -70,3 +70,43 @@ export const LEAVE_FOR_OTHERS_PROBLEM = '같은 팀(조직도) 사람의 일정�
 /** who may delete a leave: the person, whoever put it in, an admin */
 export const canDeleteLeave = (me: Pick<Profile, 'id' | 'role'>, l: Pick<LeaveRequest, 'user_id' | 'created_by'>) => l.user_id === me.id || l.created_by === me.id || me.role === 'admin'
 
+
+/** 잔여휴가 (2026-12-04, 0036): the remaining days on base_date, set by an admin or an L3 in the Org Chart */
+export interface LeaveBalance {
+  user_id: string
+  base_date: string
+  base_days: number
+  updated_by: string | null
+  updated_at: string
+}
+
+/** the leave that comes off 잔여휴가: Annual leave and the half days (Company leave, Sick leave, … do not) */
+export const BALANCE_TYPES: readonly LeaveType[] = ['annual', 'half_am', 'half_pm']
+
+const isWeekday = (d: string) => {
+  const w = new Date(`${d}T00:00:00Z`).getUTCDay()
+  return w !== 0 && w !== 6
+}
+
+/**
+ * 잔여휴가 now: the days on base_date minus the Annual leave / half days put in the Calendar after that day —
+ * weekdays only, a day of fewer than 8 hours by its hours (반차 0.5). `used`: up to today; `planned`: after today.
+ */
+export function leaveBalance(b: Pick<LeaveBalance, 'user_id' | 'base_date' | 'base_days'>, leaves: Pick<LeaveRequest, 'user_id' | 'leave_type' | 'start_date' | 'end_date' | 'hours_per_day'>[], today: string): { remaining: number; used: number; planned: number } {
+  let used = 0
+  let planned = 0
+  for (const l of leaves) {
+    if (l.user_id !== b.user_id || !BALANCE_TYPES.includes(l.leave_type)) continue
+    const per = Math.min(1, l.hours_per_day / FULL_DAY_HOURS)
+    for (let d = l.start_date > b.base_date ? l.start_date : addDays(b.base_date, 1), n = 0; d <= l.end_date && n < 800; d = addDays(d, 1), n++) {
+      if (!isWeekday(d)) continue
+      if (d <= today) used += per
+      else planned += per
+    }
+  }
+  const r = (x: number) => Math.round(x * 100) / 100
+  return { remaining: r(Number(b.base_days) - used - planned), used: r(used), planned: r(planned) }
+}
+
+/** 12 → "12일", 9.5 → "9.5일" */
+export const daysText = (n: number) => `${Math.round(n * 100) / 100}일`

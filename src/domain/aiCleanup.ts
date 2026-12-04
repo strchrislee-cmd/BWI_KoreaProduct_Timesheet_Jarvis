@@ -43,6 +43,12 @@ export interface CorrectionProposal {
   applied: number[] | null
   created_at: string
   answered_at: string | null
+  /** 0036: why the person declined (or applied only some lines) */
+  answer_note?: string
+  /** 0036: the proposal this one asks again */
+  resent_from?: string | null
+  /** 0036: when the author opened the answer (null: not yet; missing before 0036) */
+  author_read_at?: string | null
 }
 
 export interface AiUsage {

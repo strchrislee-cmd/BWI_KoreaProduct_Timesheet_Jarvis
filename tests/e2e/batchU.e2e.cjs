@@ -195,16 +195,17 @@ const report = createReport({
   await editor.getByRole('button', { name: '제안 보내기 (2줄)' }).click()
   await page.waitForTimeout(400)
   const sentState = (await state()).proposals.find((p) => p.owner_id === dh.id)
-  await page.goto(BASE + `/timesheets/org?date=${DAY}`)
-  const sentRow = page.getByTestId('sent-proposal').first()
+  // since 2026-12-04 the sent proposals are in Team → Requests → TimeLog수정요청 (not the Org Chart)
+  await page.goto(BASE + `/team/requests?tab=timelog&date=${DAY}`)
+  const sentRow = page.locator('[data-testid="timelog-proposal"][data-direction="sent"]').first()
   await sentRow.waitFor()
   const sentText = (await sentRow.innerText()).replace(/\s+/g, ' ')
   const c6 = report.check({
-    name: '제안을 보내면 조직도에 보낸 제안(기다리는 중)',
-    expected: "저장된 제안: 윤도현, 2줄, AI 사용, 메모; 조직도에 '윤도현 … 2줄 · AI … 기다리는 중'",
-    actual: `저장 ${sentState ? `${sentState.items.length}줄, AI ${sentState.by_ai}, 메모 '${sentState.note}'` : '없음'} · 조직도 '${sentText}'`,
-    how: 'localStorage proposals 와 sent-proposal 글자',
-    pass: !!sentState && sentState.items.length === 2 && sentState.by_ai && sentState.note.includes('회의-INT') && sentText.includes('윤도현') && sentText.includes('기다리는 중'),
+    name: '제안을 보내면 Requests → TimeLog수정요청에 보낸 제안(기다리는 중)',
+    expected: "저장된 제안: 윤도현, 2줄, AI 사용, 메모; 보낸 제안 카드 '… 2줄 · AI … 기다리는 중 … 윤도현'",
+    actual: `저장 ${sentState ? `${sentState.items.length}줄, AI ${sentState.by_ai}, 메모 '${sentState.note}'` : '없음'} · 카드 '${sentText}'`,
+    how: 'localStorage proposals 와 timelog-proposal[data-direction=sent] 글자',
+    pass: !!sentState && sentState.items.length === 2 && sentState.by_ai && sentState.note.includes('회의-INT') && sentText.includes('윤도현') && sentText.includes('2줄 · AI') && sentText.includes('기다리는 중'),
   })
 
   // ── receiving: the same diff in the Daily Log, choose rows, apply ──
