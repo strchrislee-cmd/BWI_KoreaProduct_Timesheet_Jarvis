@@ -51,7 +51,7 @@ export function LeavePage() {
   // Upcoming: from today (not the page's date), far enough ahead for the next five
   const today = todayLocal()
   const ahead = useAsync(() => store.listTeamLeave(ids, today, addDays(today, 730)), [store, today, ids.join(',')])
-  // 잔여휴가 (0036): what the Org Chart says, minus the Annual leave / half days put in after that day
+  // 잔여휴가 (0036): what the Org Chart says, minus the Annual leave / half days / Company leave put in after that day
   const balances = useLeaveBalances(ids)
   const [form, setForm] = useState({ leave_type: 'annual' as LeaveType, start_date: date, end_date: date, hours_per_day: 8, note: '' })
   const [error, setError] = useState<Error | null>(null)
@@ -189,7 +189,7 @@ export function LeavePage() {
         </Card>
 
         <Card title="잔여휴가">
-          <p className="mb-2 text-xs text-muted">Org Chart에서 관리자 · L3가 넣은 기준일의 남은 일수에서, 그 뒤에 넣은 Annual leave · 반차(평일)를 뺀 값입니다.</p>
+          <p className="mb-2 text-xs text-muted">Org Chart에서 관리자 · L3가 넣은 기준일의 남은 일수에서, 그 뒤에 넣은 Annual leave · 반차 · Company leave(회사 지정일)(평일)를 뺀 값입니다.</p>
           {!ids.length ? (
             <p className="text-sm text-muted">보여 줄 사람이 없습니다.</p>
           ) : balances.error ? (

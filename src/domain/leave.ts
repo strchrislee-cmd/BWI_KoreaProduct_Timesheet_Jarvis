@@ -80,8 +80,8 @@ export interface LeaveBalance {
   updated_at: string
 }
 
-/** the leave that comes off 잔여휴가: Annual leave and the half days (Company leave, Sick leave, … do not) */
-export const BALANCE_TYPES: readonly LeaveType[] = ['annual', 'half_am', 'half_pm']
+/** the leave that comes off 잔여휴가: Annual leave, the half days and Company leave (2026-12-04; Sick leave, … do not) */
+export const BALANCE_TYPES: readonly LeaveType[] = ['annual', 'half_am', 'half_pm', 'company']
 
 const isWeekday = (d: string) => {
   const w = new Date(`${d}T00:00:00Z`).getUTCDay()
@@ -89,7 +89,7 @@ const isWeekday = (d: string) => {
 }
 
 /**
- * 잔여휴가 now: the days on base_date minus the Annual leave / half days put in the Calendar after that day —
+ * 잔여휴가 now: the days on base_date minus the Annual leave / half days / Company leave put in the Calendar after that day —
  * weekdays only, a day of fewer than 8 hours by its hours (반차 0.5). `used`: up to today; `planned`: after today.
  */
 export function leaveBalance(b: Pick<LeaveBalance, 'user_id' | 'base_date' | 'base_days'>, leaves: Pick<LeaveRequest, 'user_id' | 'leave_type' | 'start_date' | 'end_date' | 'hours_per_day'>[], today: string): { remaining: number; used: number; planned: number } {

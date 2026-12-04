@@ -6,7 +6,7 @@ import { useAsync } from '../../lib/hooks'
 import { cx } from '../../components/ui'
 
 // 잔여휴가 (2026-12-04, 0036): admins and L3s put in, in the Org Chart, each person's remaining days on a day; the
-// Calendar shows it now — minus the Annual leave / half days put in after that day — to everyone.
+// Calendar shows it now — minus the Annual leave / half days / Company leave put in after that day — to everyone.
 
 export type BalanceRow = LeaveBalance & { remaining: number; used: number; planned: number }
 

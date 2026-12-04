@@ -87,8 +87,14 @@ describe('잔여휴가 (2026-12-04, 0036)', () => {
     expect(r).toEqual({ remaining: 8.5, used: 1, planned: 2.5 })
   })
 
+  it('takes off Company leave (회사 지정일) too', () => {
+    // 12/08 (Tue) used, 12/24–12/27 Thu + Fri planned (the weekend is not)
+    const r = leaveBalance(b, [l('2026-12-08', '2026-12-08', 'company'), l('2026-12-24', '2026-12-27', 'company')], '2026-12-09')
+    expect(r).toEqual({ remaining: 9, used: 1, planned: 2 })
+  })
+
   it('leaves the other types and other people alone', () => {
-    const r = leaveBalance(b, [l('2026-12-08', '2026-12-08', 'company'), l('2026-12-08', '2026-12-08', 'sick'), l('2026-12-08', '2026-12-08', 'biz_trip'), l('2026-12-08', '2026-12-08', 'annual', 8, 'v')], '2026-12-09')
+    const r = leaveBalance(b, [l('2026-12-08', '2026-12-08', 'sick'), l('2026-12-08', '2026-12-08', 'biz_trip'), l('2026-12-08', '2026-12-08', 'parental'), l('2026-12-08', '2026-12-08', 'gemba_walk'), l('2026-12-08', '2026-12-08', 'annual', 8, 'v'), l('2026-12-08', '2026-12-08', 'company', 8, 'v')], '2026-12-09')
     expect(r).toEqual({ remaining: 12, used: 0, planned: 0 })
   })
 

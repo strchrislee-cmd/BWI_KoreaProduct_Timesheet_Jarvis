@@ -2,8 +2,8 @@
 // asks again with a reason (the lines not applied); the proposals are in Team → Requests → TimeLog수정요청 and in the
 // Home 새로운 소식 → TimeLog수정제안 tab, where they are applied or declined. Team menu Calendar · Requests ·
 // Org Chart (PM view and Weekly report removed), Home 휴가 & 회사 지정일, a smaller 배치 편집 button, and 잔여휴가:
-// put in on the Org Chart by admins and L3s, shown on the Calendar minus the Annual leave / half days after the
-// day. Demo mode, made-up names. REPORT=1 writes docs/test-reports/<date>-timelog-requests/ (see report.cjs).
+// put in on the Org Chart by admins and L3s, shown on the Calendar minus the Annual leave / half days / Company
+// leave after the day. Demo mode, made-up names. REPORT=1 writes docs/test-reports/<date>-timelog-requests/ (see report.cjs).
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
@@ -15,14 +15,14 @@ const report = createReport({
   title: 'TimeLog 수정 제안 거절 사유 · 다시 요청 · Requests 탭 · 새로운 소식 TimeLog수정제안 · Team 메뉴 · 잔여휴가',
   suite: 'tests/e2e/timelog.e2e.cjs',
   request:
-    '1) 상위 관리자의 수정 요청을 하위 담당자가 거절하면 다시 요청할 수 있게, 다시 요청할 때 사유. 2) 거절할 때 사유. 3) 홈 휴가 카드 → 휴가 & 회사 지정일. 4) 홈 배치 편집 버튼 작게. 5) 새로운 소식에 TimeLog수정제안 칸, 알림에서 승인 · 거절. 6) 수정 제안을 조직도에서 Team → Requests로, Requests 안에 업무 · TimeLog수정요청 탭. 7) Team 메뉴 순서 Calendar, Requests, Org Chart. 8) PM View · Weekly report 삭제. 9) Calendar에 잔여휴가, 입력은 Org Chart에서. (결정) 입력은 관리자 + L3, 기준일 + 남은 일수 → 이후 Annual leave · 반차 자동 차감, 모두에게 공개, 다시 요청 = 적용 안 된 줄 + 사유.',
+    '1) 상위 관리자의 수정 요청을 하위 담당자가 거절하면 다시 요청할 수 있게, 다시 요청할 때 사유. 2) 거절할 때 사유. 3) 홈 휴가 카드 → 휴가 & 회사 지정일. 4) 홈 배치 편집 버튼 작게. 5) 새로운 소식에 TimeLog수정제안 칸, 알림에서 승인 · 거절. 6) 수정 제안을 조직도에서 Team → Requests로, Requests 안에 업무 · TimeLog수정요청 탭. 7) Team 메뉴 순서 Calendar, Requests, Org Chart. 8) PM View · Weekly report 삭제. 9) Calendar에 잔여휴가, 입력은 Org Chart에서. (결정) 입력은 관리자 + L3, 기준일 + 남은 일수 → 이후 Annual leave · 반차 자동 차감, 모두에게 공개, 다시 요청 = 적용 안 된 줄 + 사유. (추가 요청) 회사 지정일(Company leave)도 차감.',
   criteria: [
     'Team 탭은 Calendar · Requests · Org Chart 순서, /team 은 Calendar로, PM view · Weekly report 탭과 주소는 없음.',
     'Home 휴가 위젯 제목은 "휴가 & 회사 지정일", 배치 편집 버튼은 작은 글자(12px) · 낮은 높이.',
     '새로운 소식에 TimeLog수정제안 탭(안 읽은 수 = 받은 열린 제안 + 내 제안에 온 안 읽은 답). 카드를 눌러 바로 적용 · 거절.',
     'Requests 탭 업무 · TimeLog수정요청: 받은 제안을 사유와 함께 거절 → 보낸 사람 화면에 "거절"과 사유.',
     '보낸 사람: 거절된 제안을 열면 읽음, 사유를 적어 "다시 요청"(적용 안 된 줄만) → 새 제안이 다시 요청으로 감. 한 번만.',
-    'Org Chart에서 관리자 · L3가 잔여휴가(일수 · 기준일)를 넣으면 Calendar에 기준일 뒤 Annual leave · 반차를 뺀 값. L2는 입력 칸 없음.',
+    'Org Chart에서 관리자 · L3가 잔여휴가(일수 · 기준일)를 넣으면 Calendar에 기준일 뒤 Annual leave · 반차 · Company leave(평일)를 뺀 값. Sick leave는 빼지 않음. L2는 입력 칸 없음.',
   ],
 })
 
@@ -268,6 +268,7 @@ const report = createReport({
        { id: 'lv-used', user_id: a.jia, leave_type: 'annual', start_date: '2026-12-02', end_date: '2026-12-02', hours_per_day: 8, note: '', created_by: a.jia },
        { id: 'lv-plan', user_id: a.jia, leave_type: 'half_am', start_date: '2026-12-08', end_date: '2026-12-08', hours_per_day: 4, note: '', created_by: a.jia },
        { id: 'lv-sick', user_id: a.jia, leave_type: 'sick', start_date: '2026-12-03', end_date: '2026-12-03', hours_per_day: 8, note: '', created_by: a.jia },
+       { id: 'lv-co', user_id: a.jia, leave_type: 'company', start_date: '2026-12-24', end_date: '2026-12-24', hours_per_day: 8, note: '', created_by: a.jia },
      )`,
     { jia: jia.id },
   )
@@ -284,10 +285,10 @@ const report = createReport({
   const saved = (await state()).leaveBalances.find((b) => b.user_id === jia.id)
   const c7 = report.check({
     name: 'Org Chart(관리자): 사람마다 잔여휴가 일수 · 기준일 입력 → 지금 남은 일수',
-    expected: "입력 칸이 팀원마다(관리자 제외), 서지아 12일 · 기준 2026-12-01 저장, '→ 10.5일' (12/02 Annual leave 1일 사용, 12/08 오전 반차 0.5일 예정, Sick leave는 빼지 않음)",
+    expected: "입력 칸이 팀원마다(관리자 제외), 서지아 12일 · 기준 2026-12-01 저장, '→ 9.5일' (12/02 Annual leave 1일 사용, 12/08 오전 반차 0.5일 · 12/24 Company leave 1일 예정, Sick leave는 빼지 않음)",
     actual: `입력 칸 ${inputsAdmin}개, 저장 ${saved ? `${saved.base_days}일 · ${saved.base_date}` : '없음'}, '${now}'`,
     how: 'balance-inputs, Remaining leave of / date of, localStorage leaveBalances, balance-now',
-    pass: inputsAdmin >= 4 && saved?.base_days === 12 && saved?.base_date === '2026-12-01' && now === '→ 10.5일',
+    pass: inputsAdmin >= 4 && saved?.base_days === 12 && saved?.base_date === '2026-12-01' && now === '→ 9.5일',
   })
   await report.shot(page, { caption: 'Org Chart: 잔여휴가 입력(일수 · 기준일) → 지금 남은 일수', marks: [{ target: jiaInputs, n: c7, label: '잔여휴가' }] })
 
@@ -306,10 +307,10 @@ const report = createReport({
   const dhDays = (await page.locator(`[data-testid="leave-balance-row"][data-person="${dh.id}"]`).getByTestId('leave-balance-days').innerText()).trim()
   const c8 = report.check({
     name: 'Calendar 잔여휴가: 체크한 사람마다 남은 일수와 근거, 넣지 않은 사람은 미입력',
-    expected: "서지아 '10.5일', '12/01 기준 12일 · 사용 1일 · 예정 0.5일' · 윤도현 '미입력'",
+    expected: "서지아 '9.5일', '12/01 기준 12일 · 사용 1일 · 예정 1.5일'(Company leave 포함) · 윤도현 '미입력'",
     actual: `서지아 '${jiaDays}', '${jiaText}' · 윤도현 '${dhDays}'`,
     how: 'leave-balance-row data-person, leave-balance-days',
-    pass: jiaDays === '10.5일' && jiaText.includes('12/01 기준 12일 · 사용 1일 · 예정 0.5일') && dhDays === '미입력',
+    pass: jiaDays === '9.5일' && jiaText.includes('12/01 기준 12일 · 사용 1일 · 예정 1.5일') && dhDays === '미입력',
   })
   await report.shot(page, { caption: 'Calendar: 잔여휴가 카드(기준일 · 사용 · 예정)', marks: [{ target: jiaRow.locator('xpath=ancestor::ul[1]'), n: c8, label: '잔여휴가' }] })
 

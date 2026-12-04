@@ -239,7 +239,7 @@ export function OrgChart() {
             <li>L1이 L2의 기록을 보려면 조직도에서 <strong>열람 요청</strong> → 그 L2가 1시간·하루·1주 중 골라 승인</li>
             <li>보는 곳: Daily Log의 팀원 창 · 데일리 칸반의 팀원 줄 (읽기만)</li>
             <li>관리자와 상위자는 아래 사람의 기록에 <strong>수정 제안</strong>(비교 화면)을 보낼 수 있고, 받은 사람이 줄마다 골라 적용하거나 사유를 적어 거절합니다 (Team → Requests → TimeLog수정요청)</li>
-            {canSetBalance && <li>잔여휴가: 관리자와 L3가 사람마다 <strong>남은 일수와 기준일</strong>을 넣으면, 기준일 다음 날부터 Calendar에 넣은 Annual leave · 반차(평일)만큼 빠져 Calendar에 보입니다</li>}
+            {canSetBalance && <li>잔여휴가: 관리자와 L3가 사람마다 <strong>남은 일수와 기준일</strong>을 넣으면, 기준일 다음 날부터 Calendar에 넣은 Annual leave · 반차 · Company leave(회사 지정일)(평일)만큼 빠져 Calendar에 보입니다</li>}
           </ul>
         </Card>
       </div>
