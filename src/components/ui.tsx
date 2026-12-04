@@ -158,7 +158,7 @@ export function ItemCard({
 export const col = (width: string, share: number) => `minmax(0,min(${width},${share}%))`
 /** a chip column: 칩 글자 수 (관리, default 8) 한글 characters + the chip's px-1.5; the chips in it fill it */
 export const CHIP_W = 'calc(var(--te-chip-chars,8)*1em + 0.75rem)'
-/** a name chip column: always NAME_CHARS (5) characters */
+/** a name chip column: always NAME_CHARS (5) characters, a narrow widget too (a column by itself, not col()) */
 export const NAME_W = `calc(${NAME_CHARS}em + 0.75rem)`
 /** the last column: what is left */
 export const COL_REST = 'minmax(0,1fr)'

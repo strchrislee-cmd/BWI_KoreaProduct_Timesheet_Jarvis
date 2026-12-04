@@ -25,7 +25,7 @@ const report = createReport({
     'Home 업무 기록 · 휴가 · 새로운 소식: Project · Type · 휴가 종류 · 소식 종류 칩이 모두 같은 너비(8글자), 이름 칩은 5글자 너비. 짧은 이름도 같은 너비(남는 칸은 빈칸), 긴 이름은 …(전체는 마우스).',
     'Project 칩 바로 옆에 Type 칩(칸 사이 6px), 카드마다 같은 자리.',
     '이름 칩: 다섯 글자 이름은 다 보이고, 더 긴 이름은 …. 내 휴가 카드는 "나-" 없이 내 이름.',
-    '좁은 위젯(1칸)은 칩이 함께 줄어들되 카드마다 같은 너비.',
+    '좁은 위젯(1칸)은 Project · Type 칩이 함께 줄어들되 카드마다 같은 너비, 이름 칩은 그대로 5글자(다섯 글자 이름이 다 보임).',
     'Quick add Task 칩도 모두 같은 너비(같은 글자 수), 긴 이름은 ….',
     '관리 → 칩 글자 수: − / ＋로 5~12, 누르면 바로 저장(팀 설정), 미리보기 칩도 바뀜. 10글자로 바꾸면 Home · Quick add 칩이 10글자 너비 — 다시 열어도 그대로.',
   ],
@@ -158,12 +158,13 @@ const report = createReport({
   // ── 3. a narrow 팀 진행 업무 (1칸): the chips shrink together, the same width on every card ──
   const team = await chips('team-doing')
   const teamCols = [0, 1, 2].map((i) => widths(col(team, i)))
+  const teamFive = col(team, 0).find((c) => c.text === FIVE)
   const c3 = report.check({
-    name: '좁은 팀 진행 업무(1칸): 칩이 함께 줄어들되 칸마다 카드 사이 같은 너비',
-    expected: `카드 2장 이상, 이름 · Project · Type 칸마다 너비 하나, 칩은 ${homeW(5)} · ${homeW(8)}px 이하`,
-    actual: `카드 ${team.length}장, 너비 이름 [${teamCols[0]}] · Project [${teamCols[1]}] · Type [${teamCols[2]}]`,
-    how: 'team-doing 안 .te-cell 첫 칩 너비',
-    pass: team.length >= 2 && teamCols.every((w) => w.length === 1) && teamCols[0][0] <= homeW(5) + 1 && teamCols[1][0] <= homeW(8) + 1 && teamCols[2][0] <= homeW(8) + 1,
+    name: '좁은 팀 진행 업무(1칸): Project · Type 칩이 함께 줄어들되 카드마다 같은 너비, 이름 칩은 그대로 5글자',
+    expected: `카드 2장 이상, 칸마다 너비 하나, 이름 칩 ${homeW(5)}px · '${FIVE}' 안 잘림, Project · Type 칩은 ${homeW(8)}px 이하`,
+    actual: `카드 ${team.length}장, 너비 이름 [${teamCols[0]}] · Project [${teamCols[1]}] · Type [${teamCols[2]}], '${FIVE}' 잘림 ${teamFive?.cut}`,
+    how: 'team-doing 안 .te-cell 첫 칩 너비, scrollWidth > clientWidth',
+    pass: team.length >= 2 && teamCols.every((w) => w.length === 1) && near(teamCols[0][0], homeW(5)) && teamFive && !teamFive.cut && teamCols[1][0] <= homeW(8) + 1 && teamCols[2][0] <= homeW(8) + 1,
   })
   await page.mouse.move(700, 10)
   await report.shot(page, {

@@ -398,7 +398,7 @@ function TeamWidget({ d, clock }: { d: HomeData; clock: Date }) {
             aside={now && `${slotToTime(now.since)}부터`}
             grid={{
               // 이름 | Project | Type | 마지막 기록 (2026-12-04): columns that meet from card to card
-              cols: [col(NAME_W, 20), col(CHIP_W, 27), col(CHIP_W, 27), COL_REST],
+              cols: [NAME_W, col(CHIP_W, 27), col(CHIP_W, 27), COL_REST],
               cells: [
                 <span key="n" className="te-clip rounded-chip px-1.5 py-0.5 font-semibold text-ink" style={{ backgroundColor: chipBg(personColor(p.id, prefs, order)) }} title={p.name}>
                   {p.name}

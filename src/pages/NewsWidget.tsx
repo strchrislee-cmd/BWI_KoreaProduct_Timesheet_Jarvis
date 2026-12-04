@@ -107,7 +107,7 @@ export function NewsWidget({ profiles }: { profiles: Profile[] }) {
         asideClass="text-muted"
         grid={{
           // 사람 | 종류 | 내용 (2026-12-04): columns that meet from card to card
-          cols: [col(NAME_W, 25), col(CHIP_W, 30), COL_REST],
+          cols: [NAME_W, col(CHIP_W, 30), COL_REST],
           cells: [
             <span key="a" className="te-clip rounded-chip bg-black/5 px-1.5 py-0.5 font-semibold text-ink" title={nameOf(n.actor_id)}>
               {nameOf(n.actor_id)}
