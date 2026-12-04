@@ -2,6 +2,7 @@ import { isTaskSlot, planKanbanSync, slotTask, taskKey, type KanbanCard, type Ka
 import { requestProblem, type NewRequest, type WorkRequest } from '../domain/requests'
 import type { TeamsEvent } from '../domain/teams'
 import { canPropose, canRequest, GRANT_HOURS, visibleIds, wouldLoop, type AccessRequest } from '../domain/org'
+import { CHIP_CHARS } from '../domain/chips'
 import { AI_MODEL, koreaDayStart, readItems, type AiCleanupResult, type AiUsage, type CorrectionProposal } from '../domain/aiCleanup'
 import { aliasConflict, diffMaster, projectNameKey, sheetNameAfterRename } from '../domain/projects'
 import { deleteUserProblem, normalizeRole } from '../domain/roles'
@@ -137,7 +138,7 @@ function seed(): DemoState {
         team: '',
       },
     ],
-    org: { ai_enabled: false, ai_model: AI_MODEL, ai_daily_limit: 10 },
+    org: { ai_enabled: false, ai_model: AI_MODEL, ai_daily_limit: 10, chip_chars: CHIP_CHARS },
     projects,
     aliases: SEED_ALIASES.map((a) => ({
       id: uid(),
@@ -232,7 +233,7 @@ export class LocalStore implements DataStore {
         teamNews: saved.teamNews ?? [],
         newsReads: saved.newsReads ?? [],
         accessRequests: saved.accessRequests ?? [],
-        org: { ...saved.org, ai_model: AI_MODEL, ai_daily_limit: saved.org.ai_daily_limit ?? 10 },
+        org: { ...saved.org, ai_model: AI_MODEL, ai_daily_limit: saved.org.ai_daily_limit ?? 10, chip_chars: saved.org.chip_chars ?? CHIP_CHARS },
         aiKeyHint: saved.aiKeyHint ?? null,
         aiUsage: saved.aiUsage ?? [],
         proposals: saved.proposals ?? [],

@@ -145,7 +145,7 @@ export function TemplatesTable({ items, ctx, colorOf, canEdit, selectedCount, on
                       carries the task's colour, Project · Type are in the … menu */}
                   <button
                     type="button"
-                    className="te-clip rounded-chip px-2 py-0.5 text-left text-[13px] font-semibold"
+                    className="te-clip te-chip rounded-chip px-2 py-0.5 text-left text-[13px] font-semibold"
                     style={{ backgroundColor: chipBg(colorOf(t)) }}
                     title={name}
                     disabled={!canEdit}

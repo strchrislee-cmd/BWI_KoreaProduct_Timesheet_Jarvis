@@ -2118,7 +2118,9 @@ CREATE TABLE public.org_settings (
     ai_model text DEFAULT 'claude-haiku-5-5'::text NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     ai_daily_limit integer DEFAULT 10 NOT NULL,
+    chip_chars integer DEFAULT 8 NOT NULL,
     CONSTRAINT org_settings_ai_daily_limit_check CHECK (((ai_daily_limit >= 0) AND (ai_daily_limit <= 200))),
+    CONSTRAINT org_settings_chip_chars_check CHECK (((chip_chars >= 5) AND (chip_chars <= 12))),
     CONSTRAINT org_settings_id_check CHECK ((id = 1))
 );
 

@@ -252,6 +252,21 @@ body {
 .te-cell > * {
   max-width: 100%;
 }
+/* 칩 글자 수 (2026-12-04, 0034): an admin sets it in 관리 (default 8); the app puts the team's value here.
+   A chip in a grid cell fills its column, and the column is that many 한글 characters wide, so every chip is the same
+   size and the next one sits right after it; a shorter name leaves the rest empty, a longer one ends in …. */
+:root {
+  --te-chip-chars: 8;
+}
+.te-cell > .te-clip {
+  width: 100%;
+  max-width: 100%;
+}
+/* the same width outside a grid (Quick add Task chips: px-2) */
+.te-chip {
+  width: calc(var(--te-chip-chars) * 1em + 1rem);
+  max-width: 100%;
+}
 /* words only a wide window has room for (e.g. "마지막 기록 ") */
 .te-wide {
   display: none;

@@ -1255,3 +1255,19 @@ select set_config('request.jwt.claims', '', false);
 reset role;
 delete from board_posts where id in ('00000000-0000-0000-0000-0000000000b5', '00000000-0000-0000-0000-0000000000b6');
 select pg_temp.check((select count(*) from board_post_edits) = 0, 'deleting a post takes its history with it');
+
+-- ── 칩 글자 수 (0034) ─────────────────────────────────────────────────────
+-- one value for the team: everyone reads it, only an admin changes it, 5–12
+select pg_temp.check((select chip_chars = 8 from org_settings), 'chips show 8 characters by default');
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check((select chip_chars from org_settings) = 8, 'a member reads the chip size');
+select pg_temp.check(pg_temp.affected($$update org_settings set chip_chars = 10 where id = 1$$) = 0, 'a member cannot change it');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check(pg_temp.affected($$update org_settings set chip_chars = 10 where id = 1$$) = 1, 'an admin changes it');
+select pg_temp.expect_error($$update org_settings set chip_chars = 4 where id = 1$$, '… not below 5');
+select pg_temp.expect_error($$update org_settings set chip_chars = 13 where id = 1$$, '… nor above 12');
+update org_settings set chip_chars = 8 where id = 1;
+reset role;

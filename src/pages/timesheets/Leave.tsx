@@ -201,7 +201,7 @@ export function LeavePage() {
                     testId="leave-item"
                     leave={l}
                     today={today}
-                    person={l.user_id === user.id ? `나-${user.name}` : nameOf(l.user_id)}
+                    person={l.user_id === user.id ? user.name : nameOf(l.user_id)}
                     color={personColor(l.user_id, prefs, order)}
                     registrar={l.created_by && l.created_by !== l.user_id ? (l.created_by === user.id ? '나' : nameOf(l.created_by) || '알 수 없음') : undefined}
                     onDelete={canDeleteLeave(user, l) ? () => remove(l.id) : undefined}

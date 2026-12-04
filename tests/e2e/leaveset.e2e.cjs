@@ -116,11 +116,11 @@ const report = createReport({
   const menuOf = async (l) => ((await l.locator('button[aria-label^="More for"]').count()) ? 'O' : '-')
   const c3 = report.check({
     name: '윤도현이 나에게 넣은 일정: "등록: 윤도현", 나는 지울 수 있음(…) · 윤도현이 서지아에게 넣은 일정: … 없음 · 내가 넣은 일정: …',
-    expected: `'고객사 방문 등록: 윤도현 D-2 나-${me.name} Business trip 12/04 · 1일' …O, '이사 등록: 윤도현 D-5 서지아 Annual leave 12/07 · 1일' …-, 대신 등록 테스트 …O`,
+    expected: `'고객사 방문 등록: 윤도현 D-2 ${me.name} Business trip 12/04 · 1일' …O, '이사 등록: 윤도현 D-5 서지아 Annual leave 12/07 · 1일' …-, 대신 등록 테스트 …O`,
     actual: `'${forMeText}' …${await menuOf(forMe)}, '${forJiaText}' …${await menuOf(forJia)}, 대신 등록 테스트 …${await menuOf(mineCard)}`,
     how: 'leave-item 글자 · button[aria-label^="More for"] 유무(나는 L2, 관리자 아님)',
     pass:
-      forMeText === `고객사 방문 등록: 윤도현 D-2 나-${me.name} Business trip 12/04 · 1일` &&
+      forMeText === `고객사 방문 등록: 윤도현 D-2 ${me.name} Business trip 12/04 · 1일` &&
       forJiaText === '이사 등록: 윤도현 D-5 서지아 Annual leave 12/07 · 1일' &&
       (await menuOf(forMe)) === 'O' &&
       (await menuOf(forJia)) === '-' &&

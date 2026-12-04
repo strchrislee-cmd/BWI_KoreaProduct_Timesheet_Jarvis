@@ -1,6 +1,6 @@
 import { CalendarDays, CheckCircle2, ClipboardCheck, Link2, Megaphone, PlayCircle, Zap } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { COL_REST, ErrorNote, ItemCard, Loading, col, cx } from '../components/ui'
+import { CHIP_W, COL_REST, ErrorNote, ItemCard, Loading, NAME_W, col, cx } from '../components/ui'
 import { useStore, useUser } from '../data/StoreContext'
 import { NEWS_DAYS, NEWS_KIND_LABEL, NEWS_TABS, isUnreadNews, newsCounts, newsOfTab, newsWhen, type NewsKind, type NewsTab, type TeamNews } from '../domain/news'
 import type { Profile } from '../domain/types'
@@ -107,7 +107,7 @@ export function NewsWidget({ profiles }: { profiles: Profile[] }) {
         asideClass="text-muted"
         grid={{
           // 사람 | 종류 | 내용 (2026-12-04): columns that meet from card to card
-          cols: [col(6.5, 26), col(6, 24), COL_REST],
+          cols: [col(NAME_W, 25), col(CHIP_W, 30), COL_REST],
           cells: [
             <span key="a" className="te-clip rounded-chip bg-black/5 px-1.5 py-0.5 font-semibold text-ink" title={nameOf(n.actor_id)}>
               {nameOf(n.actor_id)}

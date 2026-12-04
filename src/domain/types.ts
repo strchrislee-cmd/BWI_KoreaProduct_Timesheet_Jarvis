@@ -50,6 +50,8 @@ export interface OrgSettings {
   ai_model: string
   /** AI 정리 uses per person per day (0014) */
   ai_daily_limit: number
+  /** how many characters the chips on Home cards and Quick add show before … (0034; 5–12, default 8) */
+  chip_chars: number
 }
 
 export interface GroupProject {

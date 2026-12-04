@@ -36,6 +36,7 @@ import { QUICK_NOTE_MAX, quickLinkProblem, type QuickLink, type QuickLinkNote } 
 import type { CardMerge } from '../domain/cardMerges'
 import { postProblem, type BoardComment, type BoardPost, type BoardPostEdit, type BoardTag } from '../domain/board'
 import { currentPushEndpoint } from '../lib/push'
+import { CHIP_CHARS } from '../domain/chips'
 
 type Result<T> = { data: T | null; error: { message: string } | null }
 
@@ -143,9 +144,9 @@ export class SupabaseStore implements DataStore {
     must(await this.sb.from('profiles').update(patch).eq('id', id))
   }
   async getOrgSettings() {
-    // ai_daily_limit arrives with migration 0014
+    // ai_daily_limit arrives with migration 0014, chip_chars with 0034
     const s = must<Partial<OrgSettings>>(await this.sb.from('org_settings').select('*').eq('id', 1).single())
-    return { ai_enabled: !!s.ai_enabled, ai_model: s.ai_model ?? '', ai_daily_limit: s.ai_daily_limit ?? 10 }
+    return { ai_enabled: !!s.ai_enabled, ai_model: s.ai_model ?? '', ai_daily_limit: s.ai_daily_limit ?? 10, chip_chars: s.chip_chars ?? CHIP_CHARS }
   }
   async updateOrgSettings(patch: Partial<OrgSettings>) {
     must(await this.sb.from('org_settings').update(patch).eq('id', 1))

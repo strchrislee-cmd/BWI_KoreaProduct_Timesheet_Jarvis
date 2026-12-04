@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { MoreHorizontal, X } from 'lucide-react'
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react'
+import { NAME_CHARS } from '../domain/chips'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -153,8 +154,12 @@ export function ItemCard({
   )
 }
 
-/** an ItemCard grid column (2026-12-04): `rem` wide in a wide widget, `share`% of the card in a narrow one */
-export const col = (rem: number, share: number) => `minmax(0,min(${rem}rem,${share}%))`
+/** an ItemCard grid column (2026-12-04): `width` wide in a wide widget, at most `share`% of the card in a narrow one */
+export const col = (width: string, share: number) => `minmax(0,min(${width},${share}%))`
+/** a chip column: 칩 글자 수 (관리, default 8) 한글 characters + the chip's px-1.5; the chips in it fill it */
+export const CHIP_W = 'calc(var(--te-chip-chars,8)*1em + 0.75rem)'
+/** a name chip column: always NAME_CHARS (5) characters */
+export const NAME_W = `calc(${NAME_CHARS}em + 0.75rem)`
 /** the last column: what is left */
 export const COL_REST = 'minmax(0,1fr)'
 

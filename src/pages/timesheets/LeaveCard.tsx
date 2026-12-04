@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { COL_REST, ItemCard, col, cx } from '../../components/ui'
+import { CHIP_W, COL_REST, ItemCard, NAME_W, col, cx } from '../../components/ui'
 import { LEAVE_LABEL, leaveLength, leaveRange, leaveWhen } from '../../domain/leave'
 import type { LeaveRequest, LeaveType } from '../../domain/types'
 import { chipBg } from './colors'
@@ -42,7 +42,7 @@ export function LeaveCard({ leave: l, today, person, color, registrar, onDelete,
       }
       menu={onDelete && { label: `More for ${l.note || kind}`, hint: '삭제', onClick: () => setOpen((v) => !v) }}
       grid={{
-        cols: [col(7, 25), col(7.5, 25), COL_REST],
+        cols: [col(NAME_W, 25), col(CHIP_W, 35), COL_REST],
         cells: [
           <span key="p" className="te-clip rounded-chip px-1.5 py-0.5 font-semibold text-ink" style={{ backgroundColor: chipBg(color) }} title={person} data-testid="leave-person">
             {person}

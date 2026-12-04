@@ -9,6 +9,7 @@ import { Dock } from './Dock'
 import { ReminderScheduler } from './ReminderScheduler'
 import { RequestPopup } from './RequestPopup'
 import { cx } from './ui'
+import { applyChipChars } from '../domain/chips'
 
 const TAB = 'flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-control py-1.5 text-[11px] font-semibold transition-colors'
 
@@ -83,6 +84,10 @@ export function Shell() {
   const { store } = useStore()
   const user = useUser()
   const initials = (user.engineer_code || user.name).slice(0, 2).toUpperCase()
+  // 칩 글자 수 (0034): the team's value for every chip (Home cards, Quick add); 8 until it is read or when it fails
+  useEffect(() => {
+    void store.getOrgSettings().then((o) => applyChipChars(o.chip_chars), () => {})
+  }, [store])
 
   return (
     <div className="flex min-h-full p-3 pb-28 md:p-4">

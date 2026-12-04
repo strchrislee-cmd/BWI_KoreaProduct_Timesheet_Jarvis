@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { PageTitle } from '../components/Shell'
-import { Button, COL_REST, Card, ErrorNote, ItemCard, Loading, col, cx } from '../components/ui'
+import { Button, CHIP_W, COL_REST, Card, ErrorNote, ItemCard, Loading, NAME_W, col, cx } from '../components/ui'
 import { useStore, useUser } from '../data/StoreContext'
 import { readPrefs } from '../data/preferences'
 import { DEFAULT_HOME, HOME_COLS, WIDGETS, addWidget, missingWidgets, moveWidget, removeWidget, resizeWidget, type WidgetPlace, type WidgetType } from '../domain/homeLayout'
@@ -398,7 +398,7 @@ function TeamWidget({ d, clock }: { d: HomeData; clock: Date }) {
             aside={now && `${slotToTime(now.since)}부터`}
             grid={{
               // 이름 | Project | Type | 마지막 기록 (2026-12-04): columns that meet from card to card
-              cols: [col(7, 22), col(11, 26), col(6.5, 18), COL_REST],
+              cols: [col(NAME_W, 20), col(CHIP_W, 27), col(CHIP_W, 27), COL_REST],
               cells: [
                 <span key="n" className="te-clip rounded-chip px-1.5 py-0.5 font-semibold text-ink" style={{ backgroundColor: chipBg(personColor(p.id, prefs, order)) }} title={p.name}>
                   {p.name}
@@ -432,6 +432,9 @@ const PERIODS: { value: WorkPeriod; label: string }[] = [
   { value: 'month', label: '이번 달' },
   { value: 'all', label: '전체' },
 ]
+
+/** the 상태 column of 업무 기록: room for the longest label (DoneCheck) + the chip's px-1 */
+const STATUS_W = 'calc(6.5em + 0.5rem)'
 
 /**
  * 업무 기록: my cards open in the period, the ones that took the most days first, with the hours logged
@@ -562,7 +565,7 @@ function WorkLogWidget({ d, today, onChanged }: { d: HomeData; today: string; on
               menu={{ label: `More for ${card.description || EMPTY_TASK_LABEL}`, hint: '카드 상세 (Task 이름 고치기)', onClick: () => setOpenKey(cardKey(card)) }}
               grid={{
                 // Project | Type | 상태 | 시간 (2026-12-04): columns that meet from card to card
-                cols: [col(12, 32), col(6.5, 22), col(5, 18), COL_REST],
+                cols: [col(CHIP_W, 30), col(CHIP_W, 30), col(STATUS_W, 18), COL_REST],
                 cells: [
                   projectChip(d.projects, card.group_project_id, card.label),
                   typeChip(card),
@@ -591,8 +594,8 @@ function LeaveWidget({ d, today }: { d: HomeData; today: string }) {
   const ids = [user.id, ...prefs.leaveTeam.filter((id) => id !== user.id)].filter((id) => showsLeave(id === user.id ? user : d.profiles.find((p) => p.id === id)))
   const to = addDays(today, LEAVE_DAYS - 1)
   const q = useAsync(() => store.listTeamLeave(ids, today, to), [store, ids.join(','), today, to])
-  // 나-설정 이름 for yourself; everyone in their own colour (as on the Calendar and the Daily Kanban)
-  const nameOf = (id: string) => (id === user.id ? `나-${user.name}` : (d.profiles.find((p) => p.id === id)?.name ?? ''))
+  // everyone in their own colour (as on the Calendar and the Daily Kanban); yourself too, without 나- since 2026-12-04
+  const nameOf = (id: string) => (id === user.id ? user.name : (d.profiles.find((p) => p.id === id)?.name ?? ''))
   const order = orgRows(d.profiles).map((r) => r.person.id)
   if (!q.data) return q.error ? <ErrorNote error={q.error} /> : <Loading />
   return (
