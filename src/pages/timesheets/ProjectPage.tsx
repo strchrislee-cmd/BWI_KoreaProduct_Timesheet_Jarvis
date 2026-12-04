@@ -101,7 +101,7 @@ export function ProjectPage() {
   const typeChip = (c: KanbanCard) => {
     const w = c.work_type_id ? types.find((x) => x.id === c.work_type_id) : undefined
     return w ? (
-      <span className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(w.color ?? WORK_TYPE_GRAY) }} title={w.name}>
+      <span data-chip="type" className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(w.color ?? WORK_TYPE_GRAY) }} title={w.name}>
         {w.name}
       </span>
     ) : null
@@ -206,7 +206,7 @@ export function ProjectPage() {
           title={titleOf(open.g)}
           chips={
             <>
-              <span className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(color) }} title={displayName(project)}>
+              <span data-chip="project" className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(color) }} title={displayName(project)}>
                 {displayName(project)}
               </span>
               {typeChip(open.g)}
@@ -242,6 +242,16 @@ export function ProjectPage() {
             open.g.user_id === user.id
               ? async (rowId, name) => {
                   await store.renameTask(rowId, name)
+                  data.reload()
+                }
+              : undefined
+          }
+          onRetag={
+            open.g.user_id === user.id
+              ? async (projectId, label, typeId) => {
+                  await store.retagTasks(open.g.memberIds, projectId, label, typeId)
+                  // another project: the card leaves this page (the detail closes)
+                  setOpenKey(`${user.id}#${cardKey({ group_project_id: projectId, label: '', work_type_id: typeId })}`)
                   data.reload()
                 }
               : undefined

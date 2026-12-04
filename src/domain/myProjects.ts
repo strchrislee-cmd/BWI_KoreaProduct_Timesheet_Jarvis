@@ -55,3 +55,22 @@ export function myProjects(rows: KanbanCard[], slots: TimeSlot[], merges: CardMe
   }
   return [...out.values()].sort((a, b) => b.lastActive.localeCompare(a.lastActive))
 }
+
+/** the 전체 프로젝트 page (2026-12-04): its address key (project keys are ids or '~' + text, so it never clashes) */
+export const ALL_PROJECTS = 'all'
+
+/** the totals row: every project's cards together, counted the same way */
+export function allProjects(list: MyProject[]): MyProject {
+  const counts = zero()
+  for (const p of list) for (const s of KANBAN_STATUSES) counts[s] += p.counts[s]
+  return {
+    key: ALL_PROJECTS,
+    group_project_id: null,
+    label: '',
+    counts,
+    noRecord: list.reduce((n, p) => n + p.noRecord, 0),
+    hours: list.reduce((n, p) => n + p.hours, 0),
+    lastActive: list.reduce((m, p) => (p.lastActive > m ? p.lastActive : m), ''),
+    cards: list.flatMap((p) => p.cards),
+  }
+}

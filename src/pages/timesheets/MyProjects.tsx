@@ -5,7 +5,7 @@ import { Button, Card, ErrorNote, ItemCard, Loading, Modal, cx } from '../../com
 import { useStore, useUser } from '../../data/StoreContext'
 import type { CardMerge } from '../../domain/cardMerges'
 import { KANBAN_LABEL, KANBAN_STATUSES, cardKey, dayCount, nextSortOrder, type KanbanCard, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
-import { myProjects, type MyCard, type MyProject } from '../../domain/myProjects'
+import { ALL_PROJECTS, allProjects, myProjects, type MyCard, type MyProject } from '../../domain/myProjects'
 import { STUCK_DAYS } from '../../domain/projectHub'
 import { EMPTY_TASK_LABEL } from '../../domain/quickTasks'
 import { taskIdText } from '../../domain/taskIds'
@@ -25,7 +25,8 @@ const isFilter = (v: string | null): v is Filter => v === 'all' || v === 'none' 
 /**
  * 내 프로젝트 (2026-12-01): the projects you have cards in, with how many are in each column, and per project
  * your own cards (as on 프로젝트 허브's 카드 이력) — tick 선택 on several and move them to another column at once
- * (one move reason for all), or remove the ones that have no Daily Log record.
+ * (one move reason for all), or remove the ones that have no Daily Log record. The totals row (2026-12-04) opens
+ * 전체 프로젝트: the same page with every project's cards, each with its Project chip.
  */
 export function MyProjects() {
   const { projectKey } = useParams()
@@ -41,7 +42,7 @@ export function MyProjects() {
 
   if (!data.data) return <Card>{data.error ? <ErrorNote error={data.error} /> : <Loading />}</Card>
   if (projectKey === undefined) return <ProjectList list={list} byId={byId} />
-  const project = list.find((p) => p.key === projectKey)
+  const project = projectKey === ALL_PROJECTS ? (list.length ? allProjects(list) : undefined) : list.find((p) => p.key === projectKey)
   return project ? (
     <ProjectCards key={project.key} project={project} byId={byId} rows={data.data[0]} merges={data.data[2]} reload={data.reload} />
   ) : (
@@ -88,6 +89,7 @@ function ProjectList({ list, byId }: { list: MyProject[]; byId: Map<string, Grou
     return { pathname: `/projects/mine/${encodeURIComponent(key)}`, search: s ? `?${s}` : '' }
   }
   const total = (f: (p: MyProject) => number) => list.reduce((n, p) => n + f(p), 0)
+  const sum = allProjects(list)
   return (
     <Card>
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -153,14 +155,30 @@ function ProjectList({ list, byId }: { list: MyProject[]; byId: Map<string, Grou
             </tbody>
             <tfoot>
               <tr className="font-semibold" data-testid="my-project-total">
-                <td>합계</td>
+                <td>
+                  <Link to={to(ALL_PROJECTS)} className="hover:underline" title="모든 프로젝트의 내 카드">
+                    합계
+                  </Link>
+                </td>
                 {KANBAN_STATUSES.map((s) => (
                   <td key={s} className="num" data-status={s}>
-                    {total((p) => p.counts[s]) || '—'}
+                    {sum.counts[s] ? (
+                      <Link to={to(ALL_PROJECTS, s)} className={cx('hover:underline', s === 'wait' && 'text-[#b45309]')}>
+                        {sum.counts[s]}
+                      </Link>
+                    ) : (
+                      '—'
+                    )}
                   </td>
                 ))}
                 <td className="num" data-status="none">
-                  {total((p) => p.noRecord) || '—'}
+                  {sum.noRecord ? (
+                    <Link to={to(ALL_PROJECTS, 'none')} className="text-[#9a3a0e] hover:underline">
+                      {sum.noRecord}
+                    </Link>
+                  ) : (
+                    '—'
+                  )}
                 </td>
                 <td className="num font-mono">{total((p) => p.hours) ? `${total((p) => p.hours)}h` : '—'}</td>
               </tr>
@@ -178,7 +196,10 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
   const { date, workTypes } = useTimesheets()
   const { prefs } = useColorPrefs()
   const { search } = useLocation()
-  const chip = useProjectChip(byId)(project)
+  const chipOf = useProjectChip(byId)
+  const chip = chipOf(project)
+  /** 전체 프로젝트: every project's cards, each with its Project chip */
+  const all = project.key === ALL_PROJECTS
   const initial = new URLSearchParams(search).get('status')
   const [filter, setFilter] = useState<Filter>(isFilter(initial) ? initial : 'all')
   /** ticked cards, by their Project · Type (stays the same after a move) */
@@ -241,10 +262,23 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
   const typeChip = (c: KanbanCard) => {
     const w = c.work_type_id ? types.find((x) => x.id === c.work_type_id) : undefined
     return w ? (
-      <span className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(w.color ?? WORK_TYPE_GRAY) }} title={w.name}>
+      <span data-chip="type" className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(w.color ?? WORK_TYPE_GRAY) }} title={w.name}>
         {w.name}
       </span>
     ) : null
+  }
+  const projectChip = (g: KanbanCard) => {
+    const c = chipOf(g)
+    return (
+      <span data-chip="project" className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: c.color }} title={c.name}>
+        {c.name}
+      </span>
+    )
+  }
+  /** the project a move asks about: on 전체 프로젝트 the cards' own (or 여러 프로젝트) */
+  const projectOfCards = (list: KanbanGroup[]) => {
+    const names = new Set(list.map((g) => chipOf(g).name))
+    return names.size === 1 ? [...names][0] : '여러 프로젝트'
   }
   const count = (f: Filter) => (f === 'all' ? cards.length : f === 'none' ? project.noRecord : project.counts[f])
   const filters: Filter[] = ['all', ...KANBAN_STATUSES, 'none']
@@ -255,10 +289,13 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
       <Card>
         <BackLink />
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <h2 className="rounded-chip px-2 py-0.5 font-display text-xl font-bold" style={{ backgroundColor: chip.color }} data-testid="my-project-title">
-            {chip.name}
+          <h2 className={cx('rounded-chip px-2 py-0.5 font-display text-xl font-bold', all && 'bg-black/[0.06]')} style={all ? undefined : { backgroundColor: chip.color }} data-testid="my-project-title">
+            {all ? '전체 프로젝트' : chip.name}
           </h2>
-          <span className="text-xs text-muted">내 카드 {cards.length}장{project.hours ? ` · 내 시간 ${project.hours}h` : ''}</span>
+          <span className="text-xs text-muted">
+            내 카드 {cards.length}장{all ? ` · 프로젝트 ${new Set(cards.map((c) => chipOf(c.g).name)).size}개` : ''}
+            {project.hours ? ` · 내 시간 ${project.hours}h` : ''}
+          </span>
           {project.group_project_id && (
             <Link to={{ pathname: `/projects/${project.group_project_id}`, search: withoutStatus(search) }} className="ml-auto text-xs font-semibold text-primary hover:underline">
               프로젝트 허브에서 보기 →
@@ -276,9 +313,7 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
           title={titleOf(open.g)}
           chips={
             <>
-              <span className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chip.color }} title={chip.name}>
-                {chip.name}
-              </span>
+              {projectChip(open.g)}
               {typeChip(open.g)}
             </>
           }
@@ -304,12 +339,18 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
             await store.renameTask(rowId, name)
             reload()
           }}
+          onRetag={async (projectId, label, typeId) => {
+            await store.retagTasks(open.g.memberIds, projectId, label, typeId)
+            // the detail follows the card (on one project's page a card moved to another project leaves it)
+            setOpenKey(cardKey({ group_project_id: projectId, label: '', work_type_id: typeId }))
+            reload()
+          }}
         />
       )}
       {pending && (
         <MoveNoteDialog
           title={pending.cards.length === 1 ? titleOf(pending.cards[0]) : `카드 ${pending.cards.length}장`}
-          project={chip.name}
+          project={all ? projectOfCards(pending.cards) : chip.name}
           from={pending.cards.every((g) => g.status === pending.cards[0].status) ? pending.cards[0].status : null}
           to={pending.to}
           onCancel={() => setPending(null)}
@@ -329,6 +370,7 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
             <ul className="max-h-40 list-disc overflow-auto pl-5 text-xs text-muted">
               {removing.map((c) => (
                 <li key={keyOf(c)}>
+                  {all && `${chipOf(c.g).name} · `}
                   {titleOf(c.g)} · {typeName(c.g.work_type_id)} · {KANBAN_LABEL[c.g.status]}
                 </li>
               ))}
@@ -417,6 +459,7 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
                   data-testid="my-card"
                   data-title={titleOf(g)}
                   data-status={g.status}
+                  data-project={chipOf(g).name}
                   className={cx('w-[16rem]', stuck && 'ring-2 ring-[#fb923c]', picked.has(k) && '!ring-2 !ring-primary', g.status === 'done' && 'opacity-70')}
                   lead={
                     <label className="flex items-center gap-1 text-[11px] text-muted" title="선택해서 여러 카드를 한 번에 옮기기">
@@ -429,7 +472,12 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
                   aside={KANBAN_LABEL[g.status]}
                   asideClass={g.status === 'wait' ? 'text-[#b45309]' : undefined}
                   menu={{ label: `Options for ${titleOf(g)}`, hint: '카드 상세 (옮기기 · 이름 고치기)', onClick: () => setOpenKey(k) }}
-                  chips={typeChip(g)}
+                  chips={
+                    <>
+                      {all && projectChip(g)}
+                      {typeChip(g)}
+                    </>
+                  }
                   value={
                     <>
                       {c.hours ? (

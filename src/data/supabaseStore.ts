@@ -478,6 +478,11 @@ export class SupabaseStore implements DataStore {
     if (res.error && /rename_task/.test(res.error.message)) throw new Error('Task 이름 바꾸기는 DB 변경 0019를 실행한 뒤에 쓸 수 있습니다.')
     return must<string>(res)
   }
+  async retagTasks(cardIds: string[], projectId: string, label: string, typeId: string | null) {
+    const res = await this.sb.rpc('retag_tasks', { p_cards: cardIds, p_project: projectId, p_label: label, p_type: typeId })
+    if (missingFn(res, 'retag_tasks')) throw new Error('Project · Type 바꾸기는 DB 변경 0035를 실행한 뒤에 쓸 수 있습니다.')
+    must(res)
+  }
   async listCardMerges() {
     const res = await this.sb.from('kanban_merges').select('*').order('merged_at')
     if (missingTable(res, 'kanban_merges')) return []

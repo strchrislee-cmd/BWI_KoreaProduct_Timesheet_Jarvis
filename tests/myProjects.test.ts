@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CardMerge } from '../src/domain/cardMerges'
 import type { KanbanCard } from '../src/domain/kanban'
-import { myProjects, projectKeyOf } from '../src/domain/myProjects'
+import { ALL_PROJECTS, allProjects, myProjects, projectKeyOf } from '../src/domain/myProjects'
 import type { TimeSlot } from '../src/domain/types'
 
 const slot = (i: number, p: Partial<TimeSlot>): TimeSlot =>
@@ -65,5 +65,21 @@ describe('내 프로젝트 (2026-12-01)', () => {
     expect(p.cards[0].hours).toBe(1)
     expect(p.counts.doing).toBe(1)
     expect(p.noRecord).toBe(0)
+  })
+
+  it('합계 → 전체 프로젝트 (2026-12-04): every project\'s cards together, counted the same way; its key is no project\'s key', () => {
+    const rows = [
+      card('a', { work_type_id: 'dev', description: '회로 검토', status: 'wait', updated_at: '2026-11-30T03:00:00Z' }),
+      card('b', { group_project_id: 'q', work_type_id: null, description: '', status: 'done', updated_at: '2026-11-30T05:00:00Z' }),
+      card('x', { group_project_id: null, label: '사내 교육', description: '안전', status: 'wait' }),
+    ]
+    const list = myProjects(rows, [slot(20, { group_project_id: 'p', work_type_id: 'dev', description: '회로 검토' })], [])
+    const all = allProjects(list)
+    expect(all.key).toBe(ALL_PROJECTS)
+    expect(list.some((p) => p.key === ALL_PROJECTS)).toBe(false)
+    expect(all.counts).toEqual({ backlog: 0, todo: 0, wait: 2, doing: 0, donecheck: 0, done: 1 })
+    expect(all.cards.flatMap((c) => c.g.memberIds).sort()).toEqual(['a', 'b', 'x'])
+    expect(all).toMatchObject({ noRecord: 2, hours: 0.5, lastActive: list[0].lastActive })
+    expect(allProjects([]).cards).toEqual([])
   })
 })

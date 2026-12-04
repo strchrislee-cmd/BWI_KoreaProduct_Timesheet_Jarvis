@@ -199,6 +199,11 @@ export interface DataStore {
    * the new name is already a task of the same Project · Type, the two become one. Returns the row kept.
    */
   renameTask(cardId: string, description: string): Promise<string>
+  /**
+   * (0035) move my cards (task rows `cardIds`) and their Daily Log half hours to another Project · Type; a task
+   * already there with the same Task name takes the moved one in. `label` is the Project name the half hours show.
+   */
+  retagTasks(cardIds: string[], projectId: string, label: string, typeId: string | null): Promise<void>
   /** (0025) card merges of the people you can see (undone ones too, as records) */
   listCardMerges(): Promise<CardMerge[]>
   /** (0025) show my card (the card of task row `fromId`) as my card of row `toId` on the same project */

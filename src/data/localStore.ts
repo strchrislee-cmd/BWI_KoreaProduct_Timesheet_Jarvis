@@ -4,7 +4,7 @@ import type { TeamsEvent } from '../domain/teams'
 import { canPropose, canRequest, GRANT_HOURS, visibleIds, wouldLoop, type AccessRequest } from '../domain/org'
 import { CHIP_CHARS } from '../domain/chips'
 import { AI_MODEL, koreaDayStart, readItems, type AiCleanupResult, type AiUsage, type CorrectionProposal } from '../domain/aiCleanup'
-import { aliasConflict, diffMaster, projectNameKey, sheetNameAfterRename } from '../domain/projects'
+import { aliasConflict, diffMaster, isSelectable, projectNameKey, sheetNameAfterRename } from '../domain/projects'
 import { deleteUserProblem, normalizeRole } from '../domain/roles'
 import { SEED_ALIASES, SEED_PROJECTS } from '../domain/seed'
 import { DEFAULT_WORK_TYPES, WORK_TYPE_GRAY, workTypeNameProblem } from '../domain/workTypes'
@@ -1030,6 +1030,41 @@ export class LocalStore implements DataStore {
       s.kanbanCards = s.kanbanCards.filter((c) => c.id !== r.id)
     })
     return target?.id ?? r.id
+  }
+  async retagTasks(cardIds: string[], projectId: string, label: string, typeId: string | null) {
+    // the same steps as retag_tasks() in 0035
+    const p = this.state.projects.find((x) => x.id === projectId)
+    if (!p || !isSelectable(p)) throw new Error('고를 수 있는 프로젝트가 아닙니다')
+    const v = label.trim()
+    if (v.length > 200) throw new Error('Project 이름이 너무 깁니다')
+    const rows = this.state.kanbanCards.filter((c) => cardIds.includes(c.id))
+    if (rows.some((c) => c.user_id !== DEMO_USER_ID)) throw new Error('only your own cards are changed')
+    const type = typeId ?? null
+    this.mutate((s) => {
+      const now = new Date().toISOString()
+      for (const id of [...rows].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)).map((c) => c.id)) {
+        const r = s.kanbanCards.find((c) => c.id === id)
+        if (!r) continue
+        const from = r.work_type_id ?? null
+        if (r.group_project_id === projectId && from === type) continue
+        const mergeLabel = r.group_project_id ? '' : r.label.trim()
+        for (const m of s.kanbanMerges)
+          if (m.user_id === r.user_id && !m.undone_at && m.group_project_id === r.group_project_id && m.label === mergeLabel && (m.from_type === from || m.to_type === from)) m.undone_at = now
+        for (const sl of s.slots)
+          if (sl.user_id === r.user_id && sl.kind === 'work' && sl.group_project_id === r.group_project_id && (r.group_project_id !== null || sl.label.trim() === r.label.trim()) && (sl.work_type_id ?? null) === from && sl.description.trim() === r.description.trim())
+            Object.assign(sl, { group_project_id: projectId, label: v, work_type_id: type })
+        const t = s.kanbanCards.find((c) => c.user_id === r.user_id && c.id !== r.id && c.group_project_id === projectId && (c.work_type_id ?? null) === type && c.description.trim() === r.description.trim())
+        if (!t) {
+          const no = r.group_project_id === projectId ? r.project_no : Math.max(0, ...s.kanbanCards.filter((c) => c.group_project_id === projectId).map((c) => c.project_no ?? 0)) + 1
+          Object.assign(r, { group_project_id: projectId, label: '', work_type_id: type, project_no: no, updated_at: now })
+          continue
+        }
+        for (const m of s.kanbanMoves) if (m.card_id === r.id) m.card_id = t.id
+        for (const q of s.workRequests) if (q.card_id === r.id) q.card_id = t.id
+        Object.assign(t, { status: r.status === 'doing' ? 'doing' : t.status, deleted_at: r.deleted_at ? t.deleted_at : null, updated_at: now })
+        s.kanbanCards = s.kanbanCards.filter((c) => c.id !== r.id)
+      }
+    })
   }
   async listCardMerges() {
     return this.state.kanbanMerges.map((m) => ({ ...m }))

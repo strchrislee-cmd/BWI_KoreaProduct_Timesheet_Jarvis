@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react'
 import { Button, ErrorNote, ItemCard, Modal, cx } from '../../components/ui'
 import { useStore } from '../../data/StoreContext'
 import { mergeSlots, mergesInto, type CardMerge } from '../../domain/cardMerges'
-import { KANBAN_LABEL, KANBAN_STATUSES, cardHistory, cardKey, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
+import { KANBAN_LABEL, KANBAN_STATUSES, cardHistory, cardKey, pastTaskNames, type KanbanCard, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
 import { EMPTY_TASK_LABEL } from '../../domain/quickTasks'
 import { slotToTime } from '../../domain/time'
 import { useAsync } from '../../lib/hooks'
+import { ChipPicker, OptionList, useListKeys } from './CardPickers'
 
 /** where a card can be moved to: the list columns, then Doing */
 export const MOVE_ORDER: KanbanStatus[] = [...KANBAN_STATUSES.filter((s) => s !== 'doing'), 'doing']
@@ -13,8 +14,8 @@ export const MOVE_ORDER: KanbanStatus[] = [...KANBAN_STATUSES.filter((s) => s !=
 /**
  * … on a card: what it is — its Project · Type, the latest Content and its history from the Daily Log
  * (Task and Content per stretch of half hours, latest first), the time spent — and, on your own
- * cards, moving it, deleting it and (2026-11-29) changing a Task's name. Used by Daily Kanban and
- * the Home 업무 기록 widget.
+ * cards, moving it, deleting it, (2026-11-29) changing a Task's name and (2026-12-04) its Project · Type.
+ * Used by Daily Kanban, the Home 업무 기록 widget, 내 프로젝트 and the project page.
  */
 /** what 카드 삭제 does (0030), asked before deleting */
 export const DELETE_NOTE = '이 카드를 삭제할까요?\nDaily Kanban · Home 업무 기록 · 내 프로젝트에서 빠지고, 프로젝트 페이지 카드 이력에는 ‘삭제됨’으로 남습니다(되돌리기 가능). Daily Log 기록은 그대로입니다.'
@@ -33,6 +34,7 @@ export function CardDetail({
   onDelete,
   onClose,
   onRename,
+  onRetag,
   merges = [],
   typeName = () => '',
   mergeTargets,
@@ -58,6 +60,11 @@ export function CardDetail({
   onClose: () => void
   /** your own card: double-click a Task name to change it (the Daily Log too; a name that exists merges) */
   onRename?: (rowId: string, name: string) => Promise<void>
+  /**
+   * your own card (0035): double-click the Project chip or the Type chip (the chips marked data-chip="project" /
+   * "type") to move the whole card — every task in it and its Daily Log records — to another Project · Type
+   */
+  onRetag?: (projectId: string, label: string, typeId: string | null) => Promise<void>
   /** card merges you can see (0025): a card merged into this one counts here, and its records are listed */
   merges?: CardMerge[]
   typeName?: (id: string | null) => string
@@ -105,38 +112,78 @@ export function CardDetail({
   const [editing, setEditing] = useState<{ id: string; where: 'title' | 'chip'; text: string } | null>(null)
   const [renameError, setRenameError] = useState<Error | null>(null)
   const startEdit = (id: string, where: 'title' | 'chip', current: string) => onRename && setEditing({ id, where, text: current === EMPTY_TASK_LABEL ? '' : current })
-  async function saveEdit() {
+  /** my task rows: while a Task name is typed, my earlier Tasks of the same Project · Type are offered */
+  const mine = useAsync(() => (onRename ? store.listKanban(card.user_id) : Promise.resolve([] as KanbanCard[])), [store, card.user_id, !!onRename])
+  const editRow = editing ? mine.data?.find((r) => r.id === editing.id) : undefined
+  const suggestions =
+    editing && editRow && editing.text.trim()
+      ? pastTaskNames(mine.data ?? [], editRow, editing.text)
+          .filter((n) => n !== editRow.description.trim())
+          .map((n) => ({ key: n, label: n }))
+      : []
+  const suggestKeys = useListKeys(suggestions, (o) => void saveEdit(o.label), () => setEditing(null), -1)
+  async function saveEdit(picked?: string) {
     if (!editing || !onRename) return
-    const { id, text } = editing
+    const { id } = editing
+    const text = picked ?? editing.text
     setEditing(null)
     try {
       await onRename(id, text)
       setRenameError(null)
       slots.reload()
       moves.reload()
+      mine.reload()
     } catch (e) {
       setRenameError(e as Error)
     }
   }
   const editBox = (label: string) => (
-    <input
-      autoFocus
-      aria-label={label}
-      className="field !py-1 text-sm"
-      maxLength={500}
-      placeholder="Task 이름"
-      value={editing?.text ?? ''}
-      onChange={(e) => setEditing((x) => (x ? { ...x, text: e.target.value } : x))}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') void saveEdit()
-        if (e.key === 'Escape') {
-          e.stopPropagation()
-          setEditing(null)
-        }
-      }}
-      onBlur={() => void saveEdit()}
-    />
+    <span className="block min-w-[12rem] flex-1">
+      <input
+        autoFocus
+        aria-label={label}
+        className="field !py-1 text-sm"
+        maxLength={500}
+        placeholder="Task 이름"
+        value={editing?.text ?? ''}
+        onChange={(e) => {
+          setEditing((x) => (x ? { ...x, text: e.target.value } : x))
+          suggestKeys.setHi(-1)
+        }}
+        onKeyDown={(e) => {
+          if (!suggestKeys.onKeyDown(e) && e.key === 'Enter') void saveEdit()
+        }}
+        onBlur={() => void saveEdit()}
+      />
+      {suggestions.length > 0 && (
+        <OptionList label="Earlier tasks" options={[{ ...suggestions[0], group: '이전 Task (같은 Project · Type)' }, ...suggestions.slice(1)]} hi={suggestKeys.hi} setHi={suggestKeys.setHi} onPick={(o) => void saveEdit(o.label)} empty="" />
+      )}
+    </span>
   )
+  /** Project · Type: which chip was double-clicked (its picker is open) */
+  const [picking, setPicking] = useState<'project' | 'type' | null>(null)
+  const [retagError, setRetagError] = useState<Error | null>(null)
+  function pickChip(e: React.MouseEvent) {
+    const which = (e.target as HTMLElement).closest<HTMLElement>('[data-chip]')?.dataset.chip
+    if (!onRetag || deleted || (which !== 'project' && which !== 'type')) return
+    setRetagError(which === 'type' && !card.group_project_id ? new Error('Project가 연결되지 않은 카드입니다. Project를 먼저 고르세요.') : null)
+    if (which === 'project' || card.group_project_id) setPicking(which)
+  }
+  async function retag(projectId: string, label: string, typeId: string | null) {
+    setPicking(null)
+    if (projectId === card.group_project_id && typeId === (card.work_type_id ?? null)) return
+    const tasks = taskIds.length || card.memberIds.length
+    if (!confirm(`이 카드(Task ${tasks}개)와 지난 Daily Log 기록을 “${label}${typeId ? ` · ${typeName(typeId) || 'Type'}` : ''}”(으)로 옮길까요?\n같은 Project · Type에 같은 Task 이름이 있으면 하나로 합쳐집니다.`)) return
+    try {
+      await onRetag!(projectId, label, typeId)
+      setRetagError(null)
+      slots.reload()
+      moves.reload()
+      mine.reload()
+    } catch (e) {
+      setRetagError(e as Error)
+    }
+  }
   return (
     <Modal title="카드 상세" onClose={onClose}>
       <div className="space-y-3 text-sm" data-testid="card-detail">
@@ -153,8 +200,17 @@ export function CardDetail({
               {title}
             </div>
           )}
-          <div className="mt-1 flex flex-wrap items-center gap-1">
+          <div
+            className={cx('mt-1 flex flex-wrap items-center gap-1', onRetag && !deleted && '[&_[data-chip]]:cursor-pointer')}
+            title={onRetag && !deleted ? 'Project · Type 칩을 더블클릭해서 바꾸기' : undefined}
+            onDoubleClick={pickChip}
+          >
             {chips}
+            {onRetag && !deleted && !card.work_type_id && (
+              <span data-chip="type" className="rounded-chip border border-dashed border-black/20 px-1.5 py-0.5 text-[11px] text-muted">
+                Type 없음
+              </span>
+            )}
             {card.deleted_at ? (
               <span className="rounded-chip bg-[#fee2e2] px-1.5 py-0.5 text-[11px] font-semibold text-[#9a3a0e]">삭제됨</span>
             ) : (
@@ -168,6 +224,7 @@ export function CardDetail({
             )}
             <span className="text-[11px] text-muted">· {owner}</span>
           </div>
+          {picking && <ChipPicker key={picking} kind={picking} card={card} onPick={(p, l, t) => void retag(p, l, t)} onClose={() => setPicking(null)} />}
           {taskIds.length > 0 && (
             <div className="mt-1 flex flex-wrap gap-1 text-[11px]" data-testid="detail-task-ids">
               {taskIds.map((t) =>
@@ -191,8 +248,13 @@ export function CardDetail({
             </div>
           )}
         </div>
-        {onRename && <p className="text-[11px] text-muted">Task 이름(제목이나 Task ID 옆)을 더블클릭하면 고칠 수 있습니다. Daily Log 기록도 같이 바뀌고, 같은 이름이 있으면 하나로 합쳐집니다.</p>}
+        {onRename && (
+          <p className="text-[11px] text-muted">
+            Task 이름(제목이나 Task ID 옆){onRetag && !deleted ? ' · Project · Type 칩' : ''}을 더블클릭하면 고칠 수 있습니다. Daily Log 기록도 같이 바뀌고, 같은 이름이 있으면 하나로 합쳐집니다.
+          </p>
+        )}
         <ErrorNote error={renameError} />
+        <ErrorNote error={retagError} />
         {mergedNote && (
           <p className="rounded-control bg-sage px-3 py-1.5 text-xs font-semibold text-primary" data-testid="merged-note">
             {mergedNote}

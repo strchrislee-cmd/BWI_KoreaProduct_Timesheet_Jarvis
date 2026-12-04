@@ -324,7 +324,7 @@ function useProjectChip() {
     const p = projects.find((x) => x.id === id)
     const name = p ? displayName(p) : label ? `⚠ ${label}` : ''
     return name ? (
-      <span className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(categoryColor('work', p, prefs)) }} title={name}>
+      <span data-chip="project" className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(categoryColor('work', p, prefs)) }} title={name}>
         {name}
       </span>
     ) : null
@@ -465,7 +465,7 @@ function WorkLogWidget({ d, today, onChanged }: { d: HomeData; today: string; on
   const typeChip = (c: KanbanCard) => {
     const w = c.work_type_id ? types.find((x) => x.id === c.work_type_id) : undefined
     return w ? (
-      <span className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(w.color ?? WORK_TYPE_GRAY) }} title={w.name}>
+      <span data-chip="type" className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(w.color ?? WORK_TYPE_GRAY) }} title={w.name}>
         {w.name}
       </span>
     ) : null
@@ -515,6 +515,12 @@ function WorkLogWidget({ d, today, onChanged }: { d: HomeData; today: string; on
           onClose={() => setOpenKey(null)}
           onRename={async (rowId, name) => {
             await store.renameTask(rowId, name)
+            onChanged()
+          }}
+          onRetag={async (projectId, label, typeId) => {
+            await store.retagTasks(open.memberIds, projectId, label, typeId)
+            // the detail follows the card to its new Project · Type
+            setOpenKey(cardKey({ group_project_id: projectId, label: '', work_type_id: typeId }))
             onChanged()
           }}
           merges={d.merges}

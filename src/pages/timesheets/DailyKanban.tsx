@@ -311,6 +311,13 @@ export function DailyKanban() {
     await store.renameTask(rowId, name)
     q.reload()
   }
+  /** move my card to another Project · Type (0035); the detail follows it there (the effect below) */
+  async function retagCard(g: KanbanGroup, projectId: string, label: string, typeId: string | null) {
+    await store.retagTasks(g.memberIds, projectId, label, typeId)
+    setDetail((d) => (d && d.id === g.id ? { ...d, group_project_id: projectId, label: '', work_type_id: typeId } : d))
+    q.reload()
+    mergesQ.reload()
+  }
   // after a rename the open card detail follows its card (same person and Project · Type)
   useEffect(() => {
     setDetail((d) => {
@@ -401,12 +408,12 @@ export function DailyKanban() {
     return (
       <>
         {projectName(c) && (
-          <span className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(categoryColor('work', p, prefs)) }} title={projectName(c)}>
+          <span data-chip="project" className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(categoryColor('work', p, prefs)) }} title={projectName(c)}>
             {projectName(c)}
           </span>
         )}
         {w && (
-          <span className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(w.color ?? WORK_TYPE_GRAY) }} title={w.name}>
+          <span data-chip="type" className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(w.color ?? WORK_TYPE_GRAY) }} title={w.name}>
             {w.name}
           </span>
         )}
@@ -923,6 +930,7 @@ export function DailyKanban() {
                 .filter((r): r is KanbanCard => !!r?.task_no)
                 .map((r) => ({ id: r.id, label: taskIdText(r, byId), title: titleOf(r) }))}
               onRename={own(detail) ? (rowId, name) => renameTask(rowId, name) : undefined}
+              onRetag={own(detail) ? (projectId, label, typeId) => retagCard(detail, projectId, label, typeId) : undefined}
               merges={merges}
               typeName={(id) => (id ? (typeById.get(id)?.name ?? '') : '')}
               mergeTargets={
