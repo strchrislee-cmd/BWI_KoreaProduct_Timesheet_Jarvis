@@ -74,13 +74,13 @@ const report = createReport({
   await press(tab('업무'))
   const work0 = await items()
   const c1 = report.check({
-    name: 'Home 새로운 소식: 탭 팀공지 · 업무와 안 읽은 수(없으면 0), 업무 = 같은 팀 팀원의 새 업무',
-    expected: `위젯 끝에 news, 탭 ['팀공지 0', '업무 ${teamWork.length}'], 업무 목록 = ${me.team} 팀원의 새 업무 ${teamWork.length}개(모두 안 읽음), 다른 팀(${otherTeam.length}개)은 없음`,
+    name: 'Home 새로운 소식: 탭 팀공지 · 업무(· TimeLog수정제안, 2026-12-04)와 안 읽은 수(없으면 0), 업무 = 같은 팀 팀원의 새 업무',
+    expected: `위젯 끝에 news, 탭 ['팀공지 0', '업무 ${teamWork.length}', 'TimeLog수정제안 0'], 업무 목록 = ${me.team} 팀원의 새 업무 ${teamWork.length}개(모두 안 읽음), 다른 팀(${otherTeam.length}개)은 없음`,
     actual: `위젯 [${widgets.join(', ')}], 탭 [${tabs0.join(', ')}], 업무 [${work0.join(' / ')}]`,
     how: "data-widget 순서, role=tab 글자, news-item data-kind · data-unread, localStorage teamNews(team = 내 팀, 다른 사람)",
     pass:
       widgets.at(-1) === 'news' &&
-      tabs0.join('|') === `팀공지 0|업무 ${teamWork.length}` &&
+      tabs0.join('|') === `팀공지 0|업무 ${teamWork.length}|TimeLog수정제안 0` &&
       teamWork.length > 0 &&
       work0.length === teamWork.length &&
       work0.every((t) => t.startsWith('start:안읽음')) &&

@@ -247,7 +247,7 @@ const report = createReport({
   await page.mouse.down()
   await page.mouse.move(corner.x + 10 + 360, corner.y + 10 + 170, { steps: 8 })
   await page.mouse.up()
-  const grip = await page.getByRole('button', { name: 'Move 휴가', exact: true }).boundingBox()
+  const grip = await page.getByRole('button', { name: 'Move 휴가 & 회사 지정일', exact: true }).boundingBox()
   const first = await page.locator('[data-widget="today"]').boundingBox()
   await page.mouse.move(grip.x + 5, grip.y + 5)
   await page.mouse.down()
