@@ -1,6 +1,6 @@
 import { CalendarDays, CheckCircle2, ClipboardCheck, Link2, Megaphone, PlayCircle, Zap } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ErrorNote, ItemCard, Loading, cx } from '../components/ui'
+import { COL_REST, ErrorNote, ItemCard, Loading, col, cx } from '../components/ui'
 import { useStore, useUser } from '../data/StoreContext'
 import { NEWS_DAYS, NEWS_KIND_LABEL, NEWS_TABS, isUnreadNews, newsCounts, newsOfTab, newsWhen, type NewsKind, type NewsTab, type TeamNews } from '../domain/news'
 import type { Profile } from '../domain/types'
@@ -105,13 +105,23 @@ export function NewsWidget({ profiles }: { profiles: Profile[] }) {
           </span>
         }
         asideClass="text-muted"
-        chips={
-          <>
-            <span className="te-clip rounded-chip bg-black/5 px-1.5 py-0.5 font-semibold text-ink">{nameOf(n.actor_id)}</span>
-            <span className="rounded-chip bg-black/[0.06] px-1.5 py-0.5">{NEWS_KIND_LABEL[n.kind]}</span>
-            {n.detail && <span className="min-w-0 max-w-full truncate">{n.detail}</span>}
-          </>
-        }
+        grid={{
+          // 사람 | 종류 | 내용 (2026-12-04): columns that meet from card to card
+          cols: [col(6.5, 26), col(6, 24), COL_REST],
+          cells: [
+            <span key="a" className="te-clip rounded-chip bg-black/5 px-1.5 py-0.5 font-semibold text-ink" title={nameOf(n.actor_id)}>
+              {nameOf(n.actor_id)}
+            </span>,
+            <span key="k" className="te-clip rounded-chip bg-black/[0.06] px-1.5 py-0.5">
+              {NEWS_KIND_LABEL[n.kind]}
+            </span>,
+            n.detail && (
+              <span key="d" className="truncate" title={n.detail}>
+                {n.detail}
+              </span>
+            ),
+          ],
+        }}
       />
     )
   }

@@ -1,9 +1,9 @@
-import { ArrowRight, GripVertical, Info, LayoutDashboard, MoreHorizontal, Plus, X } from 'lucide-react'
+import { ArrowRight, GripVertical, Info, LayoutDashboard, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { PageTitle } from '../components/Shell'
-import { Button, Card, ErrorNote, ItemCard, Loading, cx } from '../components/ui'
+import { Button, COL_REST, Card, ErrorNote, ItemCard, Loading, col, cx } from '../components/ui'
 import { useStore, useUser } from '../data/StoreContext'
 import { readPrefs } from '../data/preferences'
 import { DEFAULT_HOME, HOME_COLS, WIDGETS, addWidget, missingWidgets, moveWidget, removeWidget, resizeWidget, type WidgetPlace, type WidgetType } from '../domain/homeLayout'
@@ -21,7 +21,7 @@ import { useT } from '../lib/i18n'
 import { categoryColor, chipBg, personColor } from './timesheets/colors'
 import { CardDetail } from './timesheets/CardDetail'
 import { LeaveCard } from './timesheets/LeaveCard'
-import { canDeleteLeave } from '../domain/leave'
+import { canDeleteLeave, showsLeave } from '../domain/leave'
 import { displayName } from './timesheets/projectUi'
 import { useColorPrefs } from './timesheets/useColorPrefs'
 import { NoticesWidget } from './board/NoticesWidget'
@@ -192,7 +192,7 @@ export function Home() {
               data-widget={place.type}
               data-w={place.w}
               data-h={place.h}
-              className={cx('te-widget relative min-h-0 min-w-0', editing && active !== place.type && 'te-jiggle', active === place.type && 'z-10 drop-shadow-2xl')}
+              className={cx('te-widget @container relative min-h-0 min-w-0', editing && active !== place.type && 'te-jiggle', active === place.type && 'z-10 drop-shadow-2xl')}
               style={{ '--w': place.w, '--h': place.h } as CSSProperties}
             >
               <Card
@@ -211,6 +211,12 @@ export function Home() {
                       </span>
                     )}
                     {WIDGETS[place.type].title}
+                    {/* 휴가 (2026-12-04): today's date beside the title, YY-MM-DD */}
+                    {place.type === 'leave' && (
+                      <span className="font-mono text-xs font-semibold text-muted" data-testid="leave-today">
+                        {today.slice(2)}
+                      </span>
+                    )}
                   </span>
                 }
                 action={
@@ -362,6 +368,8 @@ function TodayWidget({ d, clock }: { d: HomeData; clock: Date }) {
  * 팀 진행 업무 as item cards (2026-12-03): the task now (or 오늘 기록 없음) · since when; the person in their
  * colour, the Project · Type as chips · how long ago the last half hour was logged.
  */
+const agoText = (min: number) => (min < 60 ? `${min}분` : `${Math.floor(min / 60)}시간 ${min % 60}분`)
+
 function TeamWidget({ d, clock }: { d: HomeData; clock: Date }) {
   const projectChip = useProjectChip()
   const { prefs } = useColorPrefs()
@@ -388,20 +396,30 @@ function TeamWidget({ d, clock }: { d: HomeData; clock: Date }) {
             titleHint={now ? taskOf(now.slot) : undefined}
             titleClass={now ? undefined : 'font-medium text-muted'}
             aside={now && `${slotToTime(now.since)}부터`}
-            chips={
-              <>
-                <span className="te-clip rounded-chip px-1.5 py-0.5 font-semibold text-ink" style={{ backgroundColor: chipBg(personColor(p.id, prefs, order)) }}>
+            grid={{
+              // 이름 | Project | Type | 마지막 기록 (2026-12-04): columns that meet from card to card
+              cols: [col(7, 22), col(11, 26), col(6.5, 18), COL_REST],
+              cells: [
+                <span key="n" className="te-clip rounded-chip px-1.5 py-0.5 font-semibold text-ink" style={{ backgroundColor: chipBg(personColor(p.id, prefs, order)) }} title={p.name}>
                   {p.name}
-                </span>
-                {now && projectChip(d.projects, now.slot.group_project_id, now.slot.label)}
-                {type && (
-                  <span className="te-clip rounded-chip px-1.5 py-0.5 font-semibold" style={{ backgroundColor: chipBg(type.color ?? WORK_TYPE_GRAY) }} title={type.name}>
+                </span>,
+                now && projectChip(d.projects, now.slot.group_project_id, now.slot.label),
+                type && (
+                  <span key="t" className="te-clip rounded-chip px-1.5 py-0.5 font-semibold" style={{ backgroundColor: chipBg(type.color ?? WORK_TYPE_GRAY) }} title={type.name}>
                     {type.name}
                   </span>
-                )}
-              </>
+                ),
+              ],
+            }}
+            value={
+              now && (
+                <span title={`마지막 기록 ${agoText(ago!)} 전`}>
+                  {/* a narrow widget keeps only the time */}
+                  <span className="te-wide">마지막 기록 </span>
+                  {agoText(ago!)} 전
+                </span>
+              )
             }
-            value={now && `마지막 기록 ${ago! < 60 ? `${ago}분` : `${Math.floor(ago! / 60)}시간 ${ago! % 60}분`} 전`}
           />
         )
       })}
@@ -533,28 +551,28 @@ function WorkLogWidget({ d, today, onChanged }: { d: HomeData; today: string; on
       ) : (
         <ul className="space-y-1.5">
           {rows.map(({ card, days, hours, done }) => (
-            <li key={card.id} data-testid="work-record" data-title={card.description || EMPTY_TASK_LABEL} data-days={days} className="rounded-control bg-white/80 px-3 py-1.5 text-sm">
-              <div className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate font-semibold">{card.description || EMPTY_TASK_LABEL}</span>
-                <b className={cx('shrink-0 text-xs', done ? 'text-muted' : days > 7 && 'text-[#c2410c]')}>{done ? `${days}일 걸림` : `${days}일째`}</b>
-                <button
-                  type="button"
-                  aria-label={`More for ${card.description || EMPTY_TASK_LABEL}`}
-                  title="카드 상세 (Task 이름 고치기)"
-                  className="shrink-0 rounded-control px-1 text-muted hover:bg-black/5"
-                  onClick={() => setOpenKey(cardKey(card))}
-                >
-                  <MoreHorizontal size={14} />
-                </button>
-              </div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted">
-                {projectChip(d.projects, card.group_project_id, card.label)}
-                <span className="rounded-chip bg-black/[0.06] px-1">{KANBAN_LABEL[card.status]}</span>
-                <span className="ml-auto font-mono" data-testid="work-record-hours">
-                  {hours}h
-                </span>
-              </div>
-            </li>
+            <ItemCard
+              key={card.id}
+              data-testid="work-record"
+              data-title={card.description || EMPTY_TASK_LABEL}
+              data-days={days}
+              title={card.description || EMPTY_TASK_LABEL}
+              aside={done ? `${days}일 걸림` : `${days}일째`}
+              asideClass={done ? 'text-muted' : days > 7 ? 'text-[#c2410c]' : undefined}
+              menu={{ label: `More for ${card.description || EMPTY_TASK_LABEL}`, hint: '카드 상세 (Task 이름 고치기)', onClick: () => setOpenKey(cardKey(card)) }}
+              grid={{
+                // Project | Type | 상태 | 시간 (2026-12-04): columns that meet from card to card
+                cols: [col(12, 32), col(6.5, 22), col(5, 18), COL_REST],
+                cells: [
+                  projectChip(d.projects, card.group_project_id, card.label),
+                  typeChip(card),
+                  <span key="s" className="te-clip rounded-chip bg-black/[0.06] px-1">
+                    {KANBAN_LABEL[card.status]}
+                  </span>,
+                ],
+              }}
+              value={<span data-testid="work-record-hours">{hours}h</span>}
+            />
           ))}
         </ul>
       )}
@@ -562,12 +580,15 @@ function WorkLogWidget({ d, today, onChanged }: { d: HomeData; today: string; on
   )
 }
 
-/** 휴가: mine and the people checked in Team → Calendar, from today for two weeks — as item cards (2026-12-02) */
+/**
+ * 휴가: mine and the people checked in Team → Calendar, from today for two weeks — as item cards (2026-12-02).
+ * Admins are not on the team (2026-12-04): their leave is not shown.
+ */
 function LeaveWidget({ d, today }: { d: HomeData; today: string }) {
   const { store } = useStore()
   const user = useUser()
   const { prefs } = useColorPrefs()
-  const ids = [user.id, ...prefs.leaveTeam.filter((id) => id !== user.id)]
+  const ids = [user.id, ...prefs.leaveTeam.filter((id) => id !== user.id)].filter((id) => showsLeave(id === user.id ? user : d.profiles.find((p) => p.id === id)))
   const to = addDays(today, LEAVE_DAYS - 1)
   const q = useAsync(() => store.listTeamLeave(ids, today, to), [store, ids.join(','), today, to])
   // 나-설정 이름 for yourself; everyone in their own colour (as on the Calendar and the Daily Kanban)

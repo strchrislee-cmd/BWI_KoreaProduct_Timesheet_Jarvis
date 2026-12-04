@@ -16,7 +16,7 @@ const report = createReport({
   request:
     '휴가에 표시되는 정보: 1) 날짜 옆에 며칠 떠나는지, 반차는 시간 단위 2) 담당자를 색상 있는 카드처럼 블록으로, 본인은 나-설정이름 3) 사유를 모두에게 4) Parental leave, 옵션에 Gemba walk 추가. 5) Home 글자와 비슷한 높이로 가운데에 현재 날짜와 시간, 작은 버튼으로 호주 멜버른 · 한국 · 미국 노스캐롤라이나 시간 바꾸기. (결정) 이미 적힌 사유도 모두 공개.',
   criteria: [
-    '휴가 줄: 날짜 · 일수(평일만, 하루 8시간 미만은 시간) · 사람 블록(그 사람 색, 나는 "나-이름") · 사유 · 종류.',
+    '휴가 줄: 날짜 · 일수(평일만 → 2026-12-04부터 주말 포함 모든 날, 하루 8시간 미만은 시간) · 사람 블록(그 사람 색, 나는 "나-이름") · 사유 · 종류.',
     'Leave 신청의 종류에 Parental leave · Gemba walk, 사유 칸 안내는 "모두에게 보입니다". Gemba walk로 신청하면 Home에 그대로.',
     'Home 제목 줄 가운데 날짜 · 시간(기본 한국), 멜버른 · 노스캐롤라이나 버튼으로 바뀌고 새로 고쳐도 유지.',
   ],
@@ -26,7 +26,7 @@ const report = createReport({
   const browser = await chromium.launch()
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
   const page = await ctx.newPage()
-  report.env(`Chromium ${browser.version()}`, `1440×900, 가짜 시계(${DAY} 수 10:40, 브라우저 시간대 그대로), 데모 모드(관리자) + 데모 팀원(가상 이름)`)
+  report.env(`Chromium ${browser.version()}`, `1440×900, 가짜 시계(${DAY} 수 10:40, 브라우저 시간대 그대로), 데모 모드(나는 L2) + 데모 팀원(가상 이름)`)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   const state = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORE)
@@ -50,6 +50,8 @@ const report = createReport({
       s.leaves.push({ id: 'lv-me', user_id: 'demo-admin', leave_type: 'annual', start_date: '2026-12-08', end_date: '2027-01-07', hours_per_day: 8, note: '가족 여행' })
       s.leaves.push({ id: 'lv-jia', user_id: jiaId, leave_type: 'half_am', start_date: '2026-12-03', end_date: '2026-12-03', hours_per_day: 4, note: '병원 진료' })
       s.profiles.find((p) => p.id === 'demo-admin').preferences.leaveTeam = [jiaId]
+      // 2026-12-04: an admin's leave is not shown (admins are not on the team), so "me" is L2 here
+      s.profiles.find((p) => p.id === 'demo-admin').role = 'l2'
       localStorage.setItem(key, JSON.stringify(s))
     },
     [STORE, jia.id],
@@ -66,16 +68,16 @@ const report = createReport({
   const chipMe = leaveRow('demo-admin').first().getByTestId('leave-person')
   const chipBg = await chipMe.evaluate((e) => getComputedStyle(e).backgroundColor)
   const c1 = report.check({
-    name: '휴가 줄: 날짜 · 일수(평일, 반차는 시간) · 사람 블록(나-이름) · 사유 · 종류',
+    name: '휴가 줄: 날짜 · 일수(주말 포함, 반차는 시간) · 사람 블록(나-이름) · 사유 · 종류',
     // since 2026-12-02 an item card: reason · D-n / person · kind · dates · length
-    expected: `내 줄 '가족 여행 D-6 나-${me.name} Annual leave 12/08–01/07 · 23일', 서지아 줄 '병원 진료 내일 서지아 Half-day AM 12/03 · 4시간', 사람 블록에 색 있음`,
+    expected: `내 줄 '가족 여행 D-6 나-${me.name} Annual leave 12/08–01/07 · 31일', 서지아 줄 '병원 진료 내일 서지아 Half-day AM 12/03 · 4시간', 사람 블록에 색 있음`,
     actual: `내 줄 '${mine}', 서지아 줄 '${theirs}', 블록 배경 ${chipBg}`,
     how: 'leave-row 글자, leave-length · leave-person · leave-note, 블록 background-color',
     pass:
       mine.startsWith('가족 여행 D-6') &&
       mine.includes(`나-${me.name}`) &&
       mine.includes('Annual leave') &&
-      mine.endsWith('12/08–01/07 · 23일') &&
+      mine.endsWith('12/08–01/07 · 31일') &&
       theirs.startsWith('병원 진료 내일') &&
       theirs.includes('서지아') &&
       theirs.includes('Half-day AM') &&

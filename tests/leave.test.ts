@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { canDeleteLeave, canSetLeaveFor, leaveLength, leaveRange, leaveWhen, upcomingLeave } from '../src/domain/leave'
+import { canDeleteLeave, canSetLeaveFor, leaveLength, leaveRange, leaveWhen, showsLeave, upcomingLeave } from '../src/domain/leave'
 import { NEWS_KIND_LABEL, newsTabOf } from '../src/domain/news'
 import { DEFAULT_LEAVE_HOURS, LEAVE_TARGET } from '../src/domain/aggregate'
 
-describe('휴가 일수 (2026-12-02)', () => {
-  it('whole days count weekdays only', () => {
-    // Tue 12/08 – Thu 01/07: 23 weekdays (31 calendar days)
-    expect(leaveLength({ start_date: '2026-12-08', end_date: '2027-01-07', hours_per_day: 8 })).toEqual({ days: 23, hours: 184, text: '23일' })
-    expect(leaveLength({ start_date: '2026-12-04', end_date: '2026-12-07', hours_per_day: 8 }).text).toBe('2일') // Fri + Mon
+describe('휴가 일수 (2026-12-02; 주말 포함 2026-12-04)', () => {
+  it('whole days count every day, weekends included', () => {
+    // Tue 12/08 – Thu 01/07: 31 days (23 of them weekdays — what it counted before 2026-12-04)
+    expect(leaveLength({ start_date: '2026-12-08', end_date: '2027-01-07', hours_per_day: 8 })).toEqual({ days: 31, hours: 248, text: '31일' })
+    expect(leaveLength({ start_date: '2026-12-04', end_date: '2026-12-07', hours_per_day: 8 }).text).toBe('4일') // Fri, Sat, Sun, Mon
+    expect(leaveLength({ start_date: '2026-12-05', end_date: '2026-12-05', hours_per_day: 8 }).text).toBe('1일') // a Saturday
   })
   it('fewer than 8 hours a day reads in hours (반차)', () => {
     expect(leaveLength({ start_date: '2026-12-02', end_date: '2026-12-02', hours_per_day: 4 }).text).toBe('4시간')
@@ -18,6 +19,14 @@ describe('휴가 일수 (2026-12-02)', () => {
     expect(DEFAULT_LEAVE_HOURS.gemba_walk).toBe(8)
     expect(LEAVE_TARGET.parental).toBe('leave')
     expect(LEAVE_TARGET.gemba_walk).toBe('biz_trip')
+  })
+})
+
+describe('관리자는 휴가에 안 나옴 (2026-12-04)', () => {
+  it('the team is L1 · L2 · L3; an admin is not on it, someone unknown is shown', () => {
+    expect(showsLeave({ role: 'admin' })).toBe(false)
+    expect((['l1', 'l2', 'l3'] as const).every((role) => showsLeave({ role }))).toBe(true)
+    expect(showsLeave(undefined)).toBe(true)
   })
 })
 

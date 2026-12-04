@@ -207,6 +207,8 @@ const report = createReport({
   await report.shot(page, { caption: 'Team → Leave: 팀원 휴가 체크박스, 달력에 서지아의 휴가', marks: [{ target: page.getByTestId('team-shown').first(), n: c5, label: '체크한 팀원' }, { target: page.locator('[data-testid="leave-chip"][data-person="' + jia.id + '"]').first(), n: c5, label: '서지아 휴가' }] })
 
   // ── 4. Home widgets ──
+  // 2026-12-04: an admin's leave is not shown (admins are not on the team), so "me" is L2 from here
+  await patch("s.profiles.find((p) => p.id === 'demo-admin').role = 'l2'")
   await page.goto(BASE + '/')
   await page.getByTestId('home-grid').waitFor()
   await page.getByTestId('work-record').first().waitFor()

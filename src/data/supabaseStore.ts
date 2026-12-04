@@ -601,11 +601,12 @@ export class SupabaseStore implements DataStore {
     must(await this.sb.from('kanban_cards').update({ label: task.label, work_type_id: task.work_type_id, description: task.description, updated_at: new Date().toISOString() }).eq('id', id))
   }
   async taskHasSlots(userId: string, task: KanbanTask) {
-    // cells are saved trimmed (gridModel applyText), as the card's task is
-    let q = this.sb.from('time_slots').select('id').eq('user_id', userId).eq('kind', 'work').eq('description', task.description)
+    // cells are saved trimmed (gridModel applyText), as the card's task is. time_slots has no id column (its key
+    // is user · date · half hour): asking for id failed every time, so drafts were never taken over (fixed 2026-12-04)
+    let q = this.sb.from('time_slots').select('slot_index').eq('user_id', userId).eq('kind', 'work').eq('description', task.description)
     q = task.group_project_id ? q.eq('group_project_id', task.group_project_id) : q.is('group_project_id', null).eq('label', task.label)
     q = task.work_type_id ? q.eq('work_type_id', task.work_type_id) : q.is('work_type_id', null)
-    return must<{ id: string }[]>(await q.limit(1)).length > 0
+    return must<{ slot_index: number }[]>(await q.limit(1)).length > 0
   }
   async listKanbanMoves(userId: string, since: string) {
     const read = async (columns: string) =>

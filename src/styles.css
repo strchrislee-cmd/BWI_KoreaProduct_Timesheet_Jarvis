@@ -242,6 +242,25 @@ body {
     max-width: 100%;
   }
 }
+/* a cell of an item card's invisible grid (2026-12-04, Home): what is wider than its column ends in … */
+.te-cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+.te-cell > * {
+  max-width: 100%;
+}
+/* words only a wide window has room for (e.g. "마지막 기록 ") */
+.te-wide {
+  display: none;
+}
+@container (min-width: 28rem) {
+  .te-wide {
+    display: inline;
+  }
+}
 /* while the layout is being edited the bottom Dock stays out of the way of the save bar */
 body[data-layout-editing] .te-dock-root {
   visibility: hidden;

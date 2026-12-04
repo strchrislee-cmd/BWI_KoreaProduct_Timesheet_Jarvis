@@ -1,6 +1,6 @@
-// How long a leave is (2026-12-02, the Home 휴가 widget): leave counts weekdays only, so whole days are weekdays;
-// a leave of fewer than 8 hours a day (반차 and the like) reads in hours.
-import { addDays, isWeekend } from './time'
+// How long a leave is (2026-12-02, the Home 휴가 widget): every day from the first to the last, weekends included
+// (2026-12-04; it counted weekdays only before); a leave of fewer than 8 hours a day (반차 and the like) reads in hours.
+import { addDays } from './time'
 import type { LeaveRequest, LeaveType, Profile } from './types'
 
 export const LEAVE_LABEL: Record<LeaveType, string> = {
@@ -18,7 +18,7 @@ export const FULL_DAY_HOURS = 8
 
 export function leaveLength(l: Pick<LeaveRequest, 'start_date' | 'end_date' | 'hours_per_day'>): { days: number; hours: number; text: string } {
   let days = 0
-  for (let d = l.start_date, n = 0; d <= l.end_date && n < 800; d = addDays(d, 1), n++) if (!isWeekend(d)) days++
+  for (let d = l.start_date; d <= l.end_date && days < 800; d = addDays(d, 1)) days++
   const hours = Math.round(days * l.hours_per_day * 10) / 10
   return { days, hours, text: l.hours_per_day >= FULL_DAY_HOURS ? `${days}일` : `${hours}시간` }
 }
@@ -57,6 +57,12 @@ export function canSetLeaveFor(me: Pick<Profile, 'id' | 'role' | 'team'>, target
   const team = me.team?.trim()
   return !!team && team === target.team?.trim()
 }
+
+/**
+ * 휴가 (2026-12-04): the team is L1 · L2 · L3; admins provide the service and are not on it, so their leave is not
+ * shown on the Calendar or the Home 휴가 widget (it stays in the database). Someone not in the list is shown.
+ */
+export const showsLeave = (p: Pick<Profile, 'role'> | undefined) => p?.role !== 'admin'
 
 /** what both stores say when the person is not mine to set */
 export const LEAVE_FOR_OTHERS_PROBLEM = '같은 팀(조직도) 사람의 일정만 넣을 수 있습니다.'

@@ -44,7 +44,8 @@ export function Card({
  * The basic list item (2026-12-02, the shape of Home 업무 기록): line 1 the title, a bold note on the right and "…"
  * only when there is something to change; line 2 coloured chips and a small value on the right. `lead` sits on the
  * left (an icon, a checkbox); `to` / `href` / `onOpen` make the whole card a link or a button (then no "…");
- * `children` go below (e.g. what "…" opens, answer buttons).
+ * `children` go below (e.g. what "…" opens, answer buttons). `grid` (2026-12-04, Home): line 2 as invisible columns
+ * (`cols`, see `col`) that meet from card to card; `cells` fill them from the left, `value` takes the last one.
  */
 export function ItemCard({
   title,
@@ -54,6 +55,7 @@ export function ItemCard({
   asideClass,
   menu,
   chips,
+  grid,
   value,
   lead,
   to,
@@ -70,6 +72,7 @@ export function ItemCard({
   asideClass?: string
   menu?: { label: string; hint?: string; onClick: () => void }
   chips?: ReactNode
+  grid?: { cols: string[]; cells: ReactNode[] }
   value?: ReactNode
   lead?: ReactNode
   to?: string
@@ -94,11 +97,26 @@ export function ItemCard({
         {aside != null && aside !== false && <b className={cx('shrink-0 text-xs', asideClass)}>{aside}</b>}
         {menu && (clickable ? <span className="w-[22px] shrink-0" aria-hidden /> : menuButton)}
       </div>
-      {(chips || value != null) && (
-        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
-          {chips}
-          {value != null && <span className="ml-auto font-mono">{value}</span>}
+      {grid ? (
+        <div className="mt-0.5 grid items-center gap-x-1.5 text-[11px] text-muted" style={{ gridTemplateColumns: grid.cols.join(' ') }}>
+          {grid.cells.map((c, i) => (
+            <span key={i} className="te-cell">
+              {c}
+            </span>
+          ))}
+          {value != null && (
+            <span className="te-cell justify-end font-mono" style={{ gridColumnStart: grid.cols.length }}>
+              <span className="truncate">{value}</span>
+            </span>
+          )}
         </div>
+      ) : (
+        (chips || value != null) && (
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+            {chips}
+            {value != null && <span className="ml-auto font-mono">{value}</span>}
+          </div>
+        )
       )}
     </>
   )
@@ -134,6 +152,11 @@ export function ItemCard({
     </li>
   )
 }
+
+/** an ItemCard grid column (2026-12-04): `rem` wide in a wide widget, `share`% of the card in a narrow one */
+export const col = (rem: number, share: number) => `minmax(0,min(${rem}rem,${share}%))`
+/** the last column: what is left */
+export const COL_REST = 'minmax(0,1fr)'
 
 type ButtonVariant = 'primary' | 'outline' | 'ghost' | 'light'
 const VARIANTS: Record<ButtonVariant, string> = {

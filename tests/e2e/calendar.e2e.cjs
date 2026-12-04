@@ -27,7 +27,7 @@ const report = createReport({
   const browser = await chromium.launch()
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
   const page = await ctx.newPage()
-  report.env(`Chromium ${browser.version()}`, `1440×900, 가짜 시계(${DAY} 수 10:40), 데모 모드(관리자) + 데모 팀원(가상 이름)`)
+  report.env(`Chromium ${browser.version()}`, `1440×900, 가짜 시계(${DAY} 수 10:40), 데모 모드(나는 L2) + 데모 팀원(가상 이름)`)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   const state = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORE)
@@ -58,6 +58,8 @@ const report = createReport({
       add('lv-par', 'demo-admin', 'parental', '2027-01-20', '2027-01-20', 8, '')
       add('lv-6th', 'demo-admin', 'annual', '2027-03-02', '2027-03-02', 8, '여섯째')
       s.profiles.find((p) => p.id === 'demo-admin').preferences.leaveTeam = [jiaId]
+      // 2026-12-04: an admin's leave is not shown (admins are not on the team), so "me" is L2 here
+      s.profiles.find((p) => p.id === 'demo-admin').role = 'l2'
       localStorage.setItem(key, JSON.stringify(s))
     },
     [STORE, jia.id],
@@ -102,14 +104,14 @@ const report = createReport({
   const jiaText = text(await jiaCard.innerText())
   const menus = await items.evaluateAll((els) => els.map((e) => (e.querySelector('button[aria-label^="More for"]') ? 'O' : '-')).join(''))
   report.check({
-    name: '카드: 사유 · 진행 중 · …(관리자는 모두 지울 수 있음) / 사람 칩(나-이름) · 종류 칩 · 날짜 · 일수',
-    expected: `첫 카드 '감기 진행 중 나-${me.name} Sick leave 11/30–12/03 · 4일', 서지아 카드 '병원 진료 내일 서지아 Half-day AM 12/03 · 4시간', … 있는 카드 O-O-O-O-O(관리자), 사람 칩에 색`,
+    name: '카드: 사유 · 진행 중 · …(지울 수 있는 내 일정에만) / 사람 칩(나-이름) · 종류 칩 · 날짜 · 일수',
+    expected: `첫 카드 '감기 진행 중 나-${me.name} Sick leave 11/30–12/03 · 4일', 서지아 카드 '병원 진료 내일 서지아 Half-day AM 12/03 · 4시간', … 있는 카드 O---O---O(내 일정만, 나는 L2), 사람 칩에 색`,
     actual: `첫 카드 '${firstText}', 서지아 카드 '${jiaText}', … ${menus.split('').join('-')}, 사람 칩 ${personBg}`,
     how: 'leave-item 글자, button[aria-label^="More for"], leave-person background-color',
     pass:
       firstText === `감기 진행 중 나-${me.name} Sick leave 11/30–12/03 · 4일` &&
       jiaText === '병원 진료 내일 서지아 Half-day AM 12/03 · 4시간' &&
-      menus === 'OOOOO' &&
+      menus === 'O-O-O' &&
       personBg !== 'rgba(0, 0, 0, 0)',
   })
   await page.mouse.move(700, 10)
@@ -147,13 +149,13 @@ const report = createReport({
   const link = page.locator('[data-widget="leave"] a[href^="/team/calendar"]')
   const linkText = (await link.count()) ? text(await link.innerText()) : '(없음)'
   const c5 = report.check({
-    name: 'Home 휴가 위젯도 같은 카드(앞으로 2주), 지울 수 있는 일정에만 …(관리자는 모두), 바로가기는 Calendar',
-    expected: `[병원 진료 내일 서지아 Half-day AM 12/03 · 4시간 / 가족 여행 D-6 나-${me.name} Annual leave 12/08–01/07 · 23일 / 2라인 점검 D-13 서지아 Gemba walk 12/15 · 1일], … O-O-O, 칩 · 날짜 모두 있음, 바로가기 'Calendar'`,
+    name: 'Home 휴가 위젯도 같은 카드(앞으로 2주), 지울 수 있는 일정에만 …(내 일정), 바로가기는 Calendar',
+    expected: `[병원 진료 내일 서지아 Half-day AM 12/03 · 4시간 / 가족 여행 D-6 나-${me.name} Annual leave 12/08–01/07 · 31일 / 2라인 점검 D-13 서지아 Gemba walk 12/15 · 1일], … ---O---, 칩 · 날짜 모두 있음, 바로가기 'Calendar'`,
     actual: `[${homeRows.join(' / ')}], … ${homeMenus.split('').join('-')}, 칩 · 날짜 ${chipsOk}, 바로가기 '${linkText}'`,
     how: 'Home leave-row 글자 · More for 버튼 · leave-person/type/when, 위젯 머리의 Calendar 링크',
     pass:
-      homeRows.join('|') === `병원 진료 내일 서지아 Half-day AM 12/03 · 4시간|가족 여행 D-6 나-${me.name} Annual leave 12/08–01/07 · 23일|2라인 점검 D-13 서지아 Gemba walk 12/15 · 1일` &&
-      homeMenus === 'OOO' &&
+      homeRows.join('|') === `병원 진료 내일 서지아 Half-day AM 12/03 · 4시간|가족 여행 D-6 나-${me.name} Annual leave 12/08–01/07 · 31일|2라인 점검 D-13 서지아 Gemba walk 12/15 · 1일` &&
+      homeMenus === '-O-' &&
       chipsOk &&
       linkText === 'Calendar',
   })

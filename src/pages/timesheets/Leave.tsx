@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Button, Card, ErrorNote, Field, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { DEFAULT_LEAVE_HOURS } from '../../domain/aggregate'
-import { LEAVE_LABEL, canDeleteLeave, canSetLeaveFor, upcomingLeave } from '../../domain/leave'
+import { LEAVE_LABEL, canDeleteLeave, canSetLeaveFor, showsLeave, upcomingLeave } from '../../domain/leave'
 import { orgRows } from '../../domain/org'
 import { WEEKDAY_SHORT, addDays, monthGrid, todayLocal } from '../../domain/time'
 import type { LeaveRequest, LeaveType } from '../../domain/types'
@@ -21,7 +21,8 @@ import { GROUP_TIMESHEET } from '../../lib/features'
  * you check — everyone's leave is open to all (type, dates, hours, and since 0031 its reason). Upcoming: the next
  * five that have not ended, as item cards. Person (2026-12-02, 0032): leave can be put in for anyone of the same Org
  * Chart team (any level; admins: anyone); it applies at once, the card shows who put it in, and the team gets a 새로운
- * 소식. The person, whoever put it in, or an admin may delete it.
+ * 소식. The person, whoever put it in, or an admin may delete it. Admins are not on the team (2026-12-04): not in the
+ * lists, and their leave is not shown.
  */
 export function LeavePage() {
   const tr = useT()
@@ -33,26 +34,28 @@ export function LeavePage() {
   const grid = monthGrid(date)
   const month = date.slice(0, 7)
 
-  // everyone but the person whose leave this is, in Org Chart order
+  // everyone but the person whose leave this is (and the admins), in Org Chart order
   const people = useMemo(() => {
-    const list = orgRows(profiles).filter((r) => r.person.id !== engineer.id)
+    const list = orgRows(profiles).filter((r) => r.person.id !== engineer.id && showsLeave(r.person))
     const top = Math.min(...list.map((r) => r.depth))
     return list.map((r) => ({ ...r, depth: r.depth - top }))
   }, [profiles, engineer.id])
   const shown = prefs.leaveTeam.filter((id) => people.some((r) => r.person.id === id))
   const setShown = (ids: string[]) => void update((p) => ({ ...p, leaveTeam: ids }))
   const nameOf = (id: string) => profiles.find((p) => p.id === id)?.name ?? ''
+  // whose leave is read: the page's person unless an admin, then the checked people
+  const ids = [...(showsLeave(engineer.id === user.id ? user : profiles.find((p) => p.id === engineer.id)) ? [engineer.id] : []), ...shown]
 
-  const q = useAsync(() => store.listTeamLeave([engineer.id, ...shown], grid[0], grid[41]), [store, engineer.id, grid[0], shown.join(',')])
+  const q = useAsync(() => store.listTeamLeave(ids, grid[0], grid[41]), [store, grid[0], ids.join(',')])
   // Upcoming: from today (not the page's date), far enough ahead for the next five
   const today = todayLocal()
-  const ahead = useAsync(() => store.listTeamLeave([engineer.id, ...shown], today, addDays(today, 730)), [store, engineer.id, today, shown.join(',')])
+  const ahead = useAsync(() => store.listTeamLeave(ids, today, addDays(today, 730)), [store, today, ids.join(',')])
   const [form, setForm] = useState({ leave_type: 'annual' as LeaveType, start_date: date, end_date: date, hours_per_day: 8, note: '' })
   const [error, setError] = useState<Error | null>(null)
-  // whose leave the form puts in: me, then the people of my team (everyone for an admin)
-  const settable = useMemo(() => [user, ...orgRows(profiles).map((r) => r.person).filter((p) => p.id !== user.id && canSetLeaveFor(user, p))], [user, profiles])
+  // whose leave the form puts in: me, then the people of my team (everyone for an admin); never an admin
+  const settable = useMemo(() => [user, ...orgRows(profiles).map((r) => r.person).filter((p) => p.id !== user.id && canSetLeaveFor(user, p))].filter(showsLeave), [user, profiles])
   const [whoPick, setWho] = useState('')
-  const who = settable.some((p) => p.id === whoPick) ? whoPick : settable.some((p) => p.id === engineer.id) ? engineer.id : user.id
+  const who = settable.some((p) => p.id === whoPick) ? whoPick : settable.some((p) => p.id === engineer.id) ? engineer.id : (settable[0]?.id ?? user.id)
 
   async function submit() {
     try {
@@ -174,8 +177,8 @@ export function LeavePage() {
             </Button>
             {who !== user.id && <p className="text-xs font-semibold text-primary">{settable.find((p) => p.id === who)?.name}의 일정으로 바로 들어갑니다 · 카드에 '등록: {user.name}' · 팀의 새로운 소식(업무)에 남습니다</p>}
             <p className="text-xs text-muted">
-              Weekdays only.{GROUP_TIMESHEET && <> Fills “00.Timelog--Leave” (company leave / business trip go to their own rows) in the group timesheet.</>} 휴가 종류 · 날짜 · 사유는 모두에게
-              보입니다.
+              일수는 주말 포함 모든 날을 셉니다.{GROUP_TIMESHEET && <> Fills “00.Timelog--Leave” on weekdays (company leave / business trip go to their own rows) in the group timesheet.</>} 휴가 종류 · 날짜 · 사유는
+              모두에게 보입니다. 관리자는 팀이 아니라서 목록 · 달력에 나오지 않습니다.
             </p>
           </div>
         </Card>
