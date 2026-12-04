@@ -122,13 +122,23 @@ function expect(cond, msg) {
   ok('wizard imported 40 slots on 2 days')
   await page.getByRole('button', { name: 'Close' }).first().click()
 
-  // Leave on Wednesday
+  // Leave on Wednesday (2026-12-04: an admin's leave is not shown — admins are not on the team — so "me" is L2 from here)
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('timecrumbs-demo-v1'))
+    s.profiles.find((p) => p.id === 'demo-admin').role = 'l2'
+    localStorage.setItem('timecrumbs-demo-v1', JSON.stringify(s))
+  })
   await page.goto(BASE + '/timesheets/leave?date=2026-11-18')
   await page.getByRole('button', { name: 'Submit' }).click()
   // the day on the calendar (Upcoming lists only what has not ended yet, from today)
   await page.getByTestId('leave-chip').filter({ hasText: 'Annual leave' }).first().waitFor()
   ok('annual leave added on 2026-11-18')
   await shot('06_leave')
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('timecrumbs-demo-v1'))
+    s.profiles.find((p) => p.id === 'demo-admin').role = 'admin'
+    localStorage.setItem('timecrumbs-demo-v1', JSON.stringify(s))
+  })
 
   // Weekly plan
   await page.goto(BASE + '/timesheets/weekly?date=2026-11-16')
