@@ -1271,3 +1271,57 @@ select pg_temp.expect_error($$update org_settings set chip_chars = 4 where id = 
 select pg_temp.expect_error($$update org_settings set chip_chars = 13 where id = 1$$, '… nor above 12');
 update org_settings set chip_chars = 8 where id = 1;
 reset role;
+
+-- ── 카드의 Project · Type 바꾸기 (0035) ─────────────────────────────────────
+-- your own card's task rows and their Daily Log go to another Project · Type; a task of the same name there
+-- takes the moved one in; a new project gives the next Task ID number; the card's merges are undone
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+insert into kanban_cards (id, user_id, group_project_id, work_type_id, description, status)
+  select '00000000-0000-0000-0000-0000000000a7', auth.uid(), gp.id, (select id from work_types where name = '개발-설계변경'), '시험 장비 점검', 'doing' from group_projects gp where gp.system_key = 'general';
+insert into kanban_cards (id, user_id, group_project_id, work_type_id, description, status)
+  select '00000000-0000-0000-0000-0000000000a8', auth.uid(), gp.id, (select id from work_types where name = '개발-선행검토'), '도면 정리', 'wait' from group_projects gp where gp.system_key = 'general';
+insert into kanban_cards (id, user_id, group_project_id, work_type_id, description, status)
+  select '00000000-0000-0000-0000-0000000000a9', auth.uid(), gp.id, (select id from work_types where name = '검증-시제품'), '도면 정리', 'backlog' from group_projects gp where gp.system_key = 'meeting';
+select merge_kanban_cards('00000000-0000-0000-0000-0000000000a8', '00000000-0000-0000-0000-0000000000a7');
+insert into kanban_moves (card_id, user_id, from_status, to_status) values ('00000000-0000-0000-0000-0000000000a8', auth.uid(), 'backlog', 'wait');
+insert into time_slots (user_id, work_date, slot_index, group_project_id, label, work_type_id, description)
+  select auth.uid(), '2026-12-02', i, gp.id, '일반업무', (select id from work_types where name = '개발-설계변경'), case when i = 22 then '다른 일' else '시험 장비 점검' end
+  from group_projects gp, generate_series(20, 22) i where gp.system_key = 'general';
+insert into time_slots (user_id, work_date, slot_index, group_project_id, label, work_type_id, description)
+  select auth.uid(), '2026-12-02', 23, gp.id, '일반업무', (select id from work_types where name = '개발-선행검토'), '도면 정리' from group_projects gp where gp.system_key = 'general';
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000e');
+select pg_temp.expect_error($$select retag_tasks(array['00000000-0000-0000-0000-0000000000a7'::uuid], (select id from group_projects where system_key = 'meeting'), '회의', null)$$, 'you change only your own cards'' Project · Type');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+select pg_temp.expect_error($$select retag_tasks(array['00000000-0000-0000-0000-0000000000a7'::uuid], gen_random_uuid(), 'x', null)$$, 'only to a project that can be picked');
+select retag_tasks(array['00000000-0000-0000-0000-0000000000a7', '00000000-0000-0000-0000-0000000000a8']::uuid[], (select id from group_projects where system_key = 'meeting'), '회의', (select id from work_types where name = '검증-시제품'));
+reset role;
+select pg_temp.check((select group_project_id = (select id from group_projects where system_key = 'meeting') and work_type_id = (select id from work_types where name = '검증-시제품') and label = '' and status = 'doing' from kanban_cards where id = '00000000-0000-0000-0000-0000000000a7'),
+  'the card''s task moves to the new Project · Type (and stays Doing)');
+select pg_temp.check((select project_no from kanban_cards where id = '00000000-0000-0000-0000-0000000000a7') = (select max(project_no) from kanban_cards where group_project_id = (select id from group_projects where system_key = 'meeting')),
+  '… with the next Task ID number of the new project');
+select pg_temp.check(not exists (select 1 from kanban_cards where id = '00000000-0000-0000-0000-0000000000a8')
+  and (select count(*) from kanban_moves where card_id = '00000000-0000-0000-0000-0000000000a9') = 1
+  and (select status from kanban_cards where id = '00000000-0000-0000-0000-0000000000a9') = 'backlog',
+  'a task of the same name there takes the moved one in (its moves go along; not Doing, so its column stays)');
+select pg_temp.check((select count(*) from time_slots where user_id = '00000000-0000-0000-0000-00000000000c' and work_date = '2026-12-02' and group_project_id = (select id from group_projects where system_key = 'meeting') and work_type_id = (select id from work_types where name = '검증-시제품') and label = '회의') = 3,
+  'the Daily Log half hours of those tasks move too (with the new project''s label)');
+select pg_temp.check((select description from time_slots where user_id = '00000000-0000-0000-0000-00000000000c' and work_date = '2026-12-02' and slot_index = 22 and group_project_id = (select id from group_projects where system_key = 'general')) = '다른 일',
+  '… another Task of the old Project · Type stays where it was');
+select pg_temp.check((select undone_at is not null from kanban_merges where user_id = '00000000-0000-0000-0000-00000000000c' and group_project_id = (select id from group_projects where system_key = 'general') and from_type = (select id from work_types where name = '개발-선행검토')),
+  'the merge the moved card was in is undone');
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+select retag_tasks(array['00000000-0000-0000-0000-0000000000a7']::uuid[], (select id from group_projects where system_key = 'meeting'), '회의', (select id from work_types where name = '검증-시제품'));
+select pg_temp.check((select count(*) from kanban_cards where id in ('00000000-0000-0000-0000-0000000000a7', '00000000-0000-0000-0000-0000000000a9')) = 2, 'moving to where it already is changes nothing');
+reset role;
+set role anon;
+select pg_temp.login('');
+select set_config('request.jwt.claims', '{"role":"anon"}', false);
+select pg_temp.expect_error($$select retag_tasks(array['00000000-0000-0000-0000-0000000000a7']::uuid[], '00000000-0000-0000-0000-000000000000', 'x', null)$$, 'anon cannot change cards');
+select set_config('request.jwt.claims', '', false);
+reset role;
