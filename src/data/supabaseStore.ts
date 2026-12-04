@@ -34,7 +34,7 @@ import { idCodeProblem } from '../domain/taskIds'
 import type { ProjectDeletion, ProjectScope, ShareRequest } from '../domain/projectScope'
 import { QUICK_NOTE_MAX, quickLinkProblem, type QuickLink, type QuickLinkNote } from '../domain/quickLinks'
 import type { CardMerge } from '../domain/cardMerges'
-import { postProblem, type BoardComment, type BoardPost, type BoardTag } from '../domain/board'
+import { postProblem, type BoardComment, type BoardPost, type BoardPostEdit, type BoardTag } from '../domain/board'
 import { currentPushEndpoint } from '../lib/push'
 
 type Result<T> = { data: T | null; error: { message: string } | null }
@@ -53,6 +53,7 @@ const NEEDS_0021 = '퀵링크는 DB 변경 0021을 실행한 뒤에 쓸 수 있�
 const NEEDS_0022 = '서버 알림은 DB 변경 0022를 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0025 = '카드 합치기는 DB 변경 0025를 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0027 = '게시판은 DB 변경 0027을 실행한 뒤에 쓸 수 있습니다.'
+const NEEDS_0033 = '글 수정은 DB 변경 0033(온보딩안내서)을 실행한 뒤에 할 수 있습니다.'
 const NEEDS_0028 = '게시판 사진은 DB 변경 0028(사진 저장소)을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0029 = '팀 링크로 전환 · 새로운 소식은 DB 변경 0029를 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0030 = '카드 삭제는 DB 변경 0030을 실행한 뒤에 쓸 수 있습니다.'
@@ -514,15 +515,25 @@ export class SupabaseStore implements DataStore {
     if (missingTable(res, 'board_posts')) return []
     return must(res).map(({ board_comments, ...p }) => ({ ...p, comment_count: board_comments?.[0]?.count ?? 0 }))
   }
-  async saveBoardPost(post: { id?: string; title: string; body: unknown; body_text: string; tags: BoardTag[] }) {
+  async saveBoardPost(post: { id?: string; title: string; body: unknown; body_text: string; tags: BoardTag[]; note?: string }) {
     const problem = postProblem({ title: post.title, tags: post.tags, text: post.body_text })
     if (problem) throw new Error(problem)
     const row = { title: post.title.trim(), body: post.body, body_text: post.body_text, tags: post.tags }
-    const res = post.id
-      ? await this.sb.from('board_posts').update(row).eq('id', post.id).select('id').single()
-      : await this.sb.from('board_posts').insert(row).select('id').single()
+    if (post.id) {
+      // an edit, with its 수정 내용 for the history of 온보딩안내서 posts (0033)
+      const res = await this.sb.rpc('update_board_post', { p_id: post.id, p_title: row.title, p_body: row.body, p_body_text: row.body_text, p_tags: row.tags, p_note: post.note ?? '' })
+      if (missingFn(res, 'update_board_post')) throw new Error(NEEDS_0033)
+      must(res)
+      return post.id
+    }
+    const res = await this.sb.from('board_posts').insert(row).select('id').single()
     if (missingTable(res, 'board_posts')) throw new Error(NEEDS_0027)
     return must<{ id: string }>(res).id
+  }
+  async listBoardPostEdits(postId: string) {
+    const res = await this.sb.from('board_post_edits').select('*').eq('post_id', postId).order('edited_at', { ascending: false })
+    if (missingTable(res, 'board_post_edits')) return []
+    return must<BoardPostEdit[]>(res)
   }
   async deleteBoardPost(id: string) {
     must(await this.sb.from('board_posts').delete().eq('id', id))

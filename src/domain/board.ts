@@ -5,9 +5,11 @@
 // tests/board.test.ts.
 import type { Role } from './types'
 
-export const BOARD_TAGS = ['공지사항', '업데이트 히스토리', '일반'] as const
+export const BOARD_TAGS = ['공지사항', '온보딩안내서', '업데이트 히스토리', '일반'] as const
 export type BoardTag = (typeof BOARD_TAGS)[number]
 export const NOTICE_TAG: BoardTag = '공지사항'
+/** (0033) everyone edits these posts, and each edit is kept */
+export const ONBOARDING_TAG: BoardTag = '온보딩안내서'
 
 export interface BoardPost {
   id: string
@@ -30,6 +32,16 @@ export interface BoardComment {
   created_at: string
 }
 
+/** (0033) one edit of an 온보딩안내서 post: when, who, what changed (제목 · 본문 · 태그), 수정 내용 */
+export interface BoardPostEdit {
+  id: string
+  post_id: string
+  editor_id: string | null
+  edited_at: string
+  changed: string[]
+  note: string
+}
+
 export interface DocNode {
   type: string
   attrs?: Record<string, unknown>
@@ -41,6 +53,7 @@ export interface DocNode {
 export const TITLE_MAX = 200
 export const BODY_TEXT_MAX = 20000
 export const COMMENT_MAX = 2000
+export const EDIT_NOTE_MAX = 500
 
 /** font sizes the editor offers (기본 = none) */
 export const FONT_SIZES = [
@@ -180,6 +193,22 @@ export const sortPosts = <T extends Pick<BoardPost, 'pinned' | 'created_at'>>(po
 /** a post I have not opened (my own posts never count) */
 export const isUnread = (p: Pick<BoardPost, 'id' | 'author_id'>, read: Set<string>, me: string) => p.author_id !== me && !read.has(p.id)
 
-export const canEditPost = (p: Pick<BoardPost, 'author_id'>, me: { id: string; role: Role }) => p.author_id === me.id || me.role === 'admin'
+/** delete: my own post, any as admin */
+export const canDeletePost = (p: Pick<BoardPost, 'author_id'>, me: { id: string; role: Role }) => p.author_id === me.id || me.role === 'admin'
+/** edit: what I may delete, and anyone's 온보딩안내서 post (0033) */
+export const canEditPost = (p: Pick<BoardPost, 'author_id' | 'tags'>, me: { id: string; role: Role }) => canDeletePost(p, me) || p.tags.includes(ONBOARDING_TAG)
+/** someone else's 온보딩안내서 post stays one when I edit it */
+export const keepsOnboardingTag = (p: Pick<BoardPost, 'author_id' | 'tags'>, me: { id: string; role: Role }) => p.tags.includes(ONBOARDING_TAG) && !canDeletePost(p, me)
+/** an edit that is kept: the post is, or becomes, an 온보딩안내서 post */
+export const keepsEditHistory = (before: readonly string[], after: readonly string[]) => before.includes(ONBOARDING_TAG) || after.includes(ONBOARDING_TAG)
+type Editable = { title: string; body: unknown; body_text: string; tags: readonly string[] }
+/** what an edit changes, as the history says it: 제목 · 본문 · 태그 */
+export function editChanges(before: Editable, after: Editable): string[] {
+  const out: string[] = []
+  if (before.title.trim() !== after.title.trim()) out.push('제목')
+  if (before.body_text !== after.body_text || JSON.stringify(before.body) !== JSON.stringify(after.body)) out.push('본문')
+  if (before.tags.join('\n') !== after.tags.join('\n')) out.push('태그')
+  return out
+}
 export const canPin = (me: { role: Role }) => me.role === 'admin' || me.role === 'l3'
 export const canDeleteComment = (c: Pick<BoardComment, 'author_id'>, me: { id: string; role: Role }) => c.author_id === me.id || me.role === 'admin'

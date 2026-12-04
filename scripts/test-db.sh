@@ -64,6 +64,7 @@ psql -h "$WORK" -p "$PORT" -U postgres -d postgres -X -q -v ON_ERROR_STOP=1 \
   -f supabase/migrations/0030_card_delete.sql \
   -f supabase/migrations/0031_leave_types_note.sql \
   -f supabase/migrations/0032_team_leave_set.sql \
+  -f supabase/migrations/0033_board_onboarding.sql \
   -f tests/db/helpers.sql \
   -f "$WORK/name_keys.sql" \
   -f tests/db/rls.sql -o /dev/null 2>&1 | sed -e 's/^psql:[^ ]* NOTICE:  /  /'

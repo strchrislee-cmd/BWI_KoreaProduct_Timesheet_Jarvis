@@ -7,11 +7,16 @@ import { PageTitle } from '../../components/Shell'
 import { useStore, useUser } from '../../data/StoreContext'
 import {
   BOARD_TAGS,
+  EDIT_NOTE_MAX,
+  ONBOARDING_TAG,
   canDeleteComment,
+  canDeletePost,
   canEditPost,
   canPin,
   docText,
   isUnread,
+  keepsEditHistory,
+  keepsOnboardingTag,
   postProblem,
   sanitizeDoc,
   sortPosts,
@@ -24,6 +29,7 @@ import { RichEditor, RichView, useEditableDoc } from './RichEditor'
 
 const TAG_STYLE: Record<BoardTag, string> = {
   공지사항: 'bg-[#FDE2E1] text-[#9A1B14]',
+  온보딩안내서: 'bg-[#DDF3E4] text-[#1E6B3A]',
   '업데이트 히스토리': 'bg-[#DCEBFB] text-[#134E8A]',
   일반: 'bg-black/[0.06] text-ink',
 }
@@ -39,7 +45,7 @@ function useBoard() {
   return { q, posts, read: new Set(reads), nameOf: (id: string) => people.find((p) => p.id === id)?.name ?? '(알 수 없음)' }
 }
 
-/** 게시판: tabs by tag (전체 · 공지사항 · 업데이트 히스토리 · 일반), pinned first, unread marked N */
+/** 게시판: tabs by tag (전체 · 공지사항 · 온보딩안내서 · 업데이트 히스토리 · 일반), pinned first, unread marked N */
 export function BoardList() {
   const user = useUser()
   const [params, setParams] = useSearchParams()
@@ -125,7 +131,7 @@ export function BoardList() {
   )
 }
 
-/** one post: body, pin / edit / delete, comments; opening it marks it read */
+/** one post: body, pin / edit / delete, 수정 이력 (온보딩안내서), comments; opening it marks it read */
 export function BoardPostPage() {
   const { id = '' } = useParams()
   const { store } = useStore()
@@ -133,6 +139,7 @@ export function BoardPostPage() {
   const navigate = useNavigate()
   const { q, posts, read, nameOf } = useBoard()
   const comments = useAsync(() => store.listBoardComments(id), [store, id])
+  const edits = useAsync(() => store.listBoardPostEdits(id), [store, id])
   const [comment, setComment] = useState('')
   const [error, setError] = useState<Error | null>(null)
   const [confirm, setConfirm] = useState(false)
@@ -182,20 +189,51 @@ export function BoardPostPage() {
               </Button>
             )}
             {canEditPost(post, user) && (
-              <>
-                <Link to={`/board/${post.id}/edit`} className="rounded-control border border-black/15 px-2.5 py-1 text-xs font-semibold">
-                  수정
-                </Link>
-                <Button variant="outline" className="!px-2.5 !py-1 text-xs text-[#9a3a0e]" onClick={() => setConfirm(true)}>
-                  <Trash2 size={13} /> 삭제
-                </Button>
-              </>
+              <Link to={`/board/${post.id}/edit`} className="rounded-control border border-black/15 px-2.5 py-1 text-xs font-semibold">
+                수정
+              </Link>
+            )}
+            {canDeletePost(post, user) && (
+              <Button variant="outline" className="!px-2.5 !py-1 text-xs text-[#9a3a0e]" onClick={() => setConfirm(true)}>
+                <Trash2 size={13} /> 삭제
+              </Button>
             )}
           </span>
         </div>
         <ErrorNote error={error} />
         <RichView doc={post.body} />
       </Card>
+      {(post.tags.includes(ONBOARDING_TAG) || !!edits.data?.length) && (
+        // 온보딩안내서 (0033): everyone edits it; each edit — when, who, what changed, 수정 내용 — newest first
+        <Card title={`수정 이력 ${edits.data?.length ?? ''}`}>
+          {edits.data && !edits.data.length ? (
+            <p className="text-sm text-muted">아직 수정한 사람이 없습니다. 누구나 수정할 수 있고, 수정하면 날짜 · 수정자 · 수정 내용이 여기에 남습니다.</p>
+          ) : (
+            <ul className="space-y-1.5" aria-label="수정 이력">
+              {(edits.data ?? []).map((e) => (
+                <ItemCard
+                  key={e.id}
+                  data-testid="post-edit"
+                  title={e.note || '(수정 내용 없음)'}
+                  titleHint={e.note}
+                  titleClass={e.note ? 'font-medium' : 'font-medium text-muted'}
+                  chips={
+                    <>
+                      <span className="te-clip rounded-chip bg-black/5 px-1.5 py-0.5 font-semibold text-ink">{e.editor_id ? nameOf(e.editor_id) : '(알 수 없음)'}</span>
+                      {e.changed.map((c) => (
+                        <span key={c} className="rounded-chip bg-[#DDF3E4] px-1.5 py-0.5 font-semibold text-[#1E6B3A]">
+                          {c}
+                        </span>
+                      ))}
+                    </>
+                  }
+                  value={when(e.edited_at)}
+                />
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
       <Card title={`댓글 ${comments.data?.length ?? ''}`}>
         <ul className="mb-3 space-y-2" aria-label="댓글">
           {(comments.data ?? []).map((c) => (
@@ -273,9 +311,13 @@ function BoardForm({ post, startTag }: { post?: BoardPost; startTag: BoardTag })
   const [title, setTitle] = useState(post?.title ?? '')
   const [tags, setTags] = useState<BoardTag[]>(post?.tags ?? [startTag])
   const [editor, setEditor] = useState<Editor | null>(null)
+  const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  if (post && !canEditPost(post, user)) return <Card>내 글(관리자는 모든 글)만 고칠 수 있습니다.</Card>
+  if (post && !canEditPost(post, user)) return <Card>내 글(관리자는 모든 글, 온보딩안내서는 누구나)만 고칠 수 있습니다.</Card>
+  // someone else's 온보딩안내서 post stays one; editing one (or turning a post into one) keeps a 수정 이력
+  const tagLocked = (t: BoardTag) => !!post && t === ONBOARDING_TAG && keepsOnboardingTag(post, user)
+  const logged = !!post && keepsEditHistory(post.tags, tags)
   async function save() {
     if (!editor) return
     const body = sanitizeDoc(editor.getJSON())
@@ -284,7 +326,7 @@ function BoardForm({ post, startTag }: { post?: BoardPost; startTag: BoardTag })
     if (problem) return setError(problem)
     setBusy(true)
     try {
-      const saved = await store.saveBoardPost({ id: post?.id, title, body, body_text, tags })
+      const saved = await store.saveBoardPost({ id: post?.id, title, body, body_text, tags, note: logged ? note : undefined })
       boardChanged()
       navigate(`/board/${saved}`)
     } catch (e) {
@@ -301,12 +343,18 @@ function BoardForm({ post, startTag }: { post?: BoardPost; startTag: BoardTag })
           <div role="group" aria-label="태그" className="flex flex-wrap items-center gap-3 text-sm">
             <span className="text-xs font-semibold text-muted">태그</span>
             {BOARD_TAGS.map((t) => (
-              <label key={t} className="inline-flex items-center gap-1">
-                <input type="checkbox" checked={tags.includes(t)} onChange={(e) => setTags((x) => (e.target.checked ? [...x, t] : x.filter((y) => y !== t)))} />
+              <label key={t} className="inline-flex items-center gap-1" title={tagLocked(t) ? '다른 사람의 온보딩안내서 글은 이 태그를 뺄 수 없습니다' : undefined}>
+                <input type="checkbox" checked={tags.includes(t)} disabled={tagLocked(t)} onChange={(e) => setTags((x) => (e.target.checked ? [...x, t] : x.filter((y) => y !== t)))} />
                 <TagChip tag={t} />
               </label>
             ))}
           </div>
+          {logged && (
+            <label className="block text-sm">
+              <span className="mb-1 block text-xs font-semibold text-muted">수정 내용 (선택) · 날짜 · 수정자와 함께 수정 이력에 남습니다</span>
+              <input aria-label="수정 내용" className="field w-full" maxLength={EDIT_NOTE_MAX} placeholder="예: 노트북 받는 곳 추가" value={note} onChange={(e) => setNote(e.target.value)} />
+            </label>
+          )}
           {initial ? <RichEditor initial={initial} onReady={setEditor} /> : <Loading />}
           {error && (
             <p role="alert" className="text-sm text-[#9a3a0e]">

@@ -28,7 +28,7 @@ import type { ProjectDeletion, ProjectScope, ShareRequest } from '../domain/proj
 import type { QuickLink, QuickLinkNote } from '../domain/quickLinks'
 import type { TeamNews } from '../domain/news'
 import type { CardMerge } from '../domain/cardMerges'
-import type { BoardComment, BoardPost, BoardTag } from '../domain/board'
+import type { BoardComment, BoardPost, BoardPostEdit, BoardTag } from '../domain/board'
 
 /**
  * Everything the UI needs from persistence. Two implementations:
@@ -207,8 +207,10 @@ export interface DataStore {
   undoKanbanMerge(id: string): Promise<void>
   // 게시판 (0027 · 0028)
   listBoardPosts(): Promise<BoardPost[]>
-  /** new (no id) or my own / any as admin; returns the post id */
-  saveBoardPost(post: { id?: string; title: string; body: unknown; body_text: string; tags: BoardTag[] }): Promise<string>
+  /** new (no id) or my own / any as admin / anyone's 온보딩안내서 (0033, `note` = 수정 내용 kept with the edit); returns the post id */
+  saveBoardPost(post: { id?: string; title: string; body: unknown; body_text: string; tags: BoardTag[]; note?: string }): Promise<string>
+  /** (0033) the edits of an 온보딩안내서 post, newest first */
+  listBoardPostEdits(postId: string): Promise<BoardPostEdit[]>
   deleteBoardPost(id: string): Promise<void>
   /** admins and L3s */
   setBoardPin(id: string, pinned: boolean): Promise<void>
@@ -281,6 +283,7 @@ export const BACKUP_TABLES = [
   'board_posts',
   'board_comments',
   'board_reads',
+  'board_post_edits',
   'team_news',
   'team_news_reads',
 ] as const

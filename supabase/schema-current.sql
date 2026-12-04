@@ -359,6 +359,32 @@ end $$;
 
 
 --
+-- Name: board_posts_edit_log(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.board_posts_edit_log() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  what text[] := '{}';
+begin
+  if not ('온보딩안내서' = any (old.tags) or '온보딩안내서' = any (new.tags)) then
+    return new;
+  end if;
+  if new.title is distinct from old.title then what := what || '제목'::text; end if;
+  if new.body is distinct from old.body or new.body_text is distinct from old.body_text then what := what || '본문'::text; end if;
+  if new.tags is distinct from old.tags then what := what || '태그'::text; end if;
+  if cardinality(what) = 0 then
+    return new;
+  end if;
+  insert into public.board_post_edits (post_id, editor_id, changed, note)
+  values (new.id, auth.uid(), what, left(btrim(coalesce(current_setting('board.edit_note', true), '')), 500));
+  return new;
+end $$;
+
+
+--
 -- Name: board_posts_keep(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1672,6 +1698,24 @@ end $$;
 
 
 --
+-- Name: update_board_post(uuid, text, jsonb, text, text[], text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.update_board_post(p_id uuid, p_title text, p_body jsonb, p_body_text text, p_tags text[], p_note text DEFAULT ''::text) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+begin
+  perform set_config('board.edit_note', coalesce(p_note, ''), true);
+  update public.board_posts set title = btrim(p_title), body = p_body, body_text = p_body_text, tags = p_tags where id = p_id;
+  if not found then
+    raise exception '내 글(관리자는 모든 글, 온보딩안내서는 누구나)만 고칠 수 있습니다' using errcode = '42501';
+  end if;
+  perform set_config('board.edit_note', '', true);
+end $$;
+
+
+--
 -- Name: visible_user_ids(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1834,6 +1878,21 @@ CREATE TABLE public.board_comments (
 
 
 --
+-- Name: board_post_edits; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.board_post_edits (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    post_id uuid NOT NULL,
+    editor_id uuid,
+    edited_at timestamp with time zone DEFAULT now() NOT NULL,
+    changed text[] DEFAULT '{}'::text[] NOT NULL,
+    note text DEFAULT ''::text NOT NULL,
+    CONSTRAINT board_post_edits_note_check CHECK ((char_length(note) <= 500))
+);
+
+
+--
 -- Name: board_posts; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1848,7 +1907,7 @@ CREATE TABLE public.board_posts (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT board_posts_body_text_check CHECK ((char_length(body_text) <= 20000)),
-    CONSTRAINT board_posts_tags_check CHECK ((((cardinality(tags) >= 1) AND (cardinality(tags) <= 3)) AND (tags <@ ARRAY['공지사항'::text, '업데이트 히스토리'::text, '일반'::text]))),
+    CONSTRAINT board_posts_tags_check CHECK ((((cardinality(tags) >= 1) AND (cardinality(tags) <= 3)) AND (tags <@ ARRAY['공지사항'::text, '온보딩안내서'::text, '업데이트 히스토리'::text, '일반'::text]))),
     CONSTRAINT board_posts_title_check CHECK (((char_length(btrim(title)) >= 1) AND (char_length(btrim(title)) <= 200)))
 );
 
@@ -2425,6 +2484,14 @@ ALTER TABLE ONLY public.board_comments
 
 
 --
+-- Name: board_post_edits board_post_edits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.board_post_edits
+    ADD CONSTRAINT board_post_edits_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: board_posts board_posts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2725,6 +2792,13 @@ CREATE INDEX board_comments_post ON public.board_comments USING btree (post_id, 
 
 
 --
+-- Name: board_post_edits_post; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX board_post_edits_post ON public.board_post_edits USING btree (post_id, edited_at DESC);
+
+
+--
 -- Name: board_posts_created; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2967,6 +3041,13 @@ CREATE UNIQUE INDEX work_types_name_key ON public.work_types USING btree (name_k
 
 
 --
+-- Name: board_posts board_posts_edit_log; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER board_posts_edit_log AFTER UPDATE ON public.board_posts FOR EACH ROW EXECUTE FUNCTION public.board_posts_edit_log();
+
+
+--
 -- Name: board_posts board_posts_keep; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -3161,6 +3242,22 @@ ALTER TABLE ONLY public.board_comments
 
 ALTER TABLE ONLY public.board_comments
     ADD CONSTRAINT board_comments_post_id_fkey FOREIGN KEY (post_id) REFERENCES public.board_posts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: board_post_edits board_post_edits_editor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.board_post_edits
+    ADD CONSTRAINT board_post_edits_editor_id_fkey FOREIGN KEY (editor_id) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: board_post_edits board_post_edits_post_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.board_post_edits
+    ADD CONSTRAINT board_post_edits_post_id_fkey FOREIGN KEY (post_id) REFERENCES public.board_posts(id) ON DELETE CASCADE;
 
 
 --
@@ -3735,6 +3832,19 @@ CREATE POLICY board_comments_select ON public.board_comments FOR SELECT TO authe
 
 
 --
+-- Name: board_post_edits; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.board_post_edits ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: board_post_edits board_post_edits_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY board_post_edits_select ON public.board_post_edits FOR SELECT TO authenticated USING (true);
+
+
+--
 -- Name: board_posts; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3765,7 +3875,7 @@ CREATE POLICY board_posts_select ON public.board_posts FOR SELECT TO authenticat
 -- Name: board_posts board_posts_update; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY board_posts_update ON public.board_posts FOR UPDATE TO authenticated USING (((author_id = auth.uid()) OR public.is_admin())) WITH CHECK (((author_id = auth.uid()) OR public.is_admin()));
+CREATE POLICY board_posts_update ON public.board_posts FOR UPDATE TO authenticated USING (((author_id = auth.uid()) OR public.is_admin() OR ('온보딩안내서'::text = ANY (tags)))) WITH CHECK (((author_id = auth.uid()) OR public.is_admin() OR ('온보딩안내서'::text = ANY (tags))));
 
 
 --
@@ -4362,6 +4472,14 @@ GRANT ALL ON FUNCTION public.apply_master_import(p_file_name text, p_source text
 
 
 --
+-- Name: FUNCTION board_posts_edit_log(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.board_posts_edit_log() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.board_posts_edit_log() TO service_role;
+
+
+--
 -- Name: FUNCTION board_posts_keep(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -4882,6 +5000,15 @@ GRANT ALL ON FUNCTION public.unique_id_code(p_base text, p_except uuid) TO servi
 
 
 --
+-- Name: FUNCTION update_board_post(p_id uuid, p_title text, p_body jsonb, p_body_text text, p_tags text[], p_note text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.update_board_post(p_id uuid, p_title text, p_body jsonb, p_body_text text, p_tags text[], p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.update_board_post(p_id uuid, p_title text, p_body jsonb, p_body_text text, p_tags text[], p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.update_board_post(p_id uuid, p_title text, p_body jsonb, p_body_text text, p_tags text[], p_note text) TO service_role;
+
+
+--
 -- Name: FUNCTION visible_user_ids(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -4928,6 +5055,14 @@ GRANT SELECT,USAGE ON SEQUENCE public.ai_usage_id_seq TO service_role;
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.board_comments TO authenticated;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.board_comments TO service_role;
+
+
+--
+-- Name: TABLE board_post_edits; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.board_post_edits TO service_role;
+GRANT SELECT ON TABLE public.board_post_edits TO authenticated;
 
 
 --

@@ -14,7 +14,7 @@ const report = createReport({
   request:
     '게시판 기능 신설 — 우선 공지사항 같은 게시판. 글을 적고 사진 첨부, 글자 크기 · 굵기 · 이탤릭 · 색상, 하이퍼링크. 사진은 편집 없이 PC에서 Ctrl+C → Ctrl+V로. (결정) 누구나 작성, 공지사항 태그와 태그별 보기, 업데이트 히스토리 탭, 사진은 Supabase Storage, 새 메뉴 "게시판", 상단 고정 · 안 읽은 글 표시 · Home 최근 공지 위젯 · 댓글.',
   criteria: [
-    '메뉴(Dock)에 게시판, 안 읽은 글 수 배지. 위쪽 탭 전체 · 공지사항 · 업데이트 히스토리 · 일반으로 태그별 보기.',
+    '메뉴(Dock)에 게시판, 안 읽은 글 수 배지. 위쪽 탭 전체 · 공지사항 · 온보딩안내서(2026-12-04) · 업데이트 히스토리 · 일반으로 태그별 보기.',
     '글쓰기: 제목 · 태그 · 본문. 서식 도구로 글자 크기 · 굵게 · 기울임 · 글자 색 · 링크, 본문에 Ctrl+V로 사진.',
     '저장한 글에 서식 · 링크(새 탭) · 사진이 그대로. 내 글은 안 읽음으로 치지 않음.',
     '다른 사람 글은 N과 배지, 열면 읽음. admin · L3는 상단 고정(목록 맨 위), L1은 고정 버튼 없음 · 남의 글 수정 없음.',
@@ -41,7 +41,7 @@ const report = createReport({
   await page.getByRole('link', { name: /게시판/ }).first().click()
   await page.getByText('아직 글이 없습니다.').waitFor()
   const tabs = (await page.getByRole('tablist', { name: '태그' }).getByRole('tab').allInnerTexts()).map((t) => t.trim())
-  report.check({ name: '메뉴에 게시판, 탭 전체 · 공지사항 · 업데이트 히스토리 · 일반', expected: '전체 / 공지사항 / 업데이트 히스토리 / 일반', actual: tabs.join(' / '), how: 'Dock 링크 → /board, tablist', pass: tabs.join('/') === '전체/공지사항/업데이트 히스토리/일반' })
+  report.check({ name: '메뉴에 게시판, 탭 전체 · 공지사항 · 온보딩안내서 · 업데이트 히스토리 · 일반', expected: '전체 / 공지사항 / 온보딩안내서 / 업데이트 히스토리 / 일반', actual: tabs.join(' / '), how: 'Dock 링크 → /board, tablist', pass: tabs.join('/') === '전체/공지사항/온보딩안내서/업데이트 히스토리/일반' })
 
   // ── 2. write a 공지사항 post with formatting, a link and a pasted picture ──
   await page.getByRole('link', { name: '글쓰기' }).click()
@@ -49,7 +49,7 @@ const report = createReport({
   await page.getByLabel('제목').fill('12월 안전 교육 안내')
   const tagGroup = page.getByRole('group', { name: '태그' })
   await tagGroup.getByRole('checkbox').nth(0).check() // 공지사항
-  await tagGroup.getByRole('checkbox').nth(2).uncheck() // 일반
+  await tagGroup.getByRole('checkbox').nth(3).uncheck() // 일반
   await editor().click()
   await page.keyboard.type('이번 달 안전 교육은 ')
   await page.getByRole('button', { name: '굵게' }).click()

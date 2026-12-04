@@ -40,7 +40,7 @@ import {
 } from '../domain/projectScope'
 import { QUICK_NOTE_MAX, canDeleteQuickNote, canEditQuickLink, quickLinkProblem, type QuickLink, type QuickLinkNote } from '../domain/quickLinks'
 import { mergedInto, type CardMerge } from '../domain/cardMerges'
-import { NOTICE_TAG, canEditPost, canPin, canDeleteComment, postProblem, type BoardComment, type BoardPost, type BoardTag } from '../domain/board'
+import { EDIT_NOTE_MAX, NOTICE_TAG, ONBOARDING_TAG, canDeletePost, canEditPost, canPin, canDeleteComment, editChanges, keepsEditHistory, keepsOnboardingTag, postProblem, type BoardComment, type BoardPost, type BoardPostEdit, type BoardTag } from '../domain/board'
 import type { NewsKind, TeamNews } from '../domain/news'
 import { LEAVE_FOR_OTHERS_PROBLEM, LEAVE_LABEL, canDeleteLeave, canSetLeaveFor, leaveRange } from '../domain/leave'
 
@@ -71,6 +71,7 @@ interface DemoState {
   boardPosts: Omit<BoardPost, 'comment_count'>[]
   boardComments: BoardComment[]
   boardReads: { user_id: string; post_id: string }[]
+  boardPostEdits: BoardPostEdit[]
   boardImages: Record<string, string>
   /** 새로운 소식 (0029): what the database triggers would write, and the demo user's reads */
   teamNews: TeamNews[]
@@ -159,6 +160,7 @@ function seed(): DemoState {
     boardPosts: [],
     boardComments: [],
     boardReads: [],
+    boardPostEdits: [],
     boardImages: {},
     teamNews: [],
     newsReads: [],
@@ -225,6 +227,7 @@ export class LocalStore implements DataStore {
         boardPosts: saved.boardPosts ?? [],
         boardComments: saved.boardComments ?? [],
         boardReads: saved.boardReads ?? [],
+        boardPostEdits: saved.boardPostEdits ?? [],
         boardImages: saved.boardImages ?? {},
         teamNews: saved.teamNews ?? [],
         newsReads: saved.newsReads ?? [],
@@ -1066,15 +1069,20 @@ export class LocalStore implements DataStore {
   async listBoardPosts() {
     return this.state.boardPosts.map((p) => ({ ...p, comment_count: this.state.boardComments.filter((c) => c.post_id === p.id).length }))
   }
-  async saveBoardPost(post: { id?: string; title: string; body: unknown; body_text: string; tags: BoardTag[] }) {
+  async saveBoardPost(post: { id?: string; title: string; body: unknown; body_text: string; tags: BoardTag[]; note?: string }) {
     const problem = postProblem({ title: post.title, tags: post.tags, text: post.body_text })
     if (problem) throw new Error(problem)
     const now = new Date().toISOString()
     const fields = { title: post.title.trim(), body: post.body, body_text: post.body_text, tags: post.tags }
     if (post.id) {
       const p = this.state.boardPosts.find((x) => x.id === post.id)
-      if (!p || !canEditPost(p, this.me())) throw new Error('내 글(관리자는 모든 글)만 고칠 수 있습니다')
-      this.mutate((s) => Object.assign(s.boardPosts.find((x) => x.id === post.id)!, fields, { updated_at: now }))
+      if (!p || !canEditPost(p, this.me())) throw new Error('내 글(관리자는 모든 글, 온보딩안내서는 누구나)만 고칠 수 있습니다')
+      if (keepsOnboardingTag(p, this.me()) && !fields.tags.includes(ONBOARDING_TAG)) throw new Error('다른 사람의 온보딩안내서 글은 온보딩안내서 태그를 뺄 수 없습니다')
+      const changed = keepsEditHistory(p.tags, fields.tags) ? editChanges(p, fields) : []
+      this.mutate((s) => {
+        Object.assign(s.boardPosts.find((x) => x.id === post.id)!, fields, { updated_at: now })
+        if (changed.length) s.boardPostEdits.push({ id: uid(), post_id: post.id!, editor_id: DEMO_USER_ID, edited_at: now, changed, note: (post.note ?? '').trim().slice(0, EDIT_NOTE_MAX) })
+      })
       return post.id
     }
     const id = uid()
@@ -1086,9 +1094,10 @@ export class LocalStore implements DataStore {
   }
   async deleteBoardPost(id: string) {
     const p = this.state.boardPosts.find((x) => x.id === id)
-    if (!p || !canEditPost(p, this.me())) throw new Error('내 글(관리자는 모든 글)만 지울 수 있습니다')
+    if (!p || !canDeletePost(p, this.me())) throw new Error('내 글(관리자는 모든 글)만 지울 수 있습니다')
     this.mutate((s) => {
       s.boardPosts = s.boardPosts.filter((x) => x.id !== id)
+      s.boardPostEdits = s.boardPostEdits.filter((e) => e.post_id !== id)
       s.boardComments = s.boardComments.filter((c) => c.post_id !== id)
       s.boardReads = s.boardReads.filter((r) => r.post_id !== id)
       s.teamNews = s.teamNews.filter((n) => !(n.ref_id === id && n.kind === 'notice'))
@@ -1097,6 +1106,9 @@ export class LocalStore implements DataStore {
   async setBoardPin(id: string, pinned: boolean) {
     if (!canPin(this.me())) throw new Error('only admins and L3s pin posts')
     this.mutate((s) => (s.boardPosts.find((x) => x.id === id)!.pinned = pinned))
+  }
+  async listBoardPostEdits(postId: string) {
+    return this.state.boardPostEdits.filter((e) => e.post_id === postId).sort((a, b) => b.edited_at.localeCompare(a.edited_at))
   }
   async listBoardComments(postId: string) {
     return this.state.boardComments.filter((c) => c.post_id === postId).sort((a, b) => a.created_at.localeCompare(b.created_at))

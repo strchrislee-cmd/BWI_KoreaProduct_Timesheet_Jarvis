@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canDeleteComment, canEditPost, canPin, docText, imagePaths, isUnread, postProblem, sanitizeDoc, sortPosts, withImageUrls } from '../src/domain/board'
+import { BOARD_TAGS, canDeleteComment, canDeletePost, canEditPost, canPin, docText, editChanges, imagePaths, isUnread, keepsEditHistory, keepsOnboardingTag, postProblem, sanitizeDoc, sortPosts, withImageUrls } from '../src/domain/board'
 
 const p = (content: unknown[]) => ({ type: 'paragraph', content })
 const t = (text: string, marks?: unknown[]) => ({ type: 'text', text, ...(marks ? { marks } : {}) })
@@ -61,8 +61,21 @@ describe('게시판 (0027)', () => {
     expect(sortPosts(posts).map((x) => x.id)).toEqual(['b', 'c', 'a'])
     expect(posts.filter((x) => isUnread(x, new Set(['b']), 'me')).map((x) => x.id)).toEqual(['c'])
     const me = { id: 'me', role: 'l1' as const }
-    expect([canEditPost({ author_id: 'me' }, me), canEditPost({ author_id: 'x' }, me), canEditPost({ author_id: 'x' }, { id: 'a', role: 'admin' })]).toEqual([true, false, true])
+    expect([canEditPost({ author_id: 'me', tags: ['일반'] }, me), canEditPost({ author_id: 'x', tags: ['일반'] }, me), canEditPost({ author_id: 'x', tags: ['일반'] }, { id: 'a', role: 'admin' })]).toEqual([true, false, true])
     expect([canPin({ role: 'l3' }), canPin({ role: 'admin' }), canPin({ role: 'l2' })]).toEqual([true, true, false])
     expect([canDeleteComment({ author_id: 'me' }, me), canDeleteComment({ author_id: 'x' }, me)]).toEqual([true, false])
+  })
+
+  it('온보딩안내서 (0033): a tab after 공지사항; everyone edits, only the author or an admin deletes; the tag stays; what an edit changes', () => {
+    expect(BOARD_TAGS).toEqual(['공지사항', '온보딩안내서', '업데이트 히스토리', '일반'])
+    const me = { id: 'me', role: 'l1' as const }
+    const guide = { author_id: 'x', tags: ['온보딩안내서' as const] }
+    expect([canEditPost(guide, me), canDeletePost(guide, me), canDeletePost(guide, { id: 'a', role: 'admin' })]).toEqual([true, false, true])
+    expect([keepsOnboardingTag(guide, me), keepsOnboardingTag({ ...guide, author_id: 'me' }, me), keepsOnboardingTag(guide, { id: 'a', role: 'admin' })]).toEqual([true, false, false])
+    expect([keepsEditHistory(['온보딩안내서'], ['일반']), keepsEditHistory(['일반'], ['일반', '온보딩안내서']), keepsEditHistory(['일반'], ['공지사항'])]).toEqual([true, true, false])
+    const before = { title: '첫 출근', body: { type: 'doc', content: [] }, body_text: '사원증', tags: ['온보딩안내서'] }
+    expect(editChanges(before, { ...before, title: ' 첫 출근 ' })).toEqual([]) // spaces around the title only
+    expect(editChanges(before, { ...before, body_text: '사원증 · 노트북' })).toEqual(['본문'])
+    expect(editChanges(before, { ...before, title: '첫 출근 (12월)', tags: ['온보딩안내서', '공지사항'] })).toEqual(['제목', '태그'])
   })
 })
