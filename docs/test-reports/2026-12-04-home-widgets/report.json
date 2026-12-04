@@ -13,7 +13,7 @@
     "(2026-12-01) 예전에 저장한 배치에도 그 뒤에 생긴 위젯(퀵링크 · 최근 공지)이 맨 아래에 기본 크기로 들어오고, 사람이 직접 빼고 저장한 위젯은 다시 들어오지 않음."
   ],
   "date": "2026-12-04",
-  "commit": "605461c",
+  "commit": "b7b078e",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900, 가짜 시계(2026-11-27 금 10:40), 데모 모드(관리자) + 데모 팀원(가상 이름)"
@@ -77,7 +77,7 @@
       "n": 7,
       "name": "Home 기본 위젯 7개 · 업무 기록(이번 주, 오래 걸린 순) · 휴가(나 + 체크한 팀원, 2주)",
       "expected": "위젯 [오늘 내 업무 1×2, 팀 진행 업무 1×2, 업무 기록 2×2, 휴가 2×1, 퀵링크 2×2, 최근 공지 2×1, 새로운 소식 2×2] · 이번 주: '설계 검토 18일째 … 1h', '도면 정리 3일째' (끝난 시험 보고서는 이번 주에 없음) · 휴가: 나 11/30–12/01, 서지아 12/02 (한서윤 없음)",
-      "actual": "위젯 [today 1×2, team 1×2, worklog 2×2, leave 2×1, quicklinks 2×2, notices 2×1, news 2×2] · 이번 주 [설계 검토 18일째 회의(개발, 품질, Gemba walk, etc..) Doing 1h / 도면 정리 3일째 일반업무(Mail발송, 미팅조율, 리소스정리, 개발 등) ToDo 0h] · 휴가 [Annual leave D-3 나-Demo User Annual leave 11/30–12/01 · 2일 / 병원 D-5 서지아 Sick leave 12/02 · 1일]",
+      "actual": "위젯 [today 1×2, team 1×2, worklog 2×2, leave 2×1, quicklinks 2×2, notices 2×1, news 2×2] · 이번 주 [설계 검토 18일째 회의(개발, 품질, Gemba walk, etc..) Doing 1h / 도면 정리 3일째 일반업무(Mail발송, 미팅조율, 리소스정리, 개발 등) ToDo 0h] · 휴가 [Annual leave D-3 Demo User Annual leave 11/30–12/01 · 2일 / 병원 D-5 서지아 Sick leave 12/02 · 1일]",
       "how": "data-widget · data-w · data-h, work-record 글자 순서, leave-row 글자",
       "pass": true,
       "shot": 4

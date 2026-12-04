@@ -11,7 +11,7 @@
     "내가 넣은 일정 … → 이 일정 삭제 → 일정과 새로운 소식이 함께 빠짐."
   ],
   "date": "2026-12-04",
-  "commit": "605461c",
+  "commit": "b7b078e",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900, 가짜 시계(2026-12-02 수 10:40), 데모 모드 + 데모 팀원(가상 이름), 나는 L2 · 설계팀"
@@ -38,8 +38,8 @@
     {
       "n": 3,
       "name": "윤도현이 나에게 넣은 일정: \"등록: 윤도현\", 나는 지울 수 있음(…) · 윤도현이 서지아에게 넣은 일정: … 없음 · 내가 넣은 일정: …",
-      "expected": "'고객사 방문 등록: 윤도현 D-2 나-Demo User Business trip 12/04 · 1일' …O, '이사 등록: 윤도현 D-5 서지아 Annual leave 12/07 · 1일' …-, 대신 등록 테스트 …O",
-      "actual": "'고객사 방문 등록: 윤도현 D-2 나-Demo User Business trip 12/04 · 1일' …O, '이사 등록: 윤도현 D-5 서지아 Annual leave 12/07 · 1일' …-, 대신 등록 테스트 …O",
+      "expected": "'고객사 방문 등록: 윤도현 D-2 Demo User Business trip 12/04 · 1일' …O, '이사 등록: 윤도현 D-5 서지아 Annual leave 12/07 · 1일' …-, 대신 등록 테스트 …O",
+      "actual": "'고객사 방문 등록: 윤도현 D-2 Demo User Business trip 12/04 · 1일' …O, '이사 등록: 윤도현 D-5 서지아 Annual leave 12/07 · 1일' …-, 대신 등록 테스트 …O",
       "how": "leave-item 글자 · button[aria-label^=\"More for\"] 유무(나는 L2, 관리자 아님)",
       "pass": true,
       "shot": 2
