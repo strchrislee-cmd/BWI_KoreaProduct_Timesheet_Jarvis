@@ -1,0 +1,212 @@
+{
+  "id": "board",
+  "title": "게시판: 태그 · 서식 · 사진 붙여넣기 · 상단 고정 · 안 읽은 글 · 댓글 · Home 최근 공지",
+  "suite": "tests/e2e/board.e2e.cjs",
+  "request": "게시판 기능 신설 — 우선 공지사항 같은 게시판. 글을 적고 사진 첨부, 글자 크기 · 굵기 · 이탤릭 · 색상, 하이퍼링크. 사진은 편집 없이 PC에서 Ctrl+C → Ctrl+V로. (결정) 누구나 작성, 공지사항 태그와 태그별 보기, 업데이트 히스토리 탭, 사진은 Supabase Storage, 새 메뉴 \"게시판\", 상단 고정 · 안 읽은 글 표시 · Home 최근 공지 위젯 · 댓글.",
+  "criteria": [
+    "메뉴(Dock)에 게시판, 안 읽은 글 수 배지. 위쪽 탭 전체 · 공지사항 · 온보딩안내서(2026-12-04) · 업데이트 히스토리 · 일반으로 태그별 보기.",
+    "글쓰기: 제목 · 태그 · 본문. 서식 도구로 글자 크기 · 굵게 · 기울임 · 글자 색 · 링크, 본문에 Ctrl+V로 사진.",
+    "저장한 글에 서식 · 링크(새 탭) · 사진이 그대로. 내 글은 안 읽음으로 치지 않음.",
+    "다른 사람 글은 N과 배지, 열면 읽음. admin · L3는 상단 고정(목록 맨 위), L1은 고정 버튼 없음 · 남의 글 수정 없음.",
+    "댓글을 달면 목록에 댓글 수. Home 최근 공지 위젯에 공지사항 글.",
+    "javascript: 링크와 바깥 사진은 저장된 글에 있어도 보이지 않음."
+  ],
+  "date": "2026-12-04",
+  "commit": "70f75f7",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×900, 데모 모드, 가상의 글"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "메뉴에 게시판, 탭 전체 · 공지사항 · 온보딩안내서 · 업데이트 히스토리 · 일반",
+      "expected": "전체 / 공지사항 / 온보딩안내서 / 업데이트 히스토리 / 일반",
+      "actual": "전체 / 공지사항 / 온보딩안내서 / 업데이트 히스토리 / 일반",
+      "how": "Dock 링크 → /board, tablist",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 2,
+      "name": "서식 도구 · 링크 · Ctrl+V 사진이 편집기에 들어감",
+      "expected": "굵게 · 기울임 · 18px 빨강 · https 링크 · 사진 1장",
+      "actual": "굵게 1 · 기울임 1 · 크기/색 1 · 링크 1 · 사진 1",
+      "how": "post-editor 안의 strong · em · span style · a · img",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 3,
+      "name": "저장한 글: 서식 · 링크(새 탭) · 사진 그대로",
+      "expected": "제목 '12월 안전 교육 안내', 공지사항 태그, 굵게 · 기울임 · 18px, 링크 target=_blank, 사진 보임",
+      "actual": "제목 '12월 안전 교육 안내', 굵게 1 · 기울임 1 · 18px 1 · 링크 target _blank · 사진 true",
+      "how": "post-body DOM",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 4,
+      "name": "다른 사람 글은 N, 메뉴 배지에 안 읽은 수 (내 글은 안 셈)",
+      "expected": "N: '이상한 글', 'v2.3 업데이트…' · 배지 2 · 내 공지는 N 아님",
+      "actual": "N [v2.3 업데이트: 카드 합치기, 이상한 글] · 배지 2",
+      "how": "board-row[data-unread], dock-badge",
+      "pass": true,
+      "shot": 3
+    },
+    {
+      "n": 5,
+      "name": "태그 탭: 업데이트 히스토리만",
+      "expected": "'v2.3 업데이트: 카드 합치기' 하나",
+      "actual": "v2.3 업데이트: 카드 합치기",
+      "how": "tab 업데이트 히스토리",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 6,
+      "name": "열면 읽음 (배지 줄어듦)",
+      "expected": "배지 1",
+      "actual": "배지 1",
+      "how": "dock-badge",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 7,
+      "name": "댓글: 달면 목록에 댓글 수",
+      "expected": "'v2.3 업데이트…' 줄에 1",
+      "actual": "v2.3 업데이트: 카드 합치기 업데이트 히스토리 (알 수 없음) 1 2026-12-04",
+      "how": "comment → board-row 글자",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 8,
+      "name": "javascript: 링크 · 바깥 사진 · 이상한 스타일은 보이지 않음",
+      "expected": "0 · 0 · 0 (글자는 보통 글로)",
+      "actual": "0 · 0 · 0 · 글 '눌러 보세요 빨강?'",
+      "how": "post-body DOM",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 9,
+      "name": "admin이 상단 고정 → 목록 맨 위",
+      "expected": "첫 줄 '12월 안전 교육 안내' (📌)",
+      "actual": "첫 줄 '12월 안전 교육 안내'",
+      "how": "상단 고정 → board-row 순서",
+      "pass": true,
+      "shot": 4
+    },
+    {
+      "n": 10,
+      "name": "Home 최근 공지 위젯에 공지사항 글",
+      "expected": "'12월 안전 교육 안내' (업데이트 · 일반 글은 없음)",
+      "actual": "12월 안전 교육 안내",
+      "how": "notice-row",
+      "pass": true,
+      "shot": 5
+    },
+    {
+      "n": 11,
+      "name": "L1: 고정 버튼 없음, 남의 글 수정 · 삭제 없음",
+      "expected": "상단 고정 0 · 수정 0 · 삭제 0",
+      "actual": "0 · 0 · 1",
+      "how": "데모 레벨 L1",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 12,
+      "name": "저장 모양: 사진은 경로로만 (blob 주소 저장 안 함)",
+      "expected": "본문 image attrs = { path: 'demo-admin/….webp|jpg' }",
+      "actual": "{\"path\":\"demo-admin/2caecce7-48dc-4fd2-8f3d-701283f1e5e8.webp\"}",
+      "how": "localStorage boardPosts",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 13,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "글쓰기: 서식 도구(크기 · 굵게 · 기울임 · 색 · 링크)와 Ctrl+V로 넣은 사진",
+      "marks": [
+        {
+          "n": 2,
+          "label": "서식 도구"
+        },
+        {
+          "n": 2,
+          "label": "붙여넣은 사진"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "저장한 공지: 서식 · 링크 · 사진",
+      "marks": [
+        {
+          "n": 3,
+          "label": "본문"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "file": "shot-03.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "게시판 목록: 안 읽은 글 N, 메뉴 배지, 태그 칩",
+      "marks": [
+        {
+          "n": 4,
+          "label": "N"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "file": "shot-04.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "상단 고정한 공지가 맨 위",
+      "marks": [
+        {
+          "n": 9,
+          "label": "고정"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "file": "shot-05.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Home 최근 공지 위젯",
+      "marks": [
+        {
+          "n": 10,
+          "label": "최근 공지"
+        }
+      ]
+    }
+  ],
+  "passed": 13,
+  "total": 13
+}
