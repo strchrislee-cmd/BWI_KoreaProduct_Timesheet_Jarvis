@@ -1,0 +1,122 @@
+{
+  "id": "calendar",
+  "title": "Team → Calendar · Request calendar · Upcoming 5개(카드) · Home 휴가도 같은 카드",
+  "suite": "tests/e2e/calendar.e2e.cjs",
+  "request": "1) team > leave를 Calendar로 2) 오른쪽 Request leave도 Request calendar로 3) 오른쪽 아래 this month를 upcoming으로, 앞으로 있을 5가지만 4) 그 목록도 5번의 기본형(카드)으로 5) UI의 기본 단위를 첨부한 카드처럼 — 설정 바꿀 게 없으면 … 없이. (결정) 카드 제목 = 사유, Home 휴가 위젯도 같은 카드로.",
+  "criteria": [
+    "Team 메뉴 탭이 Calendar(주소 /team/calendar), 예전 주소 /team/leave?date=…는 날짜 그대로 Calendar로. Home 휴가 위젯의 바로가기도 Calendar.",
+    "오른쪽 카드 제목 Request calendar · Upcoming. Upcoming은 오늘 기준 아직 안 끝난 일정 중 가까운 5개(지난 것 · 6번째는 없음).",
+    "카드: 1줄 사유(없으면 종류) · 오늘/진행 중/내일/D-n · 지울 수 있는 일정에만 …(본인 · 넣은 사람 · 관리자, 0032), 2줄 사람 칩(나-이름) · 종류 칩 · 날짜 · 일수.",
+    "… → 이 일정 삭제 → 그 일정이 빠지고 다음 일정이 5번째로 올라옴.",
+    "Home 휴가 위젯도 같은 카드(사람 · 종류 칩, 날짜 · 일수, 지울 수 있는 일정에만 …)."
+  ],
+  "date": "2026-12-04",
+  "commit": "605461c",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×900, 가짜 시계(2026-12-02 수 10:40), 데모 모드(나는 L2) + 데모 팀원(가상 이름)"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "Team 탭이 Calendar(/team/calendar), 예전 주소는 날짜 그대로 Calendar로 · 오른쪽 카드 제목 Request calendar · Upcoming",
+      "expected": "/team/leave?date=2026-12-02 → /team/calendar?date=2026-12-02, 탭 'Calendar'(현재 탭), Leave 탭 없음, 카드 제목에 'Request calendar' · 'Upcoming'",
+      "actual": "주소 /team/calendar?date=2026-12-02, 탭 'Calendar' aria-current=page, Leave 탭 0개, 카드 제목 [December 2026, Request calendar, 팀원 휴가, Upcoming]",
+      "how": "예전 주소로 열기 → page.url, a[href^=\"/team/calendar\"], main h2",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 2,
+      "name": "Upcoming: 오늘 기준 아직 안 끝난 일정 중 가까운 5개(지난 휴가 · 6번째 없음), 오른쪽 굵은 글자 진행 중 · 내일 · D-n",
+      "expected": "제목 [감기, 병원 진료, 가족 여행, 2라인 점검, Parental leave(사유 없음 → 종류)], 굵은 글자 [진행 중, 내일, D-6, D-13, D-49]",
+      "actual": "제목 [감기, 병원 진료, 가족 여행, 2라인 점검, Parental leave], 굵은 글자 [진행 중, 내일, D-6, D-13, D-49]",
+      "how": "leave-item 카드의 제목 · 굵은 글자(가짜 시계 12/02)",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 3,
+      "name": "카드: 사유 · 진행 중 · …(지울 수 있는 내 일정에만) / 사람 칩(나-이름) · 종류 칩 · 날짜 · 일수",
+      "expected": "첫 카드 '감기 진행 중 나-Demo User Sick leave 11/30–12/03 · 4일', 서지아 카드 '병원 진료 내일 서지아 Half-day AM 12/03 · 4시간', … 있는 카드 O---O---O(내 일정만, 나는 L2), 사람 칩에 색",
+      "actual": "첫 카드 '감기 진행 중 나-Demo User Sick leave 11/30–12/03 · 4일', 서지아 카드 '병원 진료 내일 서지아 Half-day AM 12/03 · 4시간', … O---O---O, 사람 칩 color(srgb 0.937412 0.769412 0.601412)",
+      "how": "leave-item 글자, button[aria-label^=\"More for\"], leave-person background-color",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 4,
+      "name": "… → 이 일정 삭제 → 그 일정이 빠지고 6번째가 5번째로",
+      "expected": "제목 [병원 진료, 가족 여행, 2라인 점검, Parental leave, 여섯째], 저장소에서 감기 없음",
+      "actual": "제목 [병원 진료, 가족 여행, 2라인 점검, Parental leave, 여섯째], 감기 없음",
+      "how": "첫 카드 … → Delete leave, localStorage leaves",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 5,
+      "name": "Home 휴가 위젯도 같은 카드(앞으로 2주), 지울 수 있는 일정에만 …(내 일정), 바로가기는 Calendar",
+      "expected": "[병원 진료 내일 서지아 Half-day AM 12/03 · 4시간 / 가족 여행 D-6 나-Demo User Annual leave 12/08–01/07 · 31일 / 2라인 점검 D-13 서지아 Gemba walk 12/15 · 1일], … ---O---, 칩 · 날짜 모두 있음, 바로가기 'Calendar'",
+      "actual": "[병원 진료 내일 서지아 Half-day AM 12/03 · 4시간 / 가족 여행 D-6 나-Demo User Annual leave 12/08–01/07 · 31일 / 2라인 점검 D-13 서지아 Gemba walk 12/15 · 1일], … --O--, 칩 · 날짜 true, 바로가기 'Calendar'",
+      "how": "Home leave-row 글자 · More for 버튼 · leave-person/type/when, 위젯 머리의 Calendar 링크",
+      "pass": true,
+      "shot": 3
+    },
+    {
+      "n": 6,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Calendar: 탭 이름 · Request calendar",
+      "marks": [
+        {
+          "n": 1,
+          "label": "Calendar 탭"
+        },
+        {
+          "n": 1,
+          "label": "Request calendar"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Calendar → Upcoming: 가까운 5개를 카드로(내 일정에만 …)",
+      "marks": [
+        {
+          "n": 2,
+          "label": "Upcoming"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "file": "shot-03.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Home 휴가: Upcoming과 같은 카드",
+      "marks": [
+        {
+          "n": 5,
+          "label": "휴가"
+        }
+      ]
+    }
+  ],
+  "passed": 6,
+  "total": 6
+}

@@ -1,0 +1,94 @@
+{
+  "id": "leave-clock",
+  "title": "Home 휴가(일수 · 사람 색 블록 · 사유 · Parental leave · Gemba walk) · Home 시계(멜버른 · 한국 · 노스캐롤라이나)",
+  "suite": "tests/e2e/leaveclock.e2e.cjs",
+  "request": "휴가에 표시되는 정보: 1) 날짜 옆에 며칠 떠나는지, 반차는 시간 단위 2) 담당자를 색상 있는 카드처럼 블록으로, 본인은 나-설정이름 3) 사유를 모두에게 4) Parental leave, 옵션에 Gemba walk 추가. 5) Home 글자와 비슷한 높이로 가운데에 현재 날짜와 시간, 작은 버튼으로 호주 멜버른 · 한국 · 미국 노스캐롤라이나 시간 바꾸기. (결정) 이미 적힌 사유도 모두 공개.",
+  "criteria": [
+    "휴가 줄: 날짜 · 일수(평일만 → 2026-12-04부터 주말 포함 모든 날, 하루 8시간 미만은 시간) · 사람 블록(그 사람 색, 나는 \"나-이름\") · 사유 · 종류.",
+    "Leave 신청의 종류에 Parental leave · Gemba walk, 사유 칸 안내는 \"모두에게 보입니다\". Gemba walk로 신청하면 Home에 그대로.",
+    "Home 제목 줄 가운데 날짜 · 시간(기본 한국), 멜버른 · 노스캐롤라이나 버튼으로 바뀌고 새로 고쳐도 유지."
+  ],
+  "date": "2026-12-04",
+  "commit": "605461c",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×900, 가짜 시계(2026-12-02 수 10:40, 브라우저 시간대 그대로), 데모 모드(나는 L2) + 데모 팀원(가상 이름)"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "휴가 줄: 날짜 · 일수(주말 포함, 반차는 시간) · 사람 블록(나-이름) · 사유 · 종류",
+      "expected": "내 줄 '가족 여행 D-6 나-Demo User Annual leave 12/08–01/07 · 31일', 서지아 줄 '병원 진료 내일 서지아 Half-day AM 12/03 · 4시간', 사람 블록에 색 있음",
+      "actual": "내 줄 '가족 여행 D-6 나-Demo User Annual leave 12/08–01/07 · 31일', 서지아 줄 '병원 진료 내일 서지아 Half-day AM 12/03 · 4시간', 블록 배경 color(srgb 0.937412 0.769412 0.601412)",
+      "how": "leave-row 글자, leave-length · leave-person · leave-note, 블록 background-color",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 2,
+      "name": "Leave 신청 종류에 Parental leave · Gemba walk, 사유는 모두에게 — Gemba walk로 신청하면 Home에 그대로",
+      "expected": "종류에 'Parental leave' · 'Gemba walk', 사유 칸 '… 모두에게 보입니다', Home 줄 '2라인 점검 D-2 나-… Gemba walk 12/04 · 1일'",
+      "actual": "종류 [Annual leave, Half-day AM, Half-day PM, Sick leave, Company leave, Business trip, Parental leave, Gemba walk], 사유 칸 '사유 (선택) · 모두에게 보입니다', Home 줄 '2라인 점검 D-2 나-Demo User Gemba walk 12/04 · 1일'",
+      "how": "Team → Leave 종류 select · 사유 placeholder, Gemba walk 신청 → Home leave-row",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 3,
+      "name": "Home 제목 줄 가운데에 날짜 · 시간(기본 한국), 멜버른 버튼 → 멜버른 시간",
+      "expected": "한국 '19:40 12월 2일 (수)', 멜버른 '21:40 12월 2일 (수)', 제목과 같은 줄 · 가운데",
+      "actual": "한국 '19:40 12월 2일 (수)', 멜버른 '21:40 12월 2일 (수)', 같은 줄 true, 가운데 true",
+      "how": "home-clock 글자, Clock time zone 버튼, 제목 h1 · main과 위치 비교",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 4,
+      "name": "노스캐롤라이나로 바꾸면 새로 고쳐도 그대로(내 설정)",
+      "expected": "data-zone=America/New_York, '05:40 12월 2일 (수)', 설정 homeClockZone 같음",
+      "actual": "data-zone=America/New_York, '05:40 12월 2일 (수)', 설정 America/New_York",
+      "how": "노스캐롤라이나 → 새로 고침, profiles.preferences.homeClockZone",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 5,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Home 휴가: 일수 · 사람 색 블록 · 사유",
+      "marks": [
+        {
+          "n": 1,
+          "label": "휴가"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Home 제목 줄 가운데 시계: 멜버른 · 한국 · 노스캐롤라이나",
+      "marks": [
+        {
+          "n": 3,
+          "label": "시계"
+        }
+      ]
+    }
+  ],
+  "passed": 5,
+  "total": 5
+}
