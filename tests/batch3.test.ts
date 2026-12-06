@@ -1,11 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { startTimeOptions } from '../src/domain/time'
 import { continuePlan, msUntilNextBoundary, reminderFor } from '../src/domain/reminders'
 import { NAMED_COLORS, hslToHex, isHex, randomColor, randomPastel } from '../src/pages/timesheets/colors'
 import { moveItem, sortItems } from '../src/lib/ordering'
 import { gradientBackground, seededRandom } from '../src/lib/background'
 import { DEFAULT_GRID, readPrefs } from '../src/data/preferences'
-import { dailyPhoto, secondsUntilKstMidnight } from '../api/_lib/backgroundCore'
 import type { TimeSlot } from '../src/domain/types'
 
 describe('A1 start time range', () => {
@@ -106,36 +105,10 @@ describe('A7/A8 preferences and backgrounds', () => {
   })
 })
 
-describe('A8 /api/background core', () => {
-  it('falls back when no key is configured', async () => {
-    const fetchFn = vi.fn()
-    const out = await dailyPhoto({ key: undefined, query: 'nature', fetchFn, now: new Date() })
-    expect(out.body).toEqual({ configured: false })
-    expect(fetchFn).not.toHaveBeenCalled()
-  })
-
-  it('returns the photo with credits, triggers the download event, caches until KST midnight', async () => {
-    const photo = {
-      color: '#335577',
-      urls: { raw: 'https://images.unsplash.com/photo-1?ixid=abc' },
-      links: { html: 'https://unsplash.com/photos/1', download_location: 'https://api.unsplash.com/photos/1/download' },
-      user: { name: 'Jane Doe', links: { html: 'https://unsplash.com/@jane' } },
-    }
-    const fetchFn = vi.fn(async () => ({ ok: true, status: 200, json: async () => photo }))
-    const now = new Date('2026-11-19T14:00:00Z') // 23:00 KST
-    const out = await dailyPhoto({ key: 'k', query: 'nature landscape', fetchFn, now })
-    expect(out.status).toBe(200)
-    expect(out.body).toMatchObject({ configured: true, author: 'Jane Doe', url: 'https://images.unsplash.com/photo-1?ixid=abc&w=2400&q=80&fm=jpg&fit=max' })
-    expect((out.body as { authorUrl: string }).authorUrl).toContain('utm_source=teamembedded')
-    expect(fetchFn).toHaveBeenNthCalledWith(1, expect.stringContaining('query=nature%20landscape'), { headers: expect.objectContaining({ Authorization: 'Client-ID k' }) })
-    expect(fetchFn).toHaveBeenNthCalledWith(2, photo.links.download_location, expect.anything())
-    expect(out.cacheControl).toContain('s-maxage=3600')
-    expect(secondsUntilKstMidnight(new Date('2026-11-19T15:00:00Z'))).toBe(86400)
-  })
-
-  it('reports Unsplash errors without caching', async () => {
-    const out = await dailyPhoto({ key: 'k', query: 'q', fetchFn: async () => ({ ok: false, status: 403, json: async () => ({}) }), now: new Date() })
-    expect(out).toMatchObject({ status: 502, cacheControl: 'no-store' })
+describe('배경: Unsplash 삭제 (2026-12-06)', () => {
+  it('a saved Unsplash background reads as the gradient; an uploaded photo stays', () => {
+    expect(readPrefs({ background: { mode: 'unsplash' } }).background.mode).toBe('gradient')
+    expect(readPrefs({ background: { mode: 'upload' } }).background.mode).toBe('upload')
   })
 })
 

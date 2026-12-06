@@ -214,7 +214,7 @@ async function drag(page, from, to) {
   await page.getByRole('button', { name: '다른 패턴' }).click()
   await page.waitForFunction((b) => document.querySelector('[data-testid="app-background"]').dataset.seed !== b, before)
   ok('A8 "다른 패턴" switches to another random gradient')
-  expect(await page.getByLabel('Unsplash 오늘의 사진').isDisabled(), 'A8 Unsplash option disabled without an API key (falls back to gradients)')
+  expect((await page.getByText('Unsplash').count()) === 0, 'A8 no Unsplash option (removed 2026-12-06)')
   await page.setInputFiles('input[aria-label="Background photo"]', path.join(E, 'test_bg.png'))
   await page.waitForFunction(() => document.querySelector('[data-testid="app-background"]').dataset.mode === 'upload')
   const img = await bg.evaluate((el) => el.style.backgroundImage)
@@ -227,18 +227,6 @@ async function drag(page, from, to) {
   await page.waitForFunction(() => document.querySelector('[data-testid="app-background"]').dataset.mode === 'gradient')
   ok('A8 deleting the photo returns to the gradient')
 
-  // A8 — Unsplash when the API answers
-  await page.route('**/api/background', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({ configured: true, url: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>', author: 'Jane Doe', authorUrl: 'https://unsplash.com/@jane', photoUrl: 'https://unsplash.com' }),
-    }),
-  )
-  await page.reload()
-  await page.getByLabel('Unsplash 오늘의 사진').check()
-  await page.getByText('Photo by').waitFor()
-  expect((await bg.getAttribute('data-mode')) === 'unsplash' && (await page.getByRole('link', { name: 'Jane Doe' }).isVisible()), 'A8 Unsplash photo shown with photographer credit')
-  await page.unroute('**/api/background')
   await ctx.close()
 
   // ═══ A4 notifications: fake clock + stubbed Notification ═══

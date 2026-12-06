@@ -12,29 +12,9 @@ const SCROLL_IDLE_MS = 200
 
 export const BACKGROUND_CHANGED = 'timecrumbs:background'
 
-interface Photo {
-  url: string
-  author: string
-  authorUrl: string
-  photoUrl: string
-}
-
-/** Today's Unsplash photo from /api/background, or null when not configured / unreachable. */
-export async function fetchDailyPhoto(): Promise<Photo | null> {
-  try {
-    const res = await fetch('/api/background')
-    if (!res.ok) return null
-    const body = (await res.json()) as { configured?: boolean; url?: string } & Partial<Photo>
-    return body.configured && body.url ? (body as Photo) : null
-  } catch {
-    return null
-  }
-}
-
 /**
  * Full-screen background behind the glass UI: a random gradient (new every day unless a
- * pattern was pinned, flowing unless turned off), today's Unsplash photo, or the user's
- * uploaded photo. Also applies the UI style (blur / liquid glass) to the page.
+ * pattern was pinned, flowing unless turned off) or the user's uploaded photo (Unsplash removed 2026-12-06). Also applies the UI style (blur / liquid glass) to the page.
  */
 export function BackgroundLayer() {
   const { store, user } = useStore()
@@ -44,7 +24,6 @@ export function BackgroundLayer() {
   const font = user ? prefs.font : 'pretendard'
   const panelOpacity = user ? prefs.panelOpacity[uiStyle] : PANEL_OPACITY_DEFAULT[uiStyle]
   const [upload, setUpload] = useState<string | null>(null)
-  const [photo, setPhoto] = useState<Photo | null>(null)
   const [tick, setTick] = useState(0)
   const [hidden, setHidden] = useState(() => typeof document !== 'undefined' && document.hidden)
   /** scrolling now (any scroll area): the flowing background holds still, so the blurred panels need not be redrawn twice per frame (2026-12-01) */
@@ -98,16 +77,7 @@ export function BackgroundLayer() {
     }
   }, [mode, user, store, tick])
 
-  useEffect(() => {
-    if (mode !== 'unsplash') return
-    let alive = true
-    void fetchDailyPhoto().then((p) => alive && setPhoto(p))
-    return () => {
-      alive = false
-    }
-  }, [mode])
-
-  const image = mode === 'upload' ? upload : mode === 'unsplash' ? photo?.url : null
+  const image = mode === 'upload' ? upload : null
 
   return (
     <>
@@ -138,18 +108,6 @@ export function BackgroundLayer() {
             <feDisplacementMap in="SourceGraphic" in2="map" scale="0.08" xChannelSelector="R" yChannelSelector="G" />
           </filter>
         </svg>
-      )}
-      {mode === 'unsplash' && photo && (
-        <p className="glass fixed bottom-2 right-3 z-10 rounded-chip px-3 py-1 text-[11px] text-muted">
-          Photo by{' '}
-          <a href={photo.authorUrl} target="_blank" rel="noreferrer" className="underline">
-            {photo.author}
-          </a>{' '}
-          on{' '}
-          <a href={photo.photoUrl} target="_blank" rel="noreferrer" className="underline">
-            Unsplash
-          </a>
-        </p>
       )}
     </>
   )

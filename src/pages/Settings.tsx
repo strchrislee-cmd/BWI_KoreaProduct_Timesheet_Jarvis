@@ -1,6 +1,6 @@
 import { Bell, ImagePlus, KeyRound, Layers, RefreshCw, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { BACKGROUND_CHANGED, fetchDailyPhoto } from '../components/BackgroundLayer'
+import { BACKGROUND_CHANGED } from '../components/BackgroundLayer'
 import { ColorMenu, Swatch } from '../components/ColorMenu'
 import { FlowCanvas } from '../components/FlowCanvas'
 import { PageTitle } from '../components/Shell'
@@ -461,7 +461,7 @@ function NotificationsCard() {
   )
 }
 
-/** Glass UI background: random gradient pattern, Unsplash daily photo, or an uploaded photo (A8). */
+/** Glass UI background: random gradient pattern or an uploaded photo (A8; Unsplash removed 2026-12-06). */
 const UI_STYLES: { value: UiStyle; label: string; desc: string }[] = [
   { value: 'blur', label: '블러', desc: '뿌옇게 흐린 유리. 배경이 은은하게 비칩니다.' },
   { value: 'liquid', label: '리퀴드 글래스', desc: '맑은 유리. 배경이 그대로 비치고, 가장자리가 렌즈처럼 휘어 보입니다.' },
@@ -589,14 +589,12 @@ function BackgroundCard() {
   const { store } = useStore()
   const user = useUser()
   const { prefs, update, error } = usePreferences()
-  const [unsplash, setUnsplash] = useState<'checking' | 'available' | 'unavailable'>('checking')
   const [upload, setUpload] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<Error | null>(null)
   const mode = prefs.background.mode
 
   useEffect(() => {
-    void fetchDailyPhoto().then((p) => setUnsplash(p ? 'available' : 'unavailable'))
     void store.getBackground(user.id).then(setUpload, () => setUpload(null))
   }, [store, user.id])
 
@@ -697,22 +695,6 @@ function BackgroundCard() {
                 </p>
               )}
               {prefs.background.animate && reducedMotion && <p className="mt-1 text-xs text-muted">OS의 ‘동작 줄이기’가 켜져 있어 움직이지 않습니다.</p>}
-            </>
-          ),
-        })}
-        {Option({
-          value: 'unsplash',
-          label: 'Unsplash 오늘의 사진',
-          disabled: unsplash !== 'available',
-          children: (
-            <>
-              <p className="mt-2 text-xs text-muted">
-                {unsplash === 'checking'
-                  ? '확인 중…'
-                  : unsplash === 'available'
-                    ? '매일 한 장씩 바뀌는 무료 사진입니다. 화면 오른쪽 아래에 작가가 표시됩니다.'
-                    : '사용하려면 Vercel 환경변수 UNSPLASH_ACCESS_KEY가 필요합니다(무료 발급, README 참고). 지금은 그라데이션을 씁니다.'}
-              </p>
             </>
           ),
         })}

@@ -22,7 +22,8 @@ export interface GridPrefs {
   wrap: boolean
 }
 
-export type BackgroundMode = 'gradient' | 'unsplash' | 'upload'
+/** 'unsplash' (today's photo) was removed on 2026-12-06: a saved 'unsplash' reads as 'gradient' */
+export type BackgroundMode = 'gradient' | 'upload'
 export type FlowSpeed = 'slow' | 'normal' | 'fast'
 export type UiStyle = 'blur' | 'liquid'
 /** The 30-minute reminder: off, an input toast (직접 입력), or log the Doing card (Daily Kanban → Log Enable) */
@@ -135,7 +136,7 @@ export function readPrefs(preferences: Profile['preferences']): Prefs {
     // before one setting: notifications (input toast) and kanbanLog (Log Enable) were separate switches
     reminder: reminderModeOf(p),
     background: {
-      mode: bg.mode === 'unsplash' || bg.mode === 'upload' ? bg.mode : 'gradient',
+      mode: bg.mode === 'upload' ? 'upload' : 'gradient',
       seed: typeof bg.seed === 'string' ? bg.seed : null,
       animate: bg.animate !== false,
       speed: FLOW_SPEEDS.some((x) => x.value === bg.speed) ? (bg.speed as FlowSpeed) : 'normal',
