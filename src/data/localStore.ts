@@ -41,7 +41,8 @@ import {
 } from '../domain/projectScope'
 import { QUICK_NOTE_MAX, canDeleteQuickNote, canEditQuickLink, quickLinkProblem, type QuickLink, type QuickLinkNote } from '../domain/quickLinks'
 import { mergedInto, type CardMerge } from '../domain/cardMerges'
-import { EDIT_NOTE_MAX, NOTICE_TAG, ONBOARDING_TAG, canDeletePost, canEditPost, canPin, canDeleteComment, editChanges, keepsEditHistory, keepsOnboardingTag, postProblem, type BoardComment, type BoardPost, type BoardPostEdit, type BoardTag } from '../domain/board'
+import { EDIT_NOTE_MAX, NOTICE_TAG, ONBOARDING_TAG, canCheckReads, canDeletePost, canEditPost, canPin, canDeleteComment, editChanges, keepsEditHistory, keepsOnboardingTag, postProblem, type BoardComment, type BoardPost, type BoardPostEdit, type BoardTag } from '../domain/board'
+import { canEditPlan, cleanPlan, planProblem, type PlanEvent, type PlanEventInput } from '../domain/planner'
 import type { NewsKind, TeamNews } from '../domain/news'
 import { LEAVE_FOR_OTHERS_PROBLEM, LEAVE_LABEL, canDeleteLeave, canSetLeaveFor, leaveRange, type LeaveBalance } from '../domain/leave'
 import { unappliedItems } from '../domain/proposals'
@@ -72,7 +73,8 @@ interface DemoState {
   /** 게시판 (0027): posts without comment_count, comments, my reads, pictures as data URLs by path */
   boardPosts: Omit<BoardPost, 'comment_count'>[]
   boardComments: BoardComment[]
-  boardReads: { user_id: string; post_id: string }[]
+  /** read_at since 0037 (공지 읽음 확인); older reads have none */
+  boardReads: { user_id: string; post_id: string; read_at?: string }[]
   boardPostEdits: BoardPostEdit[]
   boardImages: Record<string, string>
   /** 새로운 소식 (0029): what the database triggers would write, and the demo user's reads */
@@ -100,6 +102,8 @@ interface DemoState {
   /** Home 퀵링크 and their memos (0021) */
   quickLinks: QuickLink[]
   quickLinkNotes: QuickLinkNote[]
+  /** Gantt Planner (0037) */
+  planEvents: PlanEvent[]
 }
 
 const uid = () => crypto.randomUUID()
@@ -173,6 +177,7 @@ function seed(): DemoState {
     aiUsage: [],
     proposals: [],
     leaveBalances: [],
+    planEvents: [],
     projectLinks: [],
     workRequests: [],
     teamsHint: null,
@@ -215,7 +220,7 @@ export class LocalStore implements DataStore {
     const legacy = localStorage.getItem(LEGACY_KEY)
     const raw = localStorage.getItem(KEY) ?? legacy
     if (raw) {
-      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'leaveBalances' | 'projectLinks' | 'workRequests' | 'teamsHint' | 'nextTaskNo' | 'nonworkItems' | 'shareRequests' | 'projectDeletions' | 'quickLinks' | 'quickLinkNotes'>
+      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'leaveBalances' | 'planEvents' | 'projectLinks' | 'workRequests' | 'teamsHint' | 'nextTaskNo' | 'nonworkItems' | 'shareRequests' | 'projectDeletions' | 'quickLinks' | 'quickLinkNotes'>
       // demo data saved by older versions lacks these collections / fields
       const epoch = '2026-01-01T00:00:00.000Z'
       this.state = {
@@ -242,6 +247,7 @@ export class LocalStore implements DataStore {
         aiUsage: saved.aiUsage ?? [],
         proposals: saved.proposals ?? [],
         leaveBalances: saved.leaveBalances ?? [],
+        planEvents: saved.planEvents ?? [],
         projectLinks: saved.projectLinks ?? [],
         workRequests: saved.workRequests ?? [],
         teamsHint: saved.teamsHint ?? null,
@@ -1185,7 +1191,19 @@ export class LocalStore implements DataStore {
   }
   async markBoardRead(postId: string) {
     if (this.state.boardReads.some((r) => r.user_id === DEMO_USER_ID && r.post_id === postId)) return
-    this.mutate((s) => s.boardReads.push({ user_id: DEMO_USER_ID, post_id: postId }))
+    this.mutate((s) => s.boardReads.push({ user_id: DEMO_USER_ID, post_id: postId, read_at: new Date().toISOString() }))
+  }
+  async listBoardPostReads(postId: string) {
+    const p = this.state.boardPosts.find((x) => x.id === postId)
+    if (!p || !canCheckReads(p, this.me())) throw new Error('공지의 읽음 확인은 작성자 · 관리자 · L3만 볼 수 있습니다.')
+    return this.state.boardReads.filter((r) => r.post_id === postId).map((r) => ({ user_id: r.user_id, read_at: r.read_at ?? '' }))
+  }
+  async renotifyBoardPost(postId: string) {
+    const p = this.state.boardPosts.find((x) => x.id === postId)
+    if (!p || !canCheckReads(p, this.me())) throw new Error('다시 알림은 공지 작성자 · 관리자 · L3만 보낼 수 있습니다.')
+    const at = new Date().toISOString()
+    this.mutate((s) => (s.boardPosts.find((x) => x.id === postId)!.renotified_at = at))
+    return at
   }
   async uploadBoardImage(image: Blob, ext: 'webp' | 'png' | 'jpg') {
     // demo: the picture lives in this browser (as a data URL)
@@ -1404,10 +1422,48 @@ export class LocalStore implements DataStore {
     const me = this.me()
     if (me.role !== 'admin' && me.role !== 'l3') throw new Error('잔여휴가는 관리자와 L3만 넣을 수 있습니다.')
     if (days !== null && !baseDate) throw new Error('기준일을 넣어 주세요')
+    this.setBalanceRow(userId, me.id, days !== null && baseDate ? { base_date: baseDate, base_days: days } : { base_date: null, base_days: null })
+  }
+  async setHireDate(userId: string, hire: string | null) {
+    const me = this.me()
+    if (me.role !== 'admin' && me.role !== 'l3') throw new Error('입사일은 관리자와 L3만 넣을 수 있습니다.')
+    this.setBalanceRow(userId, me.id, { hire_date: hire })
+  }
+  /** a person's row (0037): the remaining leave by hand and the hire date sit side by side; with neither, it goes */
+  private setBalanceRow(userId: string, by: string, patch: Partial<LeaveBalance>) {
     this.mutate((s) => {
+      const old = s.leaveBalances.find((b) => b.user_id === userId)
+      const row: LeaveBalance = { user_id: userId, base_date: null, base_days: null, hire_date: null, ...old, ...patch, updated_by: by, updated_at: new Date().toISOString() }
       s.leaveBalances = s.leaveBalances.filter((b) => b.user_id !== userId)
-      if (days !== null && baseDate) s.leaveBalances.push({ user_id: userId, base_date: baseDate, base_days: days, updated_by: me.id, updated_at: new Date().toISOString() })
+      if (row.base_date || row.hire_date) s.leaveBalances.push(row)
     })
+  }
+
+  async listPlanEvents() {
+    return this.state.planEvents.map((e) => ({ ...e, assignees: [...e.assignees] }))
+  }
+  async savePlanEvent(input: PlanEventInput) {
+    const problem = planProblem(input)
+    if (problem) throw new Error(problem)
+    const e = cleanPlan(input)
+    const me = this.me()
+    const now = new Date().toISOString()
+    const fields = { title: e.title, kind: e.kind, start_date: e.start_date, end_date: e.end_date, important: e.important, assignees: e.assignees, group_project_id: e.group_project_id, note: e.note }
+    if (e.id) {
+      const old = this.state.planEvents.find((x) => x.id === e.id)
+      if (!old) throw new Error('일정을 찾을 수 없습니다.')
+      if (!canEditPlan(old, me)) throw new Error('일정은 넣은 사람 · 관리자 · L3만 고칠 수 있습니다.')
+      this.mutate((s) => Object.assign(s.planEvents.find((x) => x.id === e.id)!, fields, { updated_at: now }))
+      return e.id
+    }
+    const id = uid()
+    this.mutate((s) => s.planEvents.push({ id, ...fields, created_by: me.id, created_at: now, updated_at: now }))
+    return id
+  }
+  async deletePlanEvent(id: string) {
+    const old = this.state.planEvents.find((x) => x.id === id)
+    if (old && !canEditPlan(old, this.me())) throw new Error('일정은 넣은 사람 · 관리자 · L3만 지울 수 있습니다.')
+    this.mutate((s) => (s.planEvents = s.planEvents.filter((x) => x.id !== id)))
   }
   async deleteLeave(id: string) {
     const l = this.state.leaves.find((x) => x.id === id)

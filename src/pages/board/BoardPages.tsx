@@ -1,14 +1,18 @@
 import type { Editor } from '@tiptap/react'
-import { MessageSquare, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
+import { BellRing, MessageSquare, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Button, Card, ErrorNote, ItemCard, Loading, Modal, cx } from '../../components/ui'
 import { PageTitle } from '../../components/Shell'
 import { useStore, useUser } from '../../data/StoreContext'
+import { readPrefs } from '../../data/preferences'
+import { withoutTestAccounts } from '../../domain/org'
+import type { Profile } from '../../domain/types'
 import {
   BOARD_TAGS,
   EDIT_NOTE_MAX,
   ONBOARDING_TAG,
+  canCheckReads,
   canDeleteComment,
   canDeletePost,
   canEditPost,
@@ -18,11 +22,13 @@ import {
   keepsEditHistory,
   keepsOnboardingTag,
   postProblem,
+  readCheck,
   sanitizeDoc,
   sortPosts,
   type BoardPost,
   type BoardTag,
 } from '../../domain/board'
+import { todayLocal } from '../../domain/time'
 import { boardChanged } from '../../lib/boardUnread'
 import { useAsync } from '../../lib/hooks'
 import { RichEditor, RichView, useEditableDoc } from './RichEditor'
@@ -42,7 +48,7 @@ function useBoard() {
   const { store } = useStore()
   const q = useAsync(() => Promise.all([store.listBoardPosts(), store.listBoardReads(), store.listProfiles()]), [store])
   const [posts, reads, people] = q.data ?? [[], [], []]
-  return { q, posts, read: new Set(reads), nameOf: (id: string) => people.find((p) => p.id === id)?.name ?? '(알 수 없음)' }
+  return { q, posts, people, read: new Set(reads), nameOf: (id: string) => people.find((p) => p.id === id)?.name ?? '(알 수 없음)' }
 }
 
 /** 게시판: tabs by tag (전체 · 공지사항 · 온보딩안내서 · 업데이트 히스토리 · 일반), pinned first, unread marked N */
@@ -137,7 +143,7 @@ export function BoardPostPage() {
   const { store } = useStore()
   const user = useUser()
   const navigate = useNavigate()
-  const { q, posts, read, nameOf } = useBoard()
+  const { q, posts, people, read, nameOf } = useBoard()
   const comments = useAsync(() => store.listBoardComments(id), [store, id])
   const edits = useAsync(() => store.listBoardPostEdits(id), [store, id])
   const [comment, setComment] = useState('')
@@ -203,6 +209,7 @@ export function BoardPostPage() {
         <ErrorNote error={error} />
         <RichView doc={post.body} />
       </Card>
+      {canCheckReads(post, user) && <ReadCheckCard post={post} people={withoutTestAccounts(people, user, readPrefs(user.preferences).showTestData)} onSent={q.reload} />}
       {(post.tags.includes(ONBOARDING_TAG) || !!edits.data?.length) && (
         // 온보딩안내서 (0033): everyone edits it; each edit — when, who, what changed, 수정 내용 — newest first
         <Card title={`수정 이력 ${edits.data?.length ?? ''}`}>
@@ -283,6 +290,82 @@ export function BoardPostPage() {
         </Modal>
       )}
     </div>
+  )
+}
+
+/**
+ * 공지 읽음 확인 (2026-12-06, 0037), for a 공지사항 post's author, admins and L3s: who has read it (and when) and who
+ * has not; 다시 알림 pops it up again, for 7 days, for those who have not read it.
+ */
+function ReadCheckCard({ post, people, onSent }: { post: BoardPost; people: Profile[]; onSent: () => void }) {
+  const { store } = useStore()
+  const reads = useAsync(() => store.listBoardPostReads(post.id), [store, post.id])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<Error | null>(null)
+  const [sent, setSent] = useState(false)
+  const check = reads.data ? readCheck(post, people, reads.data) : null
+  const chip = 'te-clip rounded-chip px-1.5 py-0.5 text-xs font-semibold'
+  async function renotify() {
+    setBusy(true)
+    try {
+      setError(null)
+      await store.renotifyBoardPost(post.id)
+      setSent(true)
+      onSent()
+    } catch (e) {
+      setError(e as Error)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card
+      title="읽음 확인"
+      action={
+        check && (
+          <Button variant="outline" className="!px-2.5 !py-1 text-xs" disabled={busy || !check.unread.length} onClick={() => void renotify()} title="안 읽은 사람이 다음에 앱을 열 때 이 공지가 다시 팝업으로 뜹니다 (7일 동안, 오늘은 그만보기와 상관없이)">
+            <BellRing size={13} /> 안 읽은 사람에게 다시 알림
+          </Button>
+        )
+      }
+    >
+      <div data-testid="read-check">
+        <ErrorNote error={reads.error ?? error} />
+        {!check ? (
+          !reads.error && <Loading />
+        ) : (
+          <>
+            <p className="mb-2 text-sm">
+              읽음 <b data-testid="read-count">{check.read.length}</b> / {check.read.length + check.unread.length}명
+              {post.renotified_at && <span className="text-muted"> · 다시 알림 {when(post.renotified_at)}</span>}
+            </p>
+            {sent && (
+              <p className="mb-2 rounded-control bg-emerald-50 px-3 py-1.5 text-sm text-emerald-900" role="status">
+                안 읽은 {check.unread.length}명에게 다음 접속 때 팝업으로 다시 뜹니다 (7일 동안).
+              </p>
+            )}
+            <div className="mb-1.5 flex flex-wrap items-center gap-1" data-testid="read-unread">
+              <span className="mr-1 text-xs font-semibold text-muted">안 읽음 {check.unread.length}</span>
+              {check.unread.map((p) => (
+                <span key={p.id} className={cx(chip, 'bg-[#FDE2E1] text-[#9A1B14]')} title={p.name} data-testid="unread-person">
+                  {p.name}
+                </span>
+              ))}
+              {!check.unread.length && <span className="text-xs text-muted">모두 읽었습니다</span>}
+            </div>
+            <div className="flex flex-wrap items-center gap-1" data-testid="read-read">
+              <span className="mr-1 text-xs font-semibold text-muted">읽음 {check.read.length}</span>
+              {check.read.map(({ person, at }) => (
+                <span key={person.id} className={cx(chip, 'bg-[#DDF3E4] text-[#1E6B3A]')} title={at ? `${person.name} · ${when(at)}` : person.name} data-testid="read-person">
+                  {person.name}
+                  {at && <span className="ml-1 font-normal opacity-70">{todayLocal(new Date(at)).slice(5).replace('-', '/')}</span>}
+                </span>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </Card>
   )
 }
 

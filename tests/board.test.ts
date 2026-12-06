@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BOARD_TAGS, NOTICE_POPUP_DAYS, noticesHiddenToday, popupNotices, canDeleteComment, canDeletePost, canEditPost, canPin, docText, editChanges, imagePaths, isUnread, keepsEditHistory, keepsOnboardingTag, postProblem, sanitizeDoc, sortPosts, withImageUrls } from '../src/domain/board'
+import { BOARD_TAGS, NOTICE_POPUP_DAYS, canCheckReads, noticesHiddenToday, popupNotices, readCheck, canDeleteComment, canDeletePost, canEditPost, canPin, docText, editChanges, imagePaths, isUnread, keepsEditHistory, keepsOnboardingTag, postProblem, sanitizeDoc, sortPosts, withImageUrls } from '../src/domain/board'
 
 const p = (content: unknown[]) => ({ type: 'paragraph', content })
 const t = (text: string, marks?: unknown[]) => ({ type: 'text', text, ...(marks ? { marks } : {}) })
@@ -130,5 +130,49 @@ describe('공지 팝업 (2026-12-06)', () => {
     expect(noticesHiddenToday(null, '2026-12-06')).toEqual([])
     expect(noticesHiddenToday('not json', '2026-12-06')).toEqual([])
     expect(noticesHiddenToday('{"day":"2026-12-06"}', '2026-12-06')).toEqual([])
+  })
+})
+
+describe('공지 읽음 확인 · 다시 알림 (2026-12-06, 0037)', () => {
+  const now = new Date('2026-12-06T09:00:00.000Z')
+  const ago = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString()
+  const post = (id: string, created: number, renotified: number | null) => ({ id, tags: ['공지사항'] as never, pinned: false, created_at: ago(created), renotified_at: renotified === null ? null : ago(renotified) })
+
+  it('a notice sent again pops up for a week more — only for those who had not read it', () => {
+    const posts = [post('again', 20, 1), post('stale', 20, 8), post('plain', 20, null), post('fresh', 2, null)]
+    const unread = new Set(['again', 'stale', 'plain'])
+    expect(popupNotices(posts, now, [], (p) => unread.has(p.id)).map((p) => p.id)).toEqual(['fresh', 'again'])
+    expect(popupNotices(posts, now).map((p) => p.id)).toEqual(['fresh']) // read (or no reads known): no second time
+    expect(popupNotices(posts, now, ['again'], () => true).map((p) => p.id)).toEqual(['fresh']) // closed / 오늘은 그만보기
+  })
+
+  it('the reads of a 공지사항 post: its author, admins and L3s', () => {
+    const notice = { author_id: 'w', tags: ['공지사항'] as never }
+    expect(canCheckReads(notice, { id: 'w', role: 'l1' })).toBe(true)
+    expect(canCheckReads(notice, { id: 'x', role: 'admin' })).toBe(true)
+    expect(canCheckReads(notice, { id: 'x', role: 'l3' })).toBe(true)
+    expect(canCheckReads(notice, { id: 'x', role: 'l2' })).toBe(false)
+    expect(canCheckReads({ author_id: 'w', tags: ['일반'] as never }, { id: 'w', role: 'admin' })).toBe(false)
+  })
+
+  it('read soonest first, not read by name; the author is left out', () => {
+    const people = [
+      { id: 'w', name: '한서윤' },
+      { id: 'a', name: '윤도현' },
+      { id: 'b', name: '서지아' },
+      { id: 'c', name: '오하린 알렉산드라' },
+      { id: 'd', name: '선우하늘빛' },
+    ]
+    const r = readCheck({ author_id: 'w' }, people, [
+      { user_id: 'b', read_at: '2026-12-06T02:00:00Z' },
+      { user_id: 'a', read_at: '2026-12-06T01:00:00Z' },
+      { user_id: 'w', read_at: '2026-12-06T00:00:00Z' },
+      { user_id: 'gone', read_at: '2026-12-06T00:30:00Z' },
+    ])
+    expect(r.read.map((x) => [x.person.id, x.at])).toEqual([
+      ['a', '2026-12-06T01:00:00Z'],
+      ['b', '2026-12-06T02:00:00Z'],
+    ])
+    expect(r.unread.map((p) => p.name)).toEqual(['선우하늘빛', '오하린 알렉산드라'])
   })
 })

@@ -27,12 +27,16 @@ const readHidden = (userId: string, today: string): string[] => {
  * 공지사항 posts of the last 7 days, one at a time — 닫기 shows the next one. 오늘은 그만보기 hides every notice
  * there is now until tomorrow (kept in this browser); one written after that still pops up. A notice shown here
  * is read on the board. 게시판에서 보기 opens the post and closes the rest until the app is opened again.
+ * 다시 알림 (0037): a notice its author, an admin or an L3 sent again pops up for 7 more days for those who have not read it.
  */
 export function NoticePopup() {
   const { store } = useStore()
   const user = useUser()
   const [posts, setPosts] = useState<BoardPost[]>([])
   const [reads, setReads] = useState<Set<string>>(new Set())
+  // the posts I had not read when the notices were looked for: a notice sent again (다시 알림) pops up for them
+  // (kept as it was, so the notice stays up after the popup marks it read)
+  const [unreadThen, setUnreadThen] = useState<Set<string>>(new Set())
   const [names, setNames] = useState<Map<string, string>>(new Map())
   const [now, setNow] = useState(() => new Date())
   // closed since the app was opened (a new day starts over)
@@ -48,8 +52,10 @@ export function NoticePopup() {
         ([list, read, people]) => {
           if (!alive) return
           const today = todayLocal()
+          const readSet = new Set(read)
           setPosts(list)
-          setReads(new Set(read))
+          setReads(readSet)
+          setUnreadThen(new Set(list.filter((p) => isUnread(p, readSet, user.id)).map((p) => p.id)))
           setNames(new Map(people.map((p) => [p.id, p.name])))
           setNow(new Date())
           setClosed((c) => (c.day === today ? c : { day: today, ids: [] }))
@@ -71,7 +77,7 @@ export function NoticePopup() {
     }
   }, [store, user.id])
 
-  const today = popupNotices(posts, now, hidden)
+  const today = popupNotices(posts, now, hidden, (p) => unreadThen.has(p.id))
   const queue = today.filter((p) => !closed.ids.includes(p.id))
   const open = queue[0]
   const openId = open?.id

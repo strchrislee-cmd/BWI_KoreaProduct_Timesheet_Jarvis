@@ -24,6 +24,7 @@ import { MobileDayLog } from './mobile/MobileDayLog'
 import { displayName } from './projectUi'
 import { useTimesheets } from './TimesheetsLayout'
 import { useColorPrefs } from './useColorPrefs'
+import { PlanHint } from './planUi'
 import { syncKanban } from '../../data/kanbanSync'
 import { EMPTY_TASK_CONFIRM, QUICK_SLOTS, QUICK_TASKS, quickTaskFor, quickTaskName, slotOf } from '../../domain/quickTasks'
 import { QuickSlotTabs } from './QuickSlotTabs'
@@ -388,9 +389,11 @@ export function DailyLog() {
   }
   const unmappedLabels = [...new Set(work.filter((s) => !s.group_project_id && s.label).map((s) => s.label))]
 
+  // the Planner's events whose author is in the people lists (test accounts' stay out of sight)
+  const planAuthors = useMemo(() => new Set(profiles.map((p) => p.id)), [profiles])
   const logCard = (
     <Card
-      className={cx('flex min-h-0 flex-col', fitHeight && 'h-full')}
+      className={cx('relative flex min-h-0 flex-col', fitHeight && 'h-full')}
       title={
         <span
           className={cx('flex items-center gap-2', layout.enabled && 'cursor-grab touch-none select-none')}
@@ -474,6 +477,8 @@ export function DailyLog() {
           />
         </div>
       )}
+      {/* Gantt Planner (2026-12-06): this person's events of the day, as a faint strip at the right edge */}
+      {!isMobile && <PlanHint who={engineer.id} day={date} visible={planAuthors} projects={projects} />}
     </Card>
   )
   const todayPanel = (

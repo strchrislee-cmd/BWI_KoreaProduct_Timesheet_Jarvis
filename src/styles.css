@@ -295,6 +295,27 @@ body[data-layout-editing] .te-dock-root {
     grid-row: span var(--h) / span var(--h);
   }
 }
+/* Home (2026-12-06): when Home opens, each widget's card rises into its own place, one after another
+   (--i: its place in the order). Off when the system asks for less motion. */
+@keyframes te-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.te-rise {
+  animation: te-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .te-rise {
+    animation: none;
+  }
+}
 
 /* 게시판 posts (2026-12-01): the editor and the read view share these */
 .te-prose {

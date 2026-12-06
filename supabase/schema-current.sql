@@ -363,6 +363,22 @@ end $$;
 
 
 --
+-- Name: board_post_reads(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.board_post_reads(p_post uuid) RETURNS TABLE(user_id uuid, read_at timestamp with time zone)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not public.can_check_board_reads(p_post) then
+    raise exception 'only the author, admins and L3s see who has read a notice' using errcode = '42501';
+  end if;
+  return query select r.user_id, r.read_at from public.board_reads r where r.post_id = p_post order by r.read_at;
+end $$;
+
+
+--
 -- Name: board_posts_edit_log(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -398,7 +414,10 @@ CREATE FUNCTION public.board_posts_keep() RETURNS trigger
 begin
   new.author_id := old.author_id;
   new.created_at := old.created_at;
-  if current_setting('board.pinning', true) is distinct from 'on' then
+  if current_setting('board.renotify', true) is distinct from 'on' then
+    new.renotified_at := old.renotified_at;
+  end if;
+  if current_setting('board.pinning', true) is distinct from 'on' and current_setting('board.renotify', true) is distinct from 'on' then
     new.pinned := old.pinned;
     new.updated_at := now();
   end if;
@@ -424,6 +443,20 @@ begin
   end if;
   return new;
 end $$;
+
+
+--
+-- Name: can_check_board_reads(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.can_check_board_reads(p_post uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select exists (select 1 from public.board_posts p
+                  where p.id = p_post and '공지사항' = any (p.tags)
+                    and (p.author_id = auth.uid() or public.is_admin() or public.current_app_role() = 'l3'))
+$$;
 
 
 --
@@ -1170,6 +1203,21 @@ $$;
 
 
 --
+-- Name: plan_events_keep(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.plan_events_keep() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+  new.created_by := old.created_by;
+  new.created_at := old.created_at;
+  new.updated_at := now();
+  return new;
+end $$;
+
+
+--
 -- Name: project_name_key(text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1377,6 +1425,27 @@ begin
   where id = t.id;
   delete from public.kanban_cards where id = r.id;
   return t.id;
+end $$;
+
+
+--
+-- Name: renotify_board_post(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.renotify_board_post(p_post uuid) RETURNS timestamp with time zone
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_at timestamptz := now();
+begin
+  if not public.can_check_board_reads(p_post) then
+    raise exception 'only the author, admins and L3s send a notice again' using errcode = '42501';
+  end if;
+  perform set_config('board.renotify', 'on', true);
+  update public.board_posts set renotified_at = v_at where id = p_post;
+  perform set_config('board.renotify', 'off', true);
+  return v_at;
 end $$;
 
 
@@ -1624,6 +1693,32 @@ end $$;
 
 
 --
+-- Name: set_hire_date(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.set_hire_date(p_user uuid, p_hire date) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not (public.is_admin() or public.current_app_role() = 'l3') then
+    raise exception 'only admins and L3s set the hire date' using errcode = '42501';
+  end if;
+  if p_hire is null then
+    delete from public.leave_balances where user_id = p_user and base_date is null;
+    update public.leave_balances set hire_date = null, updated_by = auth.uid(), updated_at = now() where user_id = p_user;
+    return;
+  end if;
+  if p_hire > current_date + 366 then
+    raise exception '입사일이 너무 먼 미래입니다' using errcode = '22023';
+  end if;
+  insert into public.leave_balances (user_id, hire_date, updated_by, updated_at)
+  values (p_user, p_hire, auth.uid(), now())
+  on conflict (user_id) do update set hire_date = excluded.hire_date, updated_by = excluded.updated_by, updated_at = now();
+end $$;
+
+
+--
 -- Name: set_leave_balance(uuid, date, numeric); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1636,7 +1731,8 @@ begin
     raise exception 'only admins and L3s set remaining leave' using errcode = '42501';
   end if;
   if p_days is null then
-    delete from public.leave_balances where user_id = p_user;
+    delete from public.leave_balances where user_id = p_user and hire_date is null;
+    update public.leave_balances set base_date = null, base_days = null, updated_by = auth.uid(), updated_at = now() where user_id = p_user;
     return;
   end if;
   if p_date is null then
@@ -2035,6 +2131,7 @@ CREATE TABLE public.board_posts (
     pinned boolean DEFAULT false NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    renotified_at timestamp with time zone,
     CONSTRAINT board_posts_body_text_check CHECK ((char_length(body_text) <= 20000)),
     CONSTRAINT board_posts_tags_check CHECK ((((cardinality(tags) >= 1) AND (cardinality(tags) <= 3)) AND (tags <@ ARRAY['공지사항'::text, '온보딩안내서'::text, '업데이트 히스토리'::text, '일반'::text]))),
     CONSTRAINT board_posts_title_check CHECK (((char_length(btrim(title)) >= 1) AND (char_length(btrim(title)) <= 200)))
@@ -2196,11 +2293,14 @@ ALTER TABLE public.kanban_moves ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY
 
 CREATE TABLE public.leave_balances (
     user_id uuid NOT NULL,
-    base_date date NOT NULL,
-    base_days numeric(6,2) NOT NULL,
+    base_date date,
+    base_days numeric(6,2),
     updated_by uuid,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT leave_balances_base_days_check CHECK (((base_days >= ('-99'::integer)::numeric) AND (base_days <= (999)::numeric)))
+    hire_date date,
+    CONSTRAINT leave_balances_base_days_check CHECK (((base_days >= ('-99'::integer)::numeric) AND (base_days <= (999)::numeric))),
+    CONSTRAINT leave_balances_base_pair CHECK (((base_date IS NULL) = (base_days IS NULL))),
+    CONSTRAINT leave_balances_has_value CHECK (((base_date IS NOT NULL) OR (hire_date IS NOT NULL)))
 );
 
 
@@ -2269,6 +2369,33 @@ CREATE TABLE public.org_settings (
     CONSTRAINT org_settings_ai_daily_limit_check CHECK (((ai_daily_limit >= 0) AND (ai_daily_limit <= 200))),
     CONSTRAINT org_settings_chip_chars_check CHECK (((chip_chars >= 5) AND (chip_chars <= 12))),
     CONSTRAINT org_settings_id_check CHECK ((id = 1))
+);
+
+
+--
+-- Name: plan_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.plan_events (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    title text NOT NULL,
+    kind text DEFAULT 'bar'::text NOT NULL,
+    start_date date NOT NULL,
+    end_date date NOT NULL,
+    important boolean DEFAULT false NOT NULL,
+    assignees uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    group_project_id uuid,
+    note text DEFAULT ''::text NOT NULL,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT plan_events_assignees_check CHECK ((cardinality(assignees) <= 100)),
+    CONSTRAINT plan_events_check CHECK ((end_date >= start_date)),
+    CONSTRAINT plan_events_check1 CHECK (((kind = 'bar'::text) OR (end_date = start_date))),
+    CONSTRAINT plan_events_check2 CHECK (((end_date - start_date) <= 3660)),
+    CONSTRAINT plan_events_kind_check CHECK ((kind = ANY (ARRAY['bar'::text, 'milestone'::text]))),
+    CONSTRAINT plan_events_note_check CHECK ((char_length(note) <= 2000)),
+    CONSTRAINT plan_events_title_check CHECK (((char_length(btrim(title)) >= 1) AND (char_length(btrim(title)) <= 200)))
 );
 
 
@@ -2777,6 +2904,14 @@ ALTER TABLE ONLY public.org_settings
 
 
 --
+-- Name: plan_events plan_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.plan_events
+    ADD CONSTRAINT plan_events_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: profiles profiles_email_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3072,6 +3207,13 @@ CREATE INDEX leave_requests_user_idx ON public.leave_requests USING btree (user_
 
 
 --
+-- Name: plan_events_dates; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX plan_events_dates ON public.plan_events USING btree (end_date, start_date);
+
+
+--
 -- Name: profiles_manager_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3293,6 +3435,13 @@ CREATE TRIGGER leave_requests_news AFTER INSERT OR DELETE ON public.leave_reques
 --
 
 CREATE TRIGGER org_settings_touch BEFORE UPDATE ON public.org_settings FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
+
+
+--
+-- Name: plan_events plan_events_keep; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER plan_events_keep BEFORE UPDATE ON public.plan_events FOR EACH ROW EXECUTE FUNCTION public.plan_events_keep();
 
 
 --
@@ -3630,6 +3779,22 @@ ALTER TABLE ONLY public.leave_requests
 
 ALTER TABLE ONLY public.master_imports
     ADD CONSTRAINT master_imports_uploaded_by_fkey FOREIGN KEY (uploaded_by) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: plan_events plan_events_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.plan_events
+    ADD CONSTRAINT plan_events_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: plan_events plan_events_group_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.plan_events
+    ADD CONSTRAINT plan_events_group_project_id_fkey FOREIGN KEY (group_project_id) REFERENCES public.group_projects(id) ON DELETE SET NULL;
 
 
 --
@@ -4274,6 +4439,40 @@ CREATE POLICY org_settings_update ON public.org_settings FOR UPDATE TO authentic
 
 
 --
+-- Name: plan_events; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.plan_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: plan_events plan_events_delete; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY plan_events_delete ON public.plan_events FOR DELETE TO authenticated USING (((created_by = auth.uid()) OR public.is_admin() OR (public.current_app_role() = 'l3'::public.app_role)));
+
+
+--
+-- Name: plan_events plan_events_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY plan_events_insert ON public.plan_events FOR INSERT TO authenticated WITH CHECK ((created_by = auth.uid()));
+
+
+--
+-- Name: plan_events plan_events_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY plan_events_select ON public.plan_events FOR SELECT TO authenticated USING (true);
+
+
+--
+-- Name: plan_events plan_events_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY plan_events_update ON public.plan_events FOR UPDATE TO authenticated USING (((created_by = auth.uid()) OR public.is_admin() OR (public.current_app_role() = 'l3'::public.app_role))) WITH CHECK (((created_by = auth.uid()) OR public.is_admin() OR (public.current_app_role() = 'l3'::public.app_role)));
+
+
+--
 -- Name: profiles; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -4673,6 +4872,15 @@ GRANT ALL ON FUNCTION public.apply_master_import(p_file_name text, p_source text
 
 
 --
+-- Name: FUNCTION board_post_reads(p_post uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.board_post_reads(p_post uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.board_post_reads(p_post uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.board_post_reads(p_post uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION board_posts_edit_log(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -4694,6 +4902,15 @@ GRANT ALL ON FUNCTION public.board_posts_keep() TO service_role;
 
 REVOKE ALL ON FUNCTION public.board_posts_news() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.board_posts_news() TO service_role;
+
+
+--
+-- Name: FUNCTION can_check_board_reads(p_post uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.can_check_board_reads(p_post uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.can_check_board_reads(p_post uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.can_check_board_reads(p_post uuid) TO service_role;
 
 
 --
@@ -4997,6 +5214,14 @@ GRANT ALL ON FUNCTION public.my_team() TO service_role;
 
 
 --
+-- Name: FUNCTION plan_events_keep(); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.plan_events_keep() TO authenticated;
+GRANT ALL ON FUNCTION public.plan_events_keep() TO service_role;
+
+
+--
 -- Name: FUNCTION project_name_key(p_name text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -5064,6 +5289,15 @@ GRANT ALL ON FUNCTION public.rename_group_project(p_id uuid, p_name text) TO ser
 REVOKE ALL ON FUNCTION public.rename_task(p_card uuid, p_description text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.rename_task(p_card uuid, p_description text) TO authenticated;
 GRANT ALL ON FUNCTION public.rename_task(p_card uuid, p_description text) TO service_role;
+
+
+--
+-- Name: FUNCTION renotify_board_post(p_post uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.renotify_board_post(p_post uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.renotify_board_post(p_post uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.renotify_board_post(p_post uuid) TO service_role;
 
 
 --
@@ -5145,6 +5379,15 @@ GRANT ALL ON FUNCTION public.set_ai_key(p_key text) TO service_role;
 REVOKE ALL ON FUNCTION public.set_board_pin(p_id uuid, p_pinned boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.set_board_pin(p_id uuid, p_pinned boolean) TO authenticated;
 GRANT ALL ON FUNCTION public.set_board_pin(p_id uuid, p_pinned boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION set_hire_date(p_user uuid, p_hire date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.set_hire_date(p_user uuid, p_hire date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_hire_date(p_user uuid, p_hire date) TO authenticated;
+GRANT ALL ON FUNCTION public.set_hire_date(p_user uuid, p_hire date) TO service_role;
 
 
 --
@@ -5412,6 +5655,14 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.nonwork_items TO service_role;
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.org_settings TO authenticated;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.org_settings TO service_role;
+
+
+--
+-- Name: TABLE plan_events; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.plan_events TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.plan_events TO service_role;
 
 
 --

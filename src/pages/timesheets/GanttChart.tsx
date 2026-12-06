@@ -10,6 +10,7 @@ import { useAsync } from '../../lib/hooks'
 import { moveItem } from '../../lib/ordering'
 import { useDragReorder } from '../../lib/useDragReorder'
 import { categoryColor } from './colors'
+import { Planner } from './GanttPlanner'
 import { displayName } from './projectUi'
 import { useTimesheets } from './TimesheetsLayout'
 
@@ -53,7 +54,7 @@ function spans<T>(buckets: GanttBucket[], pick: (b: GanttBucket) => T): { start:
  * Projects → Gantt Chart (2026-12-06). History: the Daily Log of the person above as bars — one row per project
  * (drag a row's handle to move it up or down; your order is kept), time along the top by 1 · 2 · 4 hours, day,
  * week or month, from the start day you choose to the date above. 재생 lets the records flow from the start of
- * the period to the latest one, a step every 0.2–2 seconds. Planner comes later.
+ * the period to the latest one, a step every 0.2–2 seconds. Planner (0037): the team's plan events (GanttPlanner.tsx).
  */
 export function GanttChart() {
   const [params, setParams] = useSearchParams()
@@ -70,16 +71,11 @@ export function GanttChart() {
         {(['planner', 'history'] as const).map((v) => (
           <button key={v} type="button" role="tab" aria-selected={view === v} data-tab={v} className={cx(TAB, view === v ? 'bg-primary text-white' : 'bg-white/70 text-muted hover:bg-white')} onClick={() => setView(v)}>
             {v === 'planner' ? 'Planner' : 'History'}
-            {v === 'planner' && <span className={cx('rounded-full px-1.5 text-[10px] font-bold', view === v ? 'bg-white/30' : 'bg-black/10')}>준비 중</span>}
           </button>
         ))}
       </div>
       {view === 'planner' ? (
-        <Card title="Planner">
-          <p className="text-sm text-muted" data-testid="gantt-planner">
-            준비 중입니다. 프로젝트마다 계획 막대(이름 · 시작일 · 종료일)를 넣고, History의 실제 기록과 나란히 비교하는 화면을 만들 예정입니다. 지금은 <b>History</b>에서 실제 업무 흐름을 볼 수 있습니다.
-          </p>
-        </Card>
+        <Planner />
       ) : (
         <History />
       )}

@@ -23,6 +23,8 @@ export interface BoardPost {
   created_at: string
   updated_at: string
   comment_count: number
+  /** 다시 알림 (0037): when the author, an admin or an L3 last sent the notice again */
+  renotified_at?: string | null
 }
 
 export interface BoardComment {
@@ -224,11 +226,16 @@ export const isUnread = (p: Pick<BoardPost, 'id' | 'author_id'>, read: Set<strin
 
 /** 공지 팝업 (2026-12-06): a 공지사항 post pops up when the app is opened, for this many days after it was written */
 export const NOTICE_POPUP_DAYS = 7
-/** the notices to pop up now: 공지사항 written in the last NOTICE_POPUP_DAYS days, without `skip` — in the board's order */
-export function popupNotices<T extends Pick<BoardPost, 'id' | 'tags' | 'pinned' | 'created_at'>>(posts: T[], now: Date, skip: Iterable<string> = []): T[] {
+/**
+ * the notices to pop up now: 공지사항 written in the last NOTICE_POPUP_DAYS days, and (다시 알림, 0037) the ones sent
+ * again in that time to those who have not read them (`unread`) — without `skip`, in the board's order
+ */
+export function popupNotices<T extends Pick<BoardPost, 'id' | 'tags' | 'pinned' | 'created_at' | 'renotified_at'>>(posts: T[], now: Date, skip: Iterable<string> = [], unread: (p: T) => boolean = () => false): T[] {
   const out = new Set(skip)
   const from = new Date(now.getTime() - NOTICE_POPUP_DAYS * 86_400_000).toISOString()
-  return sortPosts(posts.filter((p) => p.tags.includes(NOTICE_TAG) && p.created_at >= from && p.created_at <= now.toISOString() && !out.has(p.id)))
+  const to = now.toISOString()
+  const within = (t: string | null | undefined) => !!t && t >= from && t <= to
+  return sortPosts(posts.filter((p) => p.tags.includes(NOTICE_TAG) && !out.has(p.id) && (within(p.created_at) || (within(p.renotified_at) && unread(p)))))
 }
 /** 오늘은 그만보기: the notices hidden for `today` (what the browser kept: {"day":"2026-12-06","ids":[…]}; another day = none) */
 export function noticesHiddenToday(kept: string | null, today: string): string[] {
@@ -259,3 +266,26 @@ export function editChanges(before: Editable, after: Editable): string[] {
 }
 export const canPin = (me: { role: Role }) => me.role === 'admin' || me.role === 'l3'
 export const canDeleteComment = (c: Pick<BoardComment, 'author_id'>, me: { id: string; role: Role }) => c.author_id === me.id || me.role === 'admin'
+
+/** 공지 읽음 확인 (2026-12-06, 0037): a 공지사항 post's author, admins and L3s see who has read it and send it again */
+export const canCheckReads = (p: Pick<BoardPost, 'author_id' | 'tags'>, me: { id: string; role: Role }) =>
+  p.tags.includes(NOTICE_TAG) && (p.author_id === me.id || me.role === 'admin' || me.role === 'l3')
+
+/** someone who has opened a post, and when */
+export interface BoardRead {
+  user_id: string
+  read_at: string
+}
+
+/** who has read the post (soonest first) and who has not (by name) — everyone in `people` but the author */
+export function readCheck<P extends { id: string; name: string }>(post: Pick<BoardPost, 'author_id'>, people: P[], reads: BoardRead[]): { read: { person: P; at: string }[]; unread: P[] } {
+  const at = new Map(reads.map((r) => [r.user_id, r.read_at]))
+  const others = people.filter((p) => p.id !== post.author_id)
+  return {
+    read: others
+      .filter((p) => at.has(p.id))
+      .map((person) => ({ person, at: at.get(person.id)! }))
+      .sort((a, b) => a.at.localeCompare(b.at)),
+    unread: others.filter((p) => !at.has(p.id)).sort((a, b) => a.name.localeCompare(b.name, 'ko')),
+  }
+}

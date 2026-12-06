@@ -189,7 +189,7 @@ export function LeavePage() {
         </Card>
 
         <Card title="잔여휴가">
-          <p className="mb-2 text-xs text-muted">Org Chart에서 관리자 · L3가 넣은 기준일의 남은 일수에서, 그 뒤에 넣은 Annual leave · 반차 · Company leave(회사 지정일)(평일)를 뺀 값입니다.</p>
+          <p className="mb-2 text-xs text-muted">Org Chart에서 관리자 · L3가 넣은 기준일의 남은 일수(또는 입사일로 계산한 올해 연차)에서, 그 뒤에 넣은 Annual leave · 반차 · Company leave(회사 지정일)(평일)를 뺀 값입니다.</p>
           {!ids.length ? (
             <p className="text-sm text-muted">보여 줄 사람이 없습니다.</p>
           ) : balances.error ? (
@@ -199,7 +199,7 @@ export function LeavePage() {
           ) : (
             <ul className="space-y-1">
               {ids.map((id) => {
-                const row = balances.data?.get(id)
+                const row = balances.data?.rows.get(id)
                 return (
                   <li key={id} className="rounded-control bg-white/70 px-2.5 py-1.5 text-sm" data-testid="leave-balance-row" data-person={id}>
                     <div className="flex items-center gap-2">

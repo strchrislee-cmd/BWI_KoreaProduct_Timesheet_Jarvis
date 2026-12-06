@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canDeleteLeave, canSetLeaveFor, daysText, leaveBalance, leaveLength, leaveRange, leaveWhen, showsLeave, upcomingLeave } from '../src/domain/leave'
+import { addMonths, canDeleteLeave, canSetLeaveFor, daysText, leaveBalance, leaveLength, leaveRange, leaveWhen, leaveYear, showsLeave, upcomingLeave } from '../src/domain/leave'
 import type { LeaveType } from '../src/domain/types'
 import { NEWS_KIND_LABEL, newsTabOf } from '../src/domain/news'
 import { DEFAULT_LEAVE_HOURS, LEAVE_TARGET } from '../src/domain/aggregate'
@@ -84,26 +84,73 @@ describe('잔여휴가 (2026-12-04, 0036)', () => {
   it('takes off the Annual leave and half days after the day it was set — weekdays only', () => {
     // 12/04 (Fri) itself is in the number already; 12/07 (Mon) used, 12/11–12/14 Fri + Mon (the weekend is not), a half day planned
     const r = leaveBalance(b, [l('2026-12-04', '2026-12-04'), l('2026-12-07', '2026-12-07'), l('2026-12-11', '2026-12-14'), l('2026-12-16', '2026-12-16', 'half_pm', 4)], '2026-12-09')
-    expect(r).toEqual({ remaining: 8.5, used: 1, planned: 2.5 })
+    expect(r).toMatchObject({ remaining: 8.5, used: 1, planned: 2.5 })
   })
 
   it('takes off Company leave (회사 지정일) too', () => {
     // 12/08 (Tue) used, 12/24–12/27 Thu + Fri planned (the weekend is not)
     const r = leaveBalance(b, [l('2026-12-08', '2026-12-08', 'company'), l('2026-12-24', '2026-12-27', 'company')], '2026-12-09')
-    expect(r).toEqual({ remaining: 9, used: 1, planned: 2 })
+    expect(r).toMatchObject({ remaining: 9, used: 1, planned: 2 })
   })
 
   it('leaves the other types and other people alone', () => {
     const r = leaveBalance(b, [l('2026-12-08', '2026-12-08', 'sick'), l('2026-12-08', '2026-12-08', 'biz_trip'), l('2026-12-08', '2026-12-08', 'parental'), l('2026-12-08', '2026-12-08', 'gemba_walk'), l('2026-12-08', '2026-12-08', 'annual', 8, 'v'), l('2026-12-08', '2026-12-08', 'company', 8, 'v')], '2026-12-09')
-    expect(r).toEqual({ remaining: 12, used: 0, planned: 0 })
+    expect(r).toMatchObject({ remaining: 12, used: 0, planned: 0 })
   })
 
   it('counts a leave that started before the day from the next day on', () => {
-    expect(leaveBalance(b, [l('2026-12-02', '2026-12-08')], '2026-12-04')).toEqual({ remaining: 10, used: 0, planned: 2 })
+    expect(leaveBalance(b, [l('2026-12-02', '2026-12-08')], '2026-12-04')).toMatchObject({ remaining: 10, used: 0, planned: 2 })
   })
 
   it('reads in days', () => {
     expect(daysText(9.5)).toBe('9.5일')
     expect(daysText(-1)).toBe('-1일')
+  })
+})
+
+describe('연차 자동 발생 (2026-12-06, 0037: 입사일 · 근로기준법 60조)', () => {
+  it('the first year: a day for each whole month worked, at most 11', () => {
+    expect(leaveYear('2026-05-15', '2026-05-14')).toBeNull()
+    expect(leaveYear('2026-05-15', '2026-05-15')).toEqual({ from: '2026-05-15', to: '2027-05-14', days: 0, years: 0 })
+    expect(leaveYear('2026-05-15', '2026-06-14')?.days).toBe(0)
+    expect(leaveYear('2026-05-15', '2026-06-15')?.days).toBe(1)
+    expect(leaveYear('2026-05-15', '2026-12-06')?.days).toBe(6)
+    expect(leaveYear('2026-05-15', '2027-05-14')?.days).toBe(11)
+  })
+
+  it('from one year: 15 days, one more every two years from the third, at most 25; the year runs from the anniversary', () => {
+    expect(leaveYear('2025-05-15', '2026-05-15')).toEqual({ from: '2026-05-15', to: '2027-05-14', days: 15, years: 1 })
+    expect(leaveYear('2024-03-04', '2026-12-06')).toEqual({ from: '2026-03-04', to: '2027-03-03', days: 15, years: 2 })
+    expect(leaveYear('2023-03-04', '2026-12-06')?.days).toBe(16) // 3 years
+    expect(leaveYear('2021-03-04', '2026-12-06')?.days).toBe(17) // 5 years
+    expect(leaveYear('2000-01-02', '2026-12-06')?.days).toBe(25) // 26 years: the cap
+  })
+
+  it('a hire date on a month end or 02-29 keeps to the last day of shorter months', () => {
+    expect(addMonths('2024-02-29', 12)).toBe('2025-02-28')
+    expect(addMonths('2026-01-31', 1)).toBe('2026-02-28')
+    expect(leaveYear('2026-01-31', '2026-02-28')?.days).toBe(1)
+    expect(leaveYear('2024-02-29', '2025-02-28')).toMatchObject({ from: '2025-02-28', days: 15 })
+  })
+
+  const l = (start: string, end: string, hours = 8) => ({ user_id: 'u', leave_type: 'annual' as LeaveType, start_date: start, end_date: end, hours_per_day: hours })
+
+  it('with a hire date: the leave year’s days minus the leave in that year (not the year before or after)', () => {
+    const b = { user_id: 'u', base_date: null, base_days: null, hire_date: '2024-03-04' }
+    // 2026-03-02 (Mon) is last leave year; 12/07 used, 12/09 half planned; 2027-03-04 is next leave year
+    const r = leaveBalance(b, [l('2026-03-02', '2026-03-02'), l('2026-12-07', '2026-12-07'), l('2026-12-09', '2026-12-09', 4), l('2027-03-04', '2027-03-04')], '2026-12-08')
+    expect(r).toMatchObject({ remaining: 13.5, used: 1, planned: 0.5, start: { days: 15, date: '2026-03-04', manual: false } })
+    expect(r?.year?.years).toBe(2)
+  })
+
+  it('a remaining leave put in by hand inside the current leave year counts instead; one from an earlier year does not', () => {
+    const inside = { user_id: 'u', base_date: '2026-12-04', base_days: 10, hire_date: '2024-03-04' }
+    expect(leaveBalance(inside, [l('2026-12-07', '2026-12-07')], '2026-12-08')).toMatchObject({ remaining: 9, start: { manual: true, days: 10 } })
+    const earlier = { user_id: 'u', base_date: '2026-01-05', base_days: 3, hire_date: '2024-03-04' }
+    expect(leaveBalance(earlier, [], '2026-12-08')).toMatchObject({ remaining: 15, start: { manual: false } })
+  })
+
+  it('nothing to start from before the hire date (with no remaining leave by hand)', () => {
+    expect(leaveBalance({ user_id: 'u', base_date: null, base_days: null, hire_date: '2027-01-04' }, [], '2026-12-08')).toBeNull()
   })
 })

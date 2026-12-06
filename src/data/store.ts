@@ -28,7 +28,8 @@ import type { ProjectDeletion, ProjectScope, ShareRequest } from '../domain/proj
 import type { QuickLink, QuickLinkNote } from '../domain/quickLinks'
 import type { TeamNews } from '../domain/news'
 import type { CardMerge } from '../domain/cardMerges'
-import type { BoardComment, BoardPost, BoardPostEdit, BoardTag } from '../domain/board'
+import type { BoardComment, BoardPost, BoardPostEdit, BoardRead, BoardTag } from '../domain/board'
+import type { PlanEvent, PlanEventInput } from '../domain/planner'
 import type { LeaveBalance } from '../domain/leave'
 
 /**
@@ -187,6 +188,8 @@ export interface DataStore {
   listLeaveBalances(): Promise<LeaveBalance[]>
   /** admins and L3s: someone's remaining days on a day (days null: clear it) */
   setLeaveBalance(userId: string, baseDate: string | null, days: number | null): Promise<void>
+  /** (0037) admins and L3s: someone's hire date — the leave of the current leave year is worked out from it (null: clear it) */
+  setHireDate(userId: string, hire: string | null): Promise<void>
   deleteLeave(id: string): Promise<void>
 
   listInvitations(): Promise<Invitation[]>
@@ -234,6 +237,10 @@ export interface DataStore {
   /** the posts I have opened */
   listBoardReads(): Promise<string[]>
   markBoardRead(postId: string): Promise<void>
+  /** 공지 읽음 확인 (0037): who has opened a 공지사항 post, and when — its author, admins and L3s */
+  listBoardPostReads(postId: string): Promise<BoardRead[]>
+  /** 다시 알림 (0037): the notice pops up again for those who have not read it; returns when */
+  renotifyBoardPost(postId: string): Promise<string>
   /** a pasted picture (already shrunk); returns its storage path (<my id>/<file>) */
   uploadBoardImage(image: Blob, ext: 'webp' | 'png' | 'jpg'): Promise<string>
   /** short-lived links to show pictures, by path */
@@ -262,6 +269,12 @@ export interface DataStore {
   setTeamsWebhook(url: string | null): Promise<void>
   /** admins: the end of the Teams address when one is set */
   teamsWebhookHint(): Promise<string | null>
+
+  // Gantt Planner (0037): the team's plan events, open to all
+  listPlanEvents(): Promise<PlanEvent[]>
+  /** new (no id) or one I may change (mine; any as admin or L3); returns its id */
+  savePlanEvent(e: PlanEventInput): Promise<string>
+  deletePlanEvent(id: string): Promise<void>
 
   /** Admins: every record they can read, table by table, for a JSON backup (no keys or invite tokens) */
   exportBackup(): Promise<Backup>
@@ -298,6 +311,8 @@ export const BACKUP_TABLES = [
   'board_post_edits',
   'team_news',
   'team_news_reads',
+  'leave_balances',
+  'plan_events',
 ] as const
 
 export interface Backup {

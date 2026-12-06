@@ -134,9 +134,11 @@ export function OrgChart() {
                   {canSetBalance && showsLeave(p) && (
                     <BalanceInputs
                       person={p}
-                      row={balances.data?.get(p.id)}
+                      row={balances.data?.rows.get(p.id)}
+                      saved={balances.data?.saved.get(p.id)}
                       today={today}
                       onSave={(baseDate, days) => void run(() => store.setLeaveBalance(p.id, baseDate, days)).then(balances.reload)}
+                      onHire={(hire) => void run(() => store.setHireDate(p.id, hire)).then(balances.reload)}
                     />
                   )}
                   {isAdmin && (

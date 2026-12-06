@@ -29,11 +29,12 @@ import { NewsWidget } from './NewsWidget'
 import { projectKeyOf } from '../domain/myProjects'
 import { CLOCK_ZONES, zonedClock, type ClockZone } from '../lib/clockZones'
 import { QuickLinksWidget } from './QuickLinksWidget'
+import { UpcomingPlansWidget } from './timesheets/planUi'
 
 /** a teammate with no Daily Log record for this long is shown faded (as on the Kanban board) */
 const STALE_MINUTES = 120
-/** the gap between widgets (px, gap-4) — used to turn a resize drag into columns and rows */
-const GAP = 16
+/** the gap between widgets (px, gap-3; 16 before 2026-12-06) — used to turn a resize drag into columns and rows */
+const GAP = 12
 /** how far ahead the 휴가 widget looks (days, today included) */
 const LEAVE_DAYS = 14
 
@@ -53,7 +54,7 @@ interface HomeData {
  * Home (2026-11-29): widgets in a bento grid, like the first Home design. 배치 편집: add (+), remove (×),
  * move (drag the title) and resize (drag the corner, in grid columns × rows); saved per person.
  * Widgets: 오늘 내 업무, 팀 진행 업무, 업무 기록 (longest first in a period), 휴가 (me + checked teammates),
- * 퀵링크 (my links and my team's, 2026-11-30).
+ * 퀵링크 (my links and my team's, 2026-11-30), 다가오는 일정 (Gantt Planner, 2026-12-06).
  */
 export function Home() {
   const tr = useT()
@@ -152,6 +153,8 @@ export function Home() {
       <NoticesWidget />
     ) : type === 'news' ? (
       <NewsWidget profiles={d.profiles} />
+    ) : type === 'plans' ? (
+      <UpcomingPlansWidget visible={new Set(d.profiles.map((p) => p.id))} projects={d.projects} today={today} />
     ) : (
       <LeaveWidget d={d} today={today} />
     )
@@ -160,6 +163,7 @@ export function Home() {
     team: { to: `/work/kanban?date=${today}`, label: 'Daily Kanban' },
     worklog: { to: `/work/kanban?date=${today}`, label: 'Daily Kanban' },
     leave: { to: `/team/calendar?date=${today}`, label: 'Calendar' },
+    plans: { to: `/projects/gantt?view=planner&date=${today}`, label: 'Planner' },
     quicklinks: { to: `/projects?date=${today}`, label: 'Project hub' },
     notices: { to: `/board?tag=${encodeURIComponent('공지사항')}`, label: '게시판' },
     news: { to: '/board', label: '게시판' },
@@ -185,18 +189,18 @@ export function Home() {
       {!data.data ? (
         !data.error && <Loading />
       ) : (
-        <div ref={gridRef} className={cx('te-home-grid grid gap-4 md:grid-cols-4', editing && 'te-dot-grid -m-2 rounded-card p-2')} data-testid="home-grid" data-editing={editing || undefined}>
-          {list.map((place) => (
+        <div ref={gridRef} className={cx('te-home-grid grid gap-3 md:grid-cols-4', editing && 'te-dot-grid -m-2 rounded-card p-2')} data-testid="home-grid" data-editing={editing || undefined}>
+          {list.map((place, i) => (
             <section
               key={place.type}
               data-widget={place.type}
               data-w={place.w}
               data-h={place.h}
               className={cx('te-widget @container relative min-h-0 min-w-0', editing && active !== place.type && 'te-jiggle', active === place.type && 'z-10 drop-shadow-2xl')}
-              style={{ '--w': place.w, '--h': place.h } as CSSProperties}
+              style={{ '--w': place.w, '--h': place.h, '--i': i } as CSSProperties}
             >
               <Card
-                className="flex h-full min-h-0 flex-col"
+                className="te-rise flex h-full min-h-0 flex-col"
                 title={
                   <span className="flex items-center gap-1.5">
                     {editing && (

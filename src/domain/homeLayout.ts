@@ -1,7 +1,7 @@
 // Home widgets (2026-11-29): a bento grid like the first Home design. Each person chooses which
 // widgets show, in which order and how big (columns × rows); saved in profiles.preferences.home.
 
-export type WidgetType = 'today' | 'team' | 'worklog' | 'leave' | 'quicklinks' | 'notices' | 'news'
+export type WidgetType = 'today' | 'team' | 'worklog' | 'leave' | 'plans' | 'quicklinks' | 'notices' | 'news'
 
 export interface WidgetPlace {
   type: WidgetType
@@ -19,6 +19,7 @@ export const WIDGETS: Record<WidgetType, { title: string; desc: string; w: numbe
   team: { title: '팀 진행 업무', desc: '볼 수 있는 팀원이 지금 하는 일', w: 1, h: 2 },
   worklog: { title: '업무 기록', desc: '기간 안에 오래 걸린 일부터 (n일째)', w: 2, h: 2 },
   leave: { title: '휴가 & 회사 지정일', desc: '나와 Calendar에서 체크한 팀원의 앞으로 2주 휴가 · 회사 지정일', w: 2, h: 1 },
+  plans: { title: '다가오는 일정', desc: 'Gantt Planner의 중요 일정 · 마일스톤 중 앞으로 2주 (나 또는 팀 전체)', w: 2, h: 1 },
   quicklinks: { title: '퀵링크', desc: '자주 여는 주소를 카드로 — 내 링크와 팀 링크(같은 팀)', w: 2, h: 2 },
   notices: { title: '최근 공지', desc: '게시판 공지사항 최근 글 (안 읽은 글 N)', w: 2, h: 1 },
   news: { title: '새로운 소식', desc: '팀공지(공지사항 · 팀 링크), 업무(팀원의 완료 · 새 업무 · 요청), TimeLog수정제안(받은 제안 승인 · 거절), 안 읽은 수', w: 2, h: 2 },
@@ -26,7 +27,7 @@ export const WIDGETS: Record<WidgetType, { title: string; desc: string; w: numbe
 
 export const WIDGET_TYPES = Object.keys(WIDGETS) as WidgetType[]
 
-export const DEFAULT_HOME: WidgetPlace[] = (['today', 'team', 'worklog', 'leave', 'quicklinks', 'notices', 'news'] as const).map((type) => ({ type, w: WIDGETS[type].w, h: WIDGETS[type].h }))
+export const DEFAULT_HOME: WidgetPlace[] = (['today', 'team', 'worklog', 'leave', 'plans', 'quicklinks', 'notices', 'news'] as const).map((type) => ({ type, w: WIDGETS[type].w, h: WIDGETS[type].h }))
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(v)))
 const isType = (v: unknown): v is WidgetType => typeof v === 'string' && v in WIDGETS
@@ -35,7 +36,7 @@ const isType = (v: unknown): v is WidgetType => typeof v === 'string' && v in WI
 const FIRST_WIDGETS: readonly WidgetType[] = ['today', 'team', 'worklog', 'leave']
 
 /**
- * the saved layout; nothing saved yet → the default seven (an empty list stays empty).
+ * the saved layout; nothing saved yet → the default eight (an empty list stays empty).
  * `known` (preferences.homeKnown) = the widgets there were when the layout was saved: a widget added
  * to Home after that goes at the end (2026-12-01), one the person removed stays removed.
  */

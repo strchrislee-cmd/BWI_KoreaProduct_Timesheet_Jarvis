@@ -35,7 +35,8 @@ import { idCodeProblem } from '../domain/taskIds'
 import type { ProjectDeletion, ProjectScope, ShareRequest } from '../domain/projectScope'
 import { QUICK_NOTE_MAX, quickLinkProblem, type QuickLink, type QuickLinkNote } from '../domain/quickLinks'
 import type { CardMerge } from '../domain/cardMerges'
-import { postProblem, type BoardComment, type BoardPost, type BoardPostEdit, type BoardTag } from '../domain/board'
+import { postProblem, type BoardComment, type BoardPost, type BoardPostEdit, type BoardRead, type BoardTag } from '../domain/board'
+import { cleanPlan, planProblem, type PlanEvent, type PlanEventInput } from '../domain/planner'
 import { currentPushEndpoint } from '../lib/push'
 import { CHIP_CHARS } from '../domain/chips'
 
@@ -57,6 +58,7 @@ const NEEDS_0025 = '카드 합치기는 DB 변경 0025를 실행한 뒤에 쓸 �
 const NEEDS_0027 = '게시판은 DB 변경 0027을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0033 = '글 수정은 DB 변경 0033(온보딩안내서)을 실행한 뒤에 할 수 있습니다.'
 const NEEDS_0036 = '이 기능(수정 제안 사유 · 다시 요청 · 잔여휴가)은 DB 변경 0036을 실행한 뒤에 쓸 수 있습니다.'
+const NEEDS_0037 = '이 기능(공지 읽음 확인 · 입사일 · Gantt Planner)은 DB 변경 0037을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0028 = '게시판 사진은 DB 변경 0028(사진 저장소)을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0029 = '팀 링크로 전환 · 새로운 소식은 DB 변경 0029를 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0030 = '카드 삭제는 DB 변경 0030을 실행한 뒤에 쓸 수 있습니다.'
@@ -574,6 +576,16 @@ export class SupabaseStore implements DataStore {
     const res = await this.sb.from('board_reads').upsert({ user_id, post_id: postId }, { onConflict: 'user_id,post_id', ignoreDuplicates: true })
     if (!missingTable(res, 'board_reads')) must(res)
   }
+  async listBoardPostReads(postId: string) {
+    const res = await this.sb.rpc('board_post_reads', { p_post: postId })
+    if (missingFn(res, 'board_post_reads')) throw new Error(NEEDS_0037)
+    return must<BoardRead[]>(res)
+  }
+  async renotifyBoardPost(postId: string) {
+    const res = await this.sb.rpc('renotify_board_post', { p_post: postId })
+    if (missingFn(res, 'renotify_board_post')) throw new Error(NEEDS_0037)
+    return must<string>(res)
+  }
   async uploadBoardImage(image: Blob, ext: 'webp' | 'png' | 'jpg') {
     const path = `${await this.userId()}/${crypto.randomUUID()}.${ext}`
     const { error } = await this.sb.storage.from('board').upload(path, image, { contentType: image.type || `image/${ext}`, upsert: false })
@@ -788,12 +800,43 @@ export class SupabaseStore implements DataStore {
     const res = await this.sb.from('leave_balances').select('*')
     // before 0036: nobody has one yet
     if (missingTable(res, 'leave_balances')) return []
-    return must<LeaveBalance[]>(res).map((b) => ({ ...b, base_days: Number(b.base_days) }))
+    return must<LeaveBalance[]>(res).map((b) => ({ ...b, base_days: b.base_days === null ? null : Number(b.base_days) }))
   }
   async setLeaveBalance(userId: string, baseDate: string | null, days: number | null) {
     const res = await this.sb.rpc('set_leave_balance', { p_user: userId, p_date: baseDate, p_days: days })
     if (missingFn(res, 'set_leave_balance')) throw new Error(NEEDS_0036)
     must(res)
+  }
+  async setHireDate(userId: string, hire: string | null) {
+    const res = await this.sb.rpc('set_hire_date', { p_user: userId, p_hire: hire })
+    if (missingFn(res, 'set_hire_date')) throw new Error(NEEDS_0037)
+    must(res)
+  }
+
+  async listPlanEvents() {
+    const res = await this.sb.from('plan_events').select('*').order('start_date')
+    // before 0037: no events yet
+    if (missingTable(res, 'plan_events')) return []
+    return must<PlanEvent[]>(res)
+  }
+  async savePlanEvent(input: PlanEventInput) {
+    const problem = planProblem(input)
+    if (problem) throw new Error(problem)
+    const { id, ...row } = cleanPlan(input)
+    if (id) {
+      const res = await this.sb.from('plan_events').update(row).eq('id', id).select('id')
+      if (missingTable(res, 'plan_events')) throw new Error(NEEDS_0037)
+      if (!must<{ id: string }[]>(res).length) throw new Error('일정은 넣은 사람 · 관리자 · L3만 고칠 수 있습니다.')
+      return id
+    }
+    const res = await this.sb.from('plan_events').insert(row).select('id').single()
+    if (missingTable(res, 'plan_events')) throw new Error(NEEDS_0037)
+    return must<{ id: string }>(res).id
+  }
+  async deletePlanEvent(id: string) {
+    const res = await this.sb.from('plan_events').delete().eq('id', id).select('id')
+    if (missingTable(res, 'plan_events')) throw new Error(NEEDS_0037)
+    if (!must<{ id: string }[]>(res).length) throw new Error('일정은 넣은 사람 · 관리자 · L3만 지울 수 있습니다.')
   }
 
   async listInvitations() {

@@ -1,6 +1,6 @@
 // How long a leave is (2026-12-02, the Home 휴가 widget): every day from the first to the last, weekends included
 // (2026-12-04; it counted weekdays only before); a leave of fewer than 8 hours a day (반차 and the like) reads in hours.
-import { addDays } from './time'
+import { addDays, makeDate } from './time'
 import type { LeaveRequest, LeaveType, Profile } from './types'
 
 export const LEAVE_LABEL: Record<LeaveType, string> = {
@@ -71,11 +71,15 @@ export const LEAVE_FOR_OTHERS_PROBLEM = '같은 팀(조직도) 사람의 일정�
 export const canDeleteLeave = (me: Pick<Profile, 'id' | 'role'>, l: Pick<LeaveRequest, 'user_id' | 'created_by'>) => l.user_id === me.id || l.created_by === me.id || me.role === 'admin'
 
 
-/** 잔여휴가 (2026-12-04, 0036): the remaining days on base_date, set by an admin or an L3 in the Org Chart */
+/**
+ * 잔여휴가 (2026-12-04, 0036): the remaining days on base_date, set by an admin or an L3 in the Org Chart.
+ * (0037) or only the 입사일 (hire date): then the leave of the current leave year is worked out (leaveYear).
+ */
 export interface LeaveBalance {
   user_id: string
-  base_date: string
-  base_days: number
+  base_date: string | null
+  base_days: number | null
+  hire_date?: string | null
   updated_by: string | null
   updated_at: string
 }
@@ -88,24 +92,84 @@ const isWeekday = (d: string) => {
   return w !== 0 && w !== 6
 }
 
+/** `d` plus `n` months, the same day or the month's last (02-29 + 12 months → 02-28) */
+export function addMonths(d: string, n: number): string {
+  const m = Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1 + n
+  const y = Math.floor(m / 12)
+  const month = (m % 12) + 1
+  const last = new Date(Date.UTC(y, month, 0)).getUTCDate()
+  return makeDate(y, month, Math.min(Number(d.slice(8, 10)), last))
+}
+
+/** whole months from `from` to `to` */
+function monthsBetween(from: string, to: string): number {
+  let n = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7))
+  if (addMonths(from, n) > to) n--
+  return n
+}
+
+/** a leave year from the hire date: its days (`from`…`to`), the leave it gives, the whole years worked by `from` */
+export interface LeaveYear {
+  from: string
+  to: string
+  days: number
+  /** 0: the first year (근속 1년 미만) */
+  years: number
+}
+
 /**
- * 잔여휴가 now: the days on base_date minus the Annual leave / half days / Company leave put in the Calendar after that day —
- * weekdays only, a day of fewer than 8 hours by its hours (반차 0.5). `used`: up to today; `planned`: after today.
+ * 연차 자동 발생 (2026-12-06, 근로기준법 60조): the leave year `today` is in, from the hire date. In the first year a
+ * day for each whole month worked (at most 11); from one year on, 15 days a year, one more every two years from the
+ * third (at most 25). Each year runs from the anniversary of the hire date. null before the hire date.
  */
-export function leaveBalance(b: Pick<LeaveBalance, 'user_id' | 'base_date' | 'base_days'>, leaves: Pick<LeaveRequest, 'user_id' | 'leave_type' | 'start_date' | 'end_date' | 'hours_per_day'>[], today: string): { remaining: number; used: number; planned: number } {
+export function leaveYear(hire: string, today: string): LeaveYear | null {
+  if (today < hire) return null
+  const months = monthsBetween(hire, today)
+  if (months < 12) return { from: hire, to: addDays(addMonths(hire, 12), -1), days: Math.min(11, months), years: 0 }
+  const n = Math.floor(months / 12)
+  return { from: addMonths(hire, 12 * n), to: addDays(addMonths(hire, 12 * (n + 1)), -1), days: Math.min(25, 15 + Math.floor((n - 1) / 2)), years: n }
+}
+
+/** 잔여휴가 now, and where it starts from */
+export interface BalanceNow {
+  remaining: number
+  used: number
+  planned: number
+  /** the days it starts from: put in by hand (on `date`) or given by the hire date (the leave year) */
+  start: { days: number; date: string; manual: boolean }
+  /** the leave year from the hire date (null without one) */
+  year: LeaveYear | null
+}
+
+/**
+ * 잔여휴가 now: where it starts — the days put in by hand on base_date, or (0037) with a hire date the days of the
+ * current leave year (unless the days put in by hand are dated inside that year) — minus the Annual leave / half
+ * days / Company leave put in the Calendar after it (by hand: after base_date; by hire date: in the leave year) —
+ * weekdays only, a day of fewer than 8 hours by its hours (반차 0.5). `used`: up to today; `planned`: after today.
+ * null: nothing to start from (no remaining leave put in, and before the hire date).
+ */
+export function leaveBalance(b: Pick<LeaveBalance, 'user_id' | 'base_date' | 'base_days' | 'hire_date'>, leaves: Pick<LeaveRequest, 'user_id' | 'leave_type' | 'start_date' | 'end_date' | 'hours_per_day'>[], today: string): BalanceNow | null {
+  const year = b.hire_date ? leaveYear(b.hire_date, today) : null
+  const manual = !!b.base_date && b.base_days !== null && (!year || b.base_date >= year.from)
+  if (!manual && !year) return null
+  // the leave that counts: from `first` up to `last` (null: no end)
+  const first = manual ? addDays(b.base_date!, 1) : year!.from
+  const last = year?.to ?? null
   let used = 0
   let planned = 0
   for (const l of leaves) {
     if (l.user_id !== b.user_id || !BALANCE_TYPES.includes(l.leave_type)) continue
     const per = Math.min(1, l.hours_per_day / FULL_DAY_HOURS)
-    for (let d = l.start_date > b.base_date ? l.start_date : addDays(b.base_date, 1), n = 0; d <= l.end_date && n < 800; d = addDays(d, 1), n++) {
+    const end = last && l.end_date > last ? last : l.end_date
+    for (let d = l.start_date > first ? l.start_date : first, n = 0; d <= end && n < 800; d = addDays(d, 1), n++) {
       if (!isWeekday(d)) continue
       if (d <= today) used += per
       else planned += per
     }
   }
   const r = (x: number) => Math.round(x * 100) / 100
-  return { remaining: r(Number(b.base_days) - used - planned), used: r(used), planned: r(planned) }
+  const start = manual ? { days: Number(b.base_days), date: b.base_date!, manual: true } : { days: year!.days, date: year!.from, manual: false }
+  return { remaining: r(start.days - used - planned), used: r(used), planned: r(planned), start, year }
 }
 
 /** 12 → "12일", 9.5 → "9.5일" */
