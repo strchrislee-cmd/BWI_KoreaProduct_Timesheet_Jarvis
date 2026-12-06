@@ -222,6 +222,24 @@ export const sortPosts = <T extends Pick<BoardPost, 'pinned' | 'created_at'>>(po
 /** a post I have not opened (my own posts never count) */
 export const isUnread = (p: Pick<BoardPost, 'id' | 'author_id'>, read: Set<string>, me: string) => p.author_id !== me && !read.has(p.id)
 
+/** 공지 팝업 (2026-12-06): a 공지사항 post pops up when the app is opened, for this many days after it was written */
+export const NOTICE_POPUP_DAYS = 7
+/** the notices to pop up now: 공지사항 written in the last NOTICE_POPUP_DAYS days, without `skip` — in the board's order */
+export function popupNotices<T extends Pick<BoardPost, 'id' | 'tags' | 'pinned' | 'created_at'>>(posts: T[], now: Date, skip: Iterable<string> = []): T[] {
+  const out = new Set(skip)
+  const from = new Date(now.getTime() - NOTICE_POPUP_DAYS * 86_400_000).toISOString()
+  return sortPosts(posts.filter((p) => p.tags.includes(NOTICE_TAG) && p.created_at >= from && p.created_at <= now.toISOString() && !out.has(p.id)))
+}
+/** 오늘은 그만보기: the notices hidden for `today` (what the browser kept: {"day":"2026-12-06","ids":[…]}; another day = none) */
+export function noticesHiddenToday(kept: string | null, today: string): string[] {
+  try {
+    const v = JSON.parse(kept ?? 'null') as { day?: unknown; ids?: unknown } | null
+    return v && v.day === today && Array.isArray(v.ids) ? v.ids.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
 /** delete: my own post, any as admin */
 export const canDeletePost = (p: Pick<BoardPost, 'author_id'>, me: { id: string; role: Role }) => p.author_id === me.id || me.role === 'admin'
 /** edit: what I may delete, and anyone's 온보딩안내서 post (0033) */

@@ -7,6 +7,7 @@ import { useT } from '../lib/i18n'
 import { BackgroundLayer } from './BackgroundLayer'
 import { Dock } from './Dock'
 import { ReminderScheduler } from './ReminderScheduler'
+import { NoticePopup } from './NoticePopup'
 import { RequestPopup } from './RequestPopup'
 import { cx } from './ui'
 import { applyChipChars } from '../domain/chips'
@@ -93,6 +94,7 @@ export function Shell() {
     <div className="flex min-h-full p-3 pb-28 md:p-4">
       <BackgroundLayer />
       <ReminderScheduler />
+      <NoticePopup />
       <RequestPopup />
       {/* PC: the navigation is a dock at the bottom (appears at the bottom edge); phones: tab bar */}
       <Dock />

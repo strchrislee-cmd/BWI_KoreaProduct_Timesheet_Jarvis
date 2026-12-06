@@ -130,5 +130,10 @@
 - DB 변경 `0036_proposal_reasons_leave_balance.sql` — **서울 DB 적용 완료**(Claude가 MCP로, 적용 기록 36개) · 실제 계정으로 시험 후 되돌림. **배포 완료**(2026-12-04 15:34 KST, 사용자 요청): Vercel Ready · 세 주소 연결, 라이브 번들에 새 기능 · 서울 주소만, `/api/ai/report` 404.
 - 잔여휴가에서 **Company leave(회사 지정일)도 뺌**(사용자 요청, [작업 기록](./worklog/2026-12-04.md) 10) — DB 변경 없음, **배포 완료**(2026-12-04 15:46 KST, 사용자 요청).
 
+## 공지 팝업 · Gantt Chart History · 기획서 — 2026-12-06 개발 ([작업 기록](./worklog/2026-12-06.md))
+- DB 변경 없음. 배포는 요청 시.
+- **Gantt Planner**는 준비 중 — 설계 제안과 결정할 것(계획 단위 · 작성자)은 [기획서 요약](./planning.md).
+- 기획서의 **확인이 필요한 것**(시드니 예전 DB 일시 중지, Supabase 요금제, Group Timesheet · Teams 알림 · Power Automate 수신을 쓸지, 주간 제출 확인자, 저장소 공개 여부)에 답을 받으면 권장 순서대로 진행.
+
 ## 그 다음 (후보, 로드맵)
 - 위키와 설계 규칙 · 체크리스트, 위키 질문 창구, 해시태그, Obsidian 연동, Wrike 읽기 전용, FMEA 조치 추적, 활동 피드.

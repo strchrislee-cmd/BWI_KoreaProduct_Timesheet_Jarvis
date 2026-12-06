@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BOARD_TAGS, canDeleteComment, canDeletePost, canEditPost, canPin, docText, editChanges, imagePaths, isUnread, keepsEditHistory, keepsOnboardingTag, postProblem, sanitizeDoc, sortPosts, withImageUrls } from '../src/domain/board'
+import { BOARD_TAGS, NOTICE_POPUP_DAYS, noticesHiddenToday, popupNotices, canDeleteComment, canDeletePost, canEditPost, canPin, docText, editChanges, imagePaths, isUnread, keepsEditHistory, keepsOnboardingTag, postProblem, sanitizeDoc, sortPosts, withImageUrls } from '../src/domain/board'
 
 const p = (content: unknown[]) => ({ type: 'paragraph', content })
 const t = (text: string, marks?: unknown[]) => ({ type: 'text', text, ...(marks ? { marks } : {}) })
@@ -104,5 +104,31 @@ describe('게시판 (0027)', () => {
     expect(editChanges(before, { ...before, title: ' 첫 출근 ' })).toEqual([]) // spaces around the title only
     expect(editChanges(before, { ...before, body_text: '사원증 · 노트북' })).toEqual(['본문'])
     expect(editChanges(before, { ...before, title: '첫 출근 (12월)', tags: ['온보딩안내서', '공지사항'] })).toEqual(['제목', '태그'])
+  })
+})
+
+describe('공지 팝업 (2026-12-06)', () => {
+  const now = new Date('2026-12-06T09:00:00.000Z')
+  const post = (id: string, daysAgo: number, tags: string[] = ['공지사항'], pinned = false) => ({ id, tags: tags as never, pinned, created_at: new Date(now.getTime() - daysAgo * 86_400_000).toISOString() })
+
+  it('pops up the 공지사항 of the last week — pinned first, then the newest — and nothing else', () => {
+    expect(NOTICE_POPUP_DAYS).toBe(7)
+    const posts = [post('old', 7.1), post('week', 6.9), post('new', 0.1), post('pin', 3, ['공지사항'], true), post('talk', 1, ['일반']), post('guide', 1, ['온보딩안내서']), post('both', 2, ['일반', '공지사항']), post('later', -1)]
+    expect(popupNotices(posts, now).map((p) => p.id)).toEqual(['pin', 'new', 'both', 'week'])
+  })
+
+  it('leaves out the ones closed or hidden', () => {
+    const posts = [post('a', 1), post('b', 2), post('c', 3)]
+    expect(popupNotices(posts, now, ['a', 'c']).map((p) => p.id)).toEqual(['b'])
+    expect(popupNotices(posts, now, new Set(['a', 'b', 'c']))).toEqual([])
+  })
+
+  it('오늘은 그만보기 holds for that day only, and reads what the browser kept defensively', () => {
+    const kept = JSON.stringify({ day: '2026-12-06', ids: ['a', 'b', 3] })
+    expect(noticesHiddenToday(kept, '2026-12-06')).toEqual(['a', 'b'])
+    expect(noticesHiddenToday(kept, '2026-12-07')).toEqual([])
+    expect(noticesHiddenToday(null, '2026-12-06')).toEqual([])
+    expect(noticesHiddenToday('not json', '2026-12-06')).toEqual([])
+    expect(noticesHiddenToday('{"day":"2026-12-06"}', '2026-12-06')).toEqual([])
   })
 })

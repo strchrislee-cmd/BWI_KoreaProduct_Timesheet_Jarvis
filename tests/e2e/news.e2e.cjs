@@ -26,6 +26,8 @@ const report = createReport({
   const browser = await chromium.launch()
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
   const page = await ctx.newPage()
+  // 공지 팝업 (2026-12-06, its own suite: noticepopup): the notices made here pop up when the app is opened — 오늘은 그만보기
+  await page.addLocatorHandler(page.getByTestId('notice-popup'), () => page.getByLabel('오늘은 그만보기').click())
   report.env(`Chromium ${browser.version()}`, `1440×900, 가짜 시계(${DAY} 금 10:40), 데모 모드(관리자) + 데모 팀원(가상 이름)`)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))

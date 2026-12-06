@@ -1,0 +1,157 @@
+{
+  "id": "gantt-history",
+  "title": "Gantt Chart: History(시간 단위 · 프로젝트 순서 · 애니메이션) · Planner 준비 중",
+  "suite": "tests/e2e/gantt.e2e.cjs",
+  "request": "Project 탭에 Gantt Chart 기능 추가. Planner와 History 두 가지. History는 프로젝트별로 내 업무 흐름을 1시간 · 2시간 · 4시간 · 일 · 주 · 월 단위로. 가로축은 시계열, 세로축은 프로젝트, 세로축의 프로젝트는 위아래로 이동 가능. 기준 시간대별 애니메이션 버튼을 누르면 특정 시간 간격으로 지정 범위부터 최근 날짜까지 업무 기록을 따라 흘러가게. (결정) 이번에는 History만, Planner는 \"준비 중\"으로 두고 다음에.",
+  "criteria": [
+    "Projects 탭에 Gantt Chart(내 프로젝트와 Mapping 사이), 그 안에 Planner(준비 중) · History 탭, History가 먼저 열림.",
+    "History: 세로는 프로젝트(기간 안에서 처음 기록한 순서, Non-Work 제외), 가로는 시간. 기본은 최근 2주 · 일 단위. 이어진 칸은 한 막대, 칸마다 시간.",
+    "단위 1시간 · 2시간 · 4시간 · 일 · 주 · 월로 바꾸면 가로 칸이 그 단위로. 시간 단위는 기록이 있는 시간대만.",
+    "줄 앞 손잡이를 끌어 프로젝트를 위아래로 옮기고, 새로고침해도 그 순서.",
+    "재생: 기간의 처음부터 기록이 있는 칸만 차례로(지나간 칸까지만 보임, 지금 칸과 프로젝트 표시) 가장 최근 기록까지. 일시정지 · 이어서 재생 · 전체 보기, 간격 0.2–2초."
+  ],
+  "date": "2026-12-06",
+  "commit": "70531ff + 커밋 전 변경",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×900, 가짜 시계(2026-12-04 금 17:30), 데모 모드(관리자), 가상의 기록"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "Projects 탭에 Gantt Chart, 그 안에 Planner(준비 중) · History — History가 먼저",
+      "expected": "탭 Project hub | My projects | Gantt Chart | Mapping, 안쪽 Planner준비 중 · History*(선택), Planner는 준비 중 안내",
+      "actual": "탭 Project hub | My projects | Gantt Chart | Mapping, 안쪽 Planner준비 중 · History*, Planner: 준비 중입니다.",
+      "how": "main nav 링크, tablist Gantt Chart, gantt-planner",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 2,
+      "name": "History 기본: 최근 2주 · 일 단위, 세로는 프로젝트(처음 기록한 순서, 점심은 없음), 이어진 날은 한 막대",
+      "expected": "~ 2026-12-04 · 14일, 칸 14개(2026년 11월 | 2026년 12월), 합계 21h: 일반 11h [3+2,10+1,12+2] / 회의 3h [3+1,9+1,13+1] / Support 6h [4+2,12+1] / 사내 개선 1h [9+1]",
+      "actual": "~ 2026-12-04 · 14일, 칸 14개(2026년 11월 | 2026년 12월), 합계 21h: 일반 11h [3+2,10+1,12+2] / 회의 3h [3+1,9+1,13+1] / Support 6h [4+2,12+1] / 사내 개선 1h [9+1]",
+      "how": "gantt-period, data-buckets, gantt-group, gantt-row · gantt-bar(시작 칸+길이)",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 3,
+      "name": "단위 1시간 · 2시간 · 4시간 · 일 · 주 · 월, 기간 3달",
+      "expected": "1h: 126칸 09,10,11… 일반[27+2,36+1] / 2h: 70칸 08,10,12… 일반[15+2,20+1] / 4h: 42칸 08,12,16… 일반[9+1,12+1] / day: 14칸 21 토,22 일,23 월… 일반[3+2,10+1] / week: 3칸 11/16 W47,11/23 W48,11/30 W49… 일반[1+2] / month: 2칸 11월,12월… 일반[0+2] / 3달 · 월: 9월,10월,11월,12월 일반[1+3]",
+      "actual": "1h: 126칸 09,10,11… 일반[27+2,36+1] / 2h: 70칸 08,10,12… 일반[15+2,20+1] / 4h: 42칸 08,12,16… 일반[9+1,12+1] / day: 14칸 21 토,22 일,23 월… 일반[3+2,10+1] / week: 3칸 11/16 W47,11/23 W48,11/30 W49… 일반[1+2] / month: 2칸 11월,12월… 일반[0+2] / 3달 · 월: 9월,10월,11월,12월 일반[1+3]",
+      "how": "data-scale 버튼 → data-buckets, gantt-head, 일반업무 줄의 gantt-bar",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 4,
+      "name": "손잡이를 끌어 프로젝트를 위로 옮기면 그 순서가 저장되고 새로고침해도 그대로",
+      "expected": "일반 > 회의 > Support > 사내 개선 → 사내 개선 > 일반 > 회의 > Support (저장 · 새로고침 뒤에도)",
+      "actual": "일반 > 회의 > Support > 사내 개선 → 사내 개선 > 일반 > 회의 > Support (저장 사내 개선 > 일반 > 회의 > Support, 새로고침 뒤 사내 개선 > 일반 > 회의 > Support)",
+      "how": "Move 사내 개선 손잡이를 첫 줄로 끌기, 내 설정 ganttOrder, reload",
+      "pass": true,
+      "shot": 3
+    },
+    {
+      "n": 5,
+      "name": "재생: 기간의 처음부터, 첫 기록이 있는 칸(11/24)에서 지금 칸과 프로젝트를 알려 주고 그 뒤 칸은 아직 안 보임",
+      "expected": "지금: 2026-11-24 (화) · 일반업무(…) 2h · 회의(…) 1h, 보이는 칸 2개(3번 칸), 이어서 재생 버튼 1개",
+      "actual": "지금: 2026-11-24 (화) · 일반업무(Mail발송, 미팅조율, 리소스정리, 개발 등) 2h · 회의(개발, 품질, Gemba walk, etc..) 1h, 보이는 칸 2개(3번 칸), 이어서 재생 버튼 1개",
+      "how": "간격 1초 → 재생 → data-pos 3에서 일시정지, gantt-now, gantt-cell",
+      "pass": true,
+      "shot": 4
+    },
+    {
+      "n": 6,
+      "name": "이어서 재생: 기록이 있는 칸만 차례로 가장 최근 기록(12/04)까지 흐르고 멈춤. 전체 보기로 돌아감",
+      "expected": "칸 4,5,9,10,12,13 → 끝: 2026-12-04 (금), 칸 12개 모두 보임 → 전체 보기: 재생 위치 없음",
+      "actual": "칸 4,5,9,10,12,13 → 끝: 2026-12-04 (금), 칸 12개 보임 → 전체 보기: 재생 위치 없음",
+      "how": "간격 0.2초 → 이어서 재생, data-pos 변화 기록, 끝난 뒤 gantt-cell 수, 전체 보기",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 7,
+      "name": "휴대폰 폭(390px): 페이지는 옆으로 밀리지 않고 차트만 상자 안에서 옆으로 스크롤",
+      "expected": "페이지 넘침 없음, 차트 안 스크롤",
+      "actual": "페이지 넘침 없음, 차트 안 스크롤",
+      "how": "scrollWidth 비교",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 8,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Gantt Chart → History: 최근 2주, 일 단위 (가로 시간, 세로 프로젝트)",
+      "marks": [
+        {
+          "n": 2,
+          "label": "History"
+        },
+        {
+          "n": 3,
+          "label": "기간 · 단위 · 애니메이션"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "1시간 단위: 날짜마다 기록이 있는 시간대(09–18시)만",
+      "marks": [
+        {
+          "n": 4,
+          "label": "단위"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "file": "shot-03.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "프로젝트 줄을 손잡이로 끌어 맨 위로 옮긴 뒤",
+      "marks": [
+        {
+          "n": 4,
+          "label": "옮긴 줄"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "file": "shot-04.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "재생 중(일시정지): 지금 칸(11/24)까지만 보이고, 위에 지금 칸의 프로젝트와 시간",
+      "marks": [
+        {
+          "n": 5,
+          "label": "지금"
+        },
+        {
+          "n": 6,
+          "label": "재생 위치"
+        }
+      ]
+    }
+  ],
+  "passed": 8,
+  "total": 8
+}

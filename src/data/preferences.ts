@@ -78,6 +78,8 @@ export interface Prefs extends ColorPrefs {
   kanbanDoingWidth: number
   /** admins only: show the test accounts (@teamembedded.test) in people lists */
   showTestData: boolean
+  /** Gantt Chart: your own order of the project rows (project ids, '~' + typed text); empty = as they first appear */
+  ganttOrder: string[]
 }
 
 export interface LayoutPrefs {
@@ -160,5 +162,6 @@ export function readPrefs(preferences: Profile['preferences']): Prefs {
     homeClockZone: isClockZone(p.homeClockZone) ? p.homeClockZone : DEFAULT_CLOCK_ZONE,
     kanbanDoingWidth: num(p.kanbanDoingWidth, DOING_WIDTH.min, DOING_WIDTH.max, DOING_WIDTH.default),
     showTestData: p.showTestData === true,
+    ganttOrder: ids(p.ganttOrder),
   }
 }

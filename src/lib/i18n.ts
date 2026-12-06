@@ -23,6 +23,7 @@ const KO = {
   More: '더보기',
   'Project hub': '프로젝트 허브',
   'My projects': '내 프로젝트',
+  'Gantt Chart': '간트 차트',
   Requests: '요청',
   Mapping: '매핑',
   'Welcome back,': '다시 오셨네요,',
