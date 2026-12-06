@@ -88,7 +88,7 @@ const GROUPS: Record<MenuGroup, { title: TextKey; tabs: { to: string; label: Tex
       // your own cards by project (2026-12-01)
       { to: '/projects/mine', label: 'My projects' },
       // your Daily Log as bars by project (2026-12-06): History, and Planner later
-      { to: '/projects/gantt', label: 'Gantt Chart' },
+      { to: '/projects/gantt', label: 'Gantt' },
       { to: '/projects/mapping', label: 'Mapping' },
     ],
   },

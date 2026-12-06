@@ -111,7 +111,7 @@ export function UpcomingPlansWidget({ visible, projects, today }: { visible: Rea
   const color = usePlanColor(projects)
   if (!q.data) return q.error ? <ErrorNote error={q.error} /> : <Loading />
   const list = upcomingPlans(q.data, user.id, today)
-  if (!list.length) return <p className="text-sm text-muted">앞으로 2주 동안 중요 일정 · 마일스톤이 없습니다 (Projects → Gantt Chart → Planner에서 넣습니다).</p>
+  if (!list.length) return <p className="text-sm text-muted">앞으로 2주 동안 중요 일정 · 마일스톤이 없습니다 (Projects → Gantt → Planner에서 넣습니다).</p>
   const byId = new Map(projects.map((p) => [p.id, p]))
   return (
     <ul className="space-y-1.5">

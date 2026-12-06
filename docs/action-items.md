@@ -143,5 +143,8 @@
 - 사용자 할 일: **시드니 예전 DB 삭제** — Supabase 대시보드 → 프로젝트 `TeamEmbedded`(ap-southeast-2) → Project Settings → General → Delete project. 서울 `TeamEmbedded-KR`과 헷갈리지 않게 지역 확인.
 - 다음 후보: Planner 막대 끌어서 옮기기 · 늘이기, History 실적과 겹쳐 보기, Wrike에서 가져오기(읽기 전용).
 
+## Gantt 이름 · 막대 글자(Type · Task) · 연결선 — 2026-12-06 개발 ([작업 기록](./worklog/2026-12-06.md) 6)
+- DB 변경 없음. **배포는 요청 시**.
+
 ## 그 다음 (후보, 로드맵)
 - 위키와 설계 규칙 · 체크리스트, 위키 질문 창구, 해시태그, Obsidian 연동, Wrike 읽기 전용, FMEA 조치 추적, 활동 피드.

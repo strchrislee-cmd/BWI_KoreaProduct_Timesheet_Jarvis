@@ -1,4 +1,4 @@
-// Gantt Chart → History (2026-12-06): a person's Daily Log as bars — one row per project, time along the
+// Gantt → History (2026-12-06; named Gantt Chart until the same day): a person's Daily Log as bars — one row per project, time along the
 // top in buckets of 1 · 2 · 4 hours, a day, a week or a month. Pure helpers, tested in tests/gantt.test.ts.
 import { isNonworkTask, isTaskSlot } from './kanban'
 import { SLOT_HOURS, addDays, isoWeek, makeDate, mondayOf, slotToTime, weekdayIndex } from './time'
@@ -47,6 +47,22 @@ export interface GanttRow {
   hours: number
   /** bucket index → hours logged in it */
   cells: Map<number, number>
+  /** bucket index → what was done in it (Type · Task) and when it began */
+  work: Map<number, GanttCell>
+}
+
+/** a Type · Task and its hours */
+export interface GanttWork {
+  work_type_id: string | null
+  task: string
+  hours: number
+}
+
+export interface GanttCell {
+  /** its first half hour, "YYYY-MM-DD HH" (sorts in time order) */
+  first: string
+  /** most hours first, then the one begun first */
+  works: GanttWork[]
 }
 
 const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`
@@ -128,17 +144,30 @@ export function ganttRows(slots: TimeSlot[], buckets: GanttBucket[]): GanttRow[]
     return s.work_date <= b.end && (s.work_date > b.date || s.slot_index < b.slotTo) ? hit : -1
   }
   const rows = new Map<string, GanttRow & { first: string }>()
-  for (const s of slots) {
+  // when each Type · Task of a bucket was begun (the earlier one goes first when the hours are the same)
+  const begun = new Map<GanttWork, string>()
+  for (const s of [...slots].sort((a, b) => a.work_date.localeCompare(b.work_date) || a.slot_index - b.slot_index)) {
     const i = at(s)
     if (i < 0) continue
     const key = ganttKey(s)
     const when = `${s.work_date} ${String(s.slot_index).padStart(2, '0')}`
-    const row = rows.get(key) ?? { key, group_project_id: s.group_project_id, label: s.group_project_id ? '' : s.label.trim(), hours: 0, cells: new Map<number, number>(), first: when }
+    const row = rows.get(key) ?? { key, group_project_id: s.group_project_id, label: s.group_project_id ? '' : s.label.trim(), hours: 0, cells: new Map<number, number>(), work: new Map<number, GanttCell>(), first: when }
     row.cells.set(i, (row.cells.get(i) ?? 0) + SLOT_HOURS)
     row.hours += SLOT_HOURS
-    if (when < row.first) row.first = when
+    const cell = row.work.get(i) ?? { first: when, works: [] }
+    const type = s.work_type_id ?? null
+    const task = s.description.trim()
+    const w = cell.works.find((x) => x.work_type_id === type && x.task === task)
+    if (w) w.hours += SLOT_HOURS
+    else {
+      const nw = { work_type_id: type, task, hours: SLOT_HOURS }
+      begun.set(nw, when)
+      cell.works.push(nw)
+    }
+    row.work.set(i, cell)
     rows.set(key, row)
   }
+  for (const row of rows.values()) for (const cell of row.work.values()) cell.works.sort((a, b) => b.hours - a.hours || begun.get(a)!.localeCompare(begun.get(b)!))
   return [...rows.values()].sort((a, b) => a.first.localeCompare(b.first) || a.key.localeCompare(b.key)).map(({ first: _first, ...row }) => row)
 }
 
@@ -170,4 +199,74 @@ export function ganttSteps(rows: Pick<GanttRow, 'cells'>[]): number[] {
   const all = new Set<number>()
   for (const r of rows) for (const i of r.cells.keys()) all.add(i)
   return [...all].sort((a, b) => a - b)
+}
+
+/** a label on the bars: buckets next to each other in one bar whose Type · Task (the one with the most hours) is the same */
+export interface GanttLabel {
+  start: number
+  len: number
+  hours: number
+  /** what was done, added up over its buckets: most hours first (the first is written, the others are "외 N") */
+  works: GanttWork[]
+  /** buckets from its start to the next record in the row: the text is cut there; null = nothing after it, all of it shows */
+  room: number | null
+}
+
+const workKey = (w: Pick<GanttWork, 'work_type_id' | 'task'>) => `${w.work_type_id ?? ''}|${w.task}`
+
+/** the labels of a row (up to the bucket `until` when the animation is on) */
+export function ganttLabels(row: Pick<GanttRow, 'cells' | 'work'>, buckets: GanttBucket[], until: number | null = null): GanttLabel[] {
+  // while adding up: the Type · Task written (`key`) and the order each one first came in
+  type Building = GanttLabel & { key: string; order: Map<string, number> }
+  const out: Building[] = []
+  const filled = [...row.cells.keys()].filter((i) => until === null || i <= until).sort((a, b) => a - b)
+  for (const run of ganttRuns(row, buckets, until)) {
+    let label: Building | null = null
+    for (let i = run.start; i < run.start + run.len; i++) {
+      const cell = row.work.get(i)
+      const key = cell?.works[0] ? workKey(cell.works[0]) : ''
+      if (!label || label.key !== key) {
+        label = { start: i, len: 0, hours: 0, works: [], room: null, key, order: new Map() }
+        out.push(label)
+      }
+      label.len++
+      label.hours += row.cells.get(i) ?? 0
+      for (const w of cell?.works ?? []) {
+        const k = workKey(w)
+        const have = label.works.find((x) => workKey(x) === k)
+        if (have) have.hours += w.hours
+        else {
+          label.order.set(k, label.order.size)
+          label.works.push({ ...w })
+        }
+      }
+    }
+  }
+  return out.map(({ key: _key, order, ...l }) => {
+    const next = filled.find((i) => i >= l.start + l.len)
+    return { ...l, works: l.works.sort((a, b) => b.hours - a.hours || order.get(workKey(a))! - order.get(workKey(b))!), room: next === undefined ? null : next - l.start }
+  })
+}
+
+/** where the work went next: from a bucket of one row to the next bucket in time that is in another row */
+export interface GanttLink {
+  from: { key: string; i: number }
+  to: { key: string; i: number }
+}
+
+/**
+ * The flow of the records in time order (by bucket, then by when each row's part of it began; up to `until`):
+ * a link each time the next one is in another row. Inside one bucket (a day, a week, a month) the rows follow in
+ * the order they were begun.
+ */
+export function ganttLinks(rows: Pick<GanttRow, 'key' | 'work'>[], until: number | null = null): GanttLink[] {
+  const seq: { key: string; i: number; first: string }[] = []
+  for (const r of rows) for (const [i, c] of r.work) if (until === null || i <= until) seq.push({ key: r.key, i, first: c.first })
+  seq.sort((a, b) => a.i - b.i || a.first.localeCompare(b.first))
+  const out: GanttLink[] = []
+  for (let k = 1; k < seq.length; k++) {
+    const [a, b] = [seq[k - 1], seq[k]]
+    if (a.key !== b.key) out.push({ from: { key: a.key, i: a.i }, to: { key: b.key, i: b.i } })
+  }
+  return out
 }

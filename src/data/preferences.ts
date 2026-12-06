@@ -79,7 +79,7 @@ export interface Prefs extends ColorPrefs {
   kanbanDoingWidth: number
   /** admins only: show the test accounts (@teamembedded.test) in people lists */
   showTestData: boolean
-  /** Gantt Chart: your own order of the project rows (project ids, '~' + typed text); empty = as they first appear */
+  /** Gantt: your own order of the project rows (project ids, '~' + typed text); empty = as they first appear */
   ganttOrder: string[]
 }
 

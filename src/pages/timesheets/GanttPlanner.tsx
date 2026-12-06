@@ -52,7 +52,7 @@ function forWhom(e: Pick<PlanEvent, 'assignees'>, people: Profile[]): string {
 }
 
 /**
- * Projects → Gantt Chart → Planner (2026-12-06, 0037): the team's plan events — big milestones such as the head
+ * Projects → Gantt → Planner (2026-12-06, 0037): the team's plan events — big milestones such as the head
  * office's Wrike schedule — one row each, as a bar (from a day to a day) or a ◆ milestone, along days, weeks or
  * months, with today's line. Everyone adds them; the one who added it, admins and L3s change or delete them.
  * ★ 중요 ones and milestones also show on Home (다가오는 일정); the Daily Log shows yours quietly at its right edge.
@@ -193,10 +193,11 @@ export function Planner() {
                       <div
                         data-testid="plan-bar"
                         title={tip}
-                        className={cx('absolute flex items-center overflow-hidden whitespace-nowrap rounded-[5px] px-1.5 text-[11px] font-semibold text-ink shadow-sm', e.important && 'ring-2 ring-amber-400')}
+                        className={cx('absolute flex items-center whitespace-nowrap rounded-[5px] px-1.5 text-[11px] font-semibold text-ink shadow-sm', e.important && 'ring-2 ring-amber-400')}
                         style={{ left: left + 1, width: Math.max(4, right - left - 2), top: 7, height: ROW_H - 14, background: `color-mix(in srgb, ${c} 55%, white)` }}
                       >
-                        {right - left > 48 && e.title}
+                        {/* one event a row: nothing comes after it, so the whole name shows (past the bar's end) */}
+                        {e.title}
                       </div>
                     )}
                   </div>

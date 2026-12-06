@@ -1,10 +1,11 @@
 import { GripVertical, Pause, Play, RotateCcw } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router'
 import { Card, ErrorNote, Loading, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { usePreferences } from '../../data/usePreferences'
-import { GANTT_SCALES, ganttBuckets, ganttLoadFrom, ganttRows, ganttRuns, ganttSlots, ganttSteps, isGanttScale, keptGanttOrder, orderGanttRows, type GanttBucket, type GanttScale } from '../../domain/gantt'
+import { GANTT_SCALES, ganttBuckets, ganttLabels, ganttLinks, ganttLoadFrom, ganttRows, ganttRuns, ganttSlots, ganttSteps, isGanttScale, keptGanttOrder, orderGanttRows, type GanttBucket, type GanttLabel, type GanttLink, type GanttScale, type GanttWork } from '../../domain/gantt'
 import { addDays } from '../../domain/time'
 import { useAsync } from '../../lib/hooks'
 import { moveItem } from '../../lib/ordering'
@@ -18,6 +19,8 @@ import { useTimesheets } from './TimesheetsLayout'
 const COL_W: Record<GanttScale, number> = { '1h': 30, '2h': 34, '4h': 44, day: 34, week: 64, month: 84 }
 const ROW_H = 34
 const HEAD_H = 46
+/** the space above and below a bar in its row */
+const BAR_PAD = 5
 /** the period buttons: how many days back from the date above */
 const PERIODS = [
   { label: '1주', days: 7 },
@@ -36,6 +39,8 @@ const SPEEDS = [
   { value: 2000, label: '2초' },
 ]
 const hoursText = (h: number) => `${Math.round(h * 10) / 10}h`
+/** keeps a label readable where a line runs under it */
+const HALO = '0 0 2px #fff, 0 0 3px #fff'
 const TAB = 'flex items-center gap-1 rounded-chip px-3 py-1 text-sm font-semibold'
 const CHIP = 'rounded-chip px-2 py-0.5 text-xs font-semibold'
 
@@ -51,7 +56,92 @@ function spans<T>(buckets: GanttBucket[], pick: (b: GanttBucket) => T): { start:
 }
 
 /**
- * Projects → Gantt Chart (2026-12-06). History: the Daily Log of the person above as bars — one row per project
+ * Rows slide to their new place (a drag, another order) instead of jumping; the lines are drawn from the same
+ * positions, so they follow every frame. Without motion (reduced motion) they jump.
+ */
+function useSlidingRows(keys: string[]) {
+  const sig = keys.join('\n')
+  const target = useMemo(() => new Map((sig ? sig.split('\n') : []).map((k, i) => [k, i * ROW_H])), [sig])
+  const [shown, setShown] = useState(target)
+  const now = useRef(target)
+  useEffect(() => {
+    const from = now.current
+    const moving = [...target].some(([k, y]) => from.has(k) && from.get(k) !== y)
+    if (!moving || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      now.current = target
+      setShown(target)
+      return
+    }
+    const t0 = performance.now()
+    let raf = 0
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - t0) / 320)
+      const e = 1 - (1 - p) ** 3
+      const next = new Map([...target].map(([k, y]) => [k, (from.get(k) ?? y) + (y - (from.get(k) ?? y)) * e] as const))
+      now.current = next
+      setShown(next)
+      if (p < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [target])
+  return (key: string) => shown.get(key) ?? target.get(key) ?? 0
+}
+
+const r1 = (n: number) => Math.round(n * 10) / 10
+
+/**
+ * A flow line: to a later bucket, out of the right end of the bucket, down (or up) and into the left end of the
+ * next one, with rounded corners; inside the same bucket (a day, a week, a month), straight down or up.
+ */
+function linkPath(l: GanttLink, y: (key: string) => number, colW: number) {
+  const [ya, yb] = [y(l.from.key), y(l.to.key)]
+  if (l.to.i === l.from.i) {
+    const x = r1(l.from.i * colW + colW / 2)
+    return yb > ya ? `M${x} ${r1(ya + ROW_H - BAR_PAD)} V${r1(yb + BAR_PAD)}` : `M${x} ${r1(ya + BAR_PAD)} V${r1(yb + ROW_H - BAR_PAD)}`
+  }
+  const [x1, x2] = [(l.from.i + 1) * colW - 1, l.to.i * colW + 1]
+  const [y1, y2] = [ya + ROW_H / 2, yb + ROW_H / 2]
+  const xm = x1 + Math.min(8, (x2 - x1) / 2)
+  const s = Math.sign(y2 - y1)
+  const r = Math.min(4, Math.abs(y2 - y1) / 2, xm - x1, x2 - xm)
+  return `M${r1(x1)} ${r1(y1)} H${r1(xm - r)} Q${r1(xm)} ${r1(y1)} ${r1(xm)} ${r1(y1 + s * r)} V${r1(y2 - s * r)} Q${r1(xm)} ${r1(y2)} ${r1(xm + r)} ${r1(y2)} H${r1(x2)}`
+}
+
+/** the card shown over a label: everything it holds, whether or not the label had room for it */
+function LabelCard({ tip, buckets, workText }: { tip: { name: string; color: string; label: GanttLabel; rect: DOMRect }; buckets: GanttBucket[]; workText: (w: GanttWork) => string }) {
+  const { name, color, label: l, rect } = tip
+  const [a, b] = [buckets[l.start], buckets[l.start + l.len - 1]]
+  const below = rect.bottom + 220 < window.innerHeight
+  // on <body>: inside a glass card (backdrop-filter) `fixed` would be relative to the card, not the screen
+  return createPortal(
+    <div
+      role="tooltip"
+      data-testid="gantt-card"
+      className="glass-strong pointer-events-none fixed z-50 w-72 rounded-menu p-3 text-xs shadow-lg"
+      style={{ left: Math.max(8, Math.min(rect.left, window.innerWidth - 296)), ...(below ? { top: rect.bottom + 6 } : { bottom: window.innerHeight - rect.top + 6 }) }}
+    >
+      <div className="flex items-center gap-1.5 font-semibold">
+        <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
+        <span className="min-w-0 flex-1 truncate">{name}</span>
+        <span>{hoursText(l.hours)}</span>
+      </div>
+      <p className="mt-0.5 text-muted">{l.len > 1 ? `${a.title} – ${b.title}` : a.title}</p>
+      <ul className="mt-2 space-y-0.5">
+        {l.works.map((w) => (
+          <li key={`${w.work_type_id}|${w.task}`} className="flex gap-2">
+            <span className="min-w-0 flex-1 break-words">{workText(w)}</span>
+            <span className="shrink-0 text-muted">{hoursText(w.hours)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>,
+    document.body,
+  )
+}
+
+/**
+ * Projects → Gantt (2026-12-06; named Gantt Chart until the same day). History: the Daily Log of the person above as bars — one row per project
  * (drag a row's handle to move it up or down; your order is kept), time along the top by 1 · 2 · 4 hours, day,
  * week or month, from the start day you choose to the date above. 재생 lets the records flow from the start of
  * the period to the latest one, a step every 0.2–2 seconds. Planner (0037): the team's plan events (GanttPlanner.tsx).
@@ -67,7 +157,7 @@ export function GanttChart() {
   }
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label="Gantt Chart" className="flex flex-wrap items-center gap-1">
+      <div role="tablist" aria-label="Gantt" className="flex flex-wrap items-center gap-1">
         {(['planner', 'history'] as const).map((v) => (
           <button key={v} type="button" role="tab" aria-selected={view === v} data-tab={v} className={cx(TAB, view === v ? 'bg-primary text-white' : 'bg-white/70 text-muted hover:bg-white')} onClick={() => setView(v)}>
             {v === 'planner' ? 'Planner' : 'History'}
@@ -86,7 +176,7 @@ export function GanttChart() {
 function History() {
   const { store } = useStore()
   const user = useUser()
-  const { date: to, engineer, projects, nonwork } = useTimesheets()
+  const { date: to, engineer, projects, nonwork, workTypes } = useTimesheets()
   const { prefs, update, error: prefsError } = usePreferences()
   const [params, setParams] = useSearchParams()
   const scale: GanttScale = isGanttScale(params.get('scale')) ? (params.get('scale') as GanttScale) : 'day'
@@ -141,6 +231,12 @@ function History() {
   const keys = rows.map((r) => r.key)
   const drag = useDragReorder(body, (_, a, b) => void update((p) => ({ ...p, ganttOrder: keptGanttOrder(moveItem(keys, a, b), p.ganttOrder) })))
 
+  const y = useSlidingRows(keys)
+  const [tip, setTip] = useState<{ name: string; color: string; label: GanttLabel; rect: DOMRect } | null>(null)
+  const typeName = useMemo(() => new Map(workTypes.map((t) => [t.id, t.name])), [workTypes])
+  const workText = (w: GanttWork) => [w.work_type_id ? typeName.get(w.work_type_id) : '', w.task].filter(Boolean).join(' · ') || '(Task 없음)'
+  const links = useMemo(() => ganttLinks(rows, pos), [rows, pos])
+
   const byId = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects])
   const chip = (r: { group_project_id: string | null; label: string }) => {
     const gp = r.group_project_id ? byId.get(r.group_project_id) : undefined
@@ -159,7 +255,7 @@ function History() {
 
   return (
     <Card title={engineer.id === user.id ? 'History' : `History — ${engineer.name}`}>
-      <p className="mb-3 text-xs text-muted">Daily Log에 기록한 업무를 프로젝트별 막대로 봅니다. 가로는 시간, 세로는 프로젝트입니다(점심 · 휴식 같은 Non-Work는 빼고). 줄 앞의 손잡이를 끌면 프로젝트 순서가 바뀌고, 그 순서는 저장됩니다.</p>
+      <p className="mb-3 text-xs text-muted">Daily Log에 기록한 업무를 프로젝트별 막대로 봅니다. 가로는 시간, 세로는 프로젝트입니다(점심 · 휴식 같은 Non-Work는 빼고). 막대에는 시간과 Type · Task, 선은 시간 순서로 다음에 한 프로젝트로 이어집니다. 줄 앞의 손잡이를 끌면 프로젝트 순서가 바뀌고, 그 순서는 저장됩니다.</p>
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" data-testid="gantt-controls">
         <div className="flex flex-wrap items-center gap-1">
           <span className="mr-1 font-semibold">기간</span>
@@ -249,53 +345,104 @@ function History() {
                 ))}
               </div>
             </div>
-            {rows.map((r, i) => {
-              const { name, color } = chip(r)
-              const d = drag.state
-              const on = pos !== null && r.cells.has(pos)
-              return (
-                <div key={r.key} className={cx('flex border-b border-black/5', d?.from === i && 'opacity-50')} style={{ height: ROW_H }} data-testid="gantt-row" data-key={r.key} data-name={name}>
-                  <div data-reorder="gantt" className={cx('sticky left-0 z-10 flex shrink-0 items-center gap-1 bg-white pr-2 text-sm', d && d.over === i && d.from !== i && 'shadow-[inset_0_0_0_2px_var(--color-primary)]')} style={{ width: nameW }}>
-                    <button type="button" aria-label={`Move ${name}`} title="끌어서 위아래로 옮기기" className="cursor-grab touch-none rounded-chip p-1 text-muted hover:bg-black/5" {...drag.bind('gantt', i)}>
-                      <GripVertical size={14} />
-                    </button>
-                    <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
-                    <span className={cx('min-w-0 flex-1 truncate', on ? 'font-bold text-primary' : 'font-medium')} title={name}>
-                      {name}
-                    </span>
-                    <span className="shrink-0 text-xs text-muted">{hoursText(r.hours)}</span>
+            <div className="relative" style={{ height: rows.length * ROW_H }} data-testid="gantt-rows">
+              {rows.map((r, i) => {
+                const { name, color } = chip(r)
+                const d = drag.state
+                const on = pos !== null && r.cells.has(pos)
+                return (
+                  <div key={r.key} className={cx('absolute inset-x-0 flex border-b border-black/5', d?.from === i && 'opacity-50')} style={{ top: y(r.key), height: ROW_H }} data-testid="gantt-row" data-key={r.key} data-name={name}>
+                    <div data-reorder="gantt" className={cx('sticky left-0 z-10 flex shrink-0 items-center gap-1 bg-white pr-2 text-sm', d && d.over === i && d.from !== i && 'shadow-[inset_0_0_0_2px_var(--color-primary)]')} style={{ width: nameW }}>
+                      <button type="button" aria-label={`Move ${name}`} title="끌어서 위아래로 옮기기" className="cursor-grab touch-none rounded-chip p-1 text-muted hover:bg-black/5" {...drag.bind('gantt', i)}>
+                        <GripVertical size={14} />
+                      </button>
+                      <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
+                      <span className={cx('min-w-0 flex-1 truncate', on ? 'font-bold text-primary' : 'font-medium')} title={name}>
+                        {name}
+                      </span>
+                      <span className="shrink-0 text-xs text-muted">{hoursText(r.hours)}</span>
+                    </div>
+                    <div
+                      className="relative shrink-0"
+                      style={{ width, backgroundImage: `repeating-linear-gradient(to right, transparent 0, transparent ${colW - 1}px, rgba(0,0,0,0.06) ${colW - 1}px, rgba(0,0,0,0.06) ${colW}px)` }}
+                    >
+                      {ganttRuns(r, buckets, pos).map((run) => (
+                        <div key={run.start} data-testid="gantt-bar" data-start={run.start} data-len={run.len} className="absolute flex overflow-hidden rounded-[5px] shadow-sm" style={{ left: run.start * colW + 1, width: run.len * colW - 2, top: BAR_PAD, height: ROW_H - BAR_PAD * 2 }}>
+                          {Array.from({ length: run.len }, (_, k) => {
+                            const h = r.cells.get(run.start + k)!
+                            return (
+                              <div
+                                key={k}
+                                data-testid="gantt-cell"
+                                data-i={run.start + k}
+                                data-hours={h}
+                                title={`${name} · ${buckets[run.start + k].title} · ${hoursText(h)}`}
+                                className="min-w-0 flex-1"
+                                style={{ background: `color-mix(in srgb, ${color} ${Math.round(35 + 65 * Math.min(1, h / full))}%, white)` }}
+                              />
+                            )
+                          })}
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  <div
-                    className="relative shrink-0"
-                    style={{ width, backgroundImage: `repeating-linear-gradient(to right, transparent 0, transparent ${colW - 1}px, rgba(0,0,0,0.06) ${colW - 1}px, rgba(0,0,0,0.06) ${colW}px)` }}
-                  >
-                    {ganttRuns(r, buckets, pos).map((run) => (
-                      <div key={run.start} data-testid="gantt-bar" data-start={run.start} data-len={run.len} className="absolute flex overflow-hidden rounded-[5px] shadow-sm" style={{ left: run.start * colW + 1, width: run.len * colW - 2, top: 5, height: ROW_H - 10 }}>
-                        {Array.from({ length: run.len }, (_, k) => {
-                          const h = r.cells.get(run.start + k)!
-                          return (
-                            <div
-                              key={k}
-                              data-testid="gantt-cell"
-                              data-i={run.start + k}
-                              data-hours={h}
-                              title={`${name} · ${buckets[run.start + k].title} · ${hoursText(h)}`}
-                              className="flex min-w-0 flex-1 items-center justify-center overflow-hidden text-[10px] font-semibold text-ink"
-                              style={{ background: `color-mix(in srgb, ${color} ${Math.round(35 + 65 * Math.min(1, h / full))}%, white)` }}
-                            >
-                              {colW >= 34 && hoursText(h).replace('h', '')}
-                            </div>
-                          )
-                        })}
+                )
+              })}
+              {/* the flow in time order: over the bars, under the labels; drawn from the rows' (sliding) places */}
+              <svg aria-hidden className="pointer-events-none absolute top-0 overflow-visible" style={{ left: nameW, width, height: rows.length * ROW_H }} data-testid="gantt-links">
+                <defs>
+                  <marker id="gantt-flow-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
+                    <path d="M0 0.5 L8 4 L0 7.5 z" fill="var(--color-primary)" fillOpacity={0.75} />
+                  </marker>
+                </defs>
+                {links.map((l) => (
+                  <path
+                    key={`${l.from.key}:${l.from.i}>${l.to.key}:${l.to.i}`}
+                    data-testid="gantt-link"
+                    data-from={`${l.from.key}:${l.from.i}`}
+                    data-to={`${l.to.key}:${l.to.i}`}
+                    d={linkPath(l, y, colW)}
+                    fill="none"
+                    stroke="var(--color-primary)"
+                    strokeOpacity={0.5}
+                    strokeWidth={1.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    markerEnd="url(#gantt-flow-arrow)"
+                  />
+                ))}
+              </svg>
+              {/* the labels: hours and Type · Task; cut where the row's next record begins, whole when nothing comes after
+                  (past the chart's end too: the box scrolls to it) */}
+              <div className="pointer-events-none absolute top-0" style={{ left: nameW, width, height: rows.length * ROW_H }}>
+                {rows.flatMap((r) => {
+                  const { name, color } = chip(r)
+                  return ganttLabels(r, buckets, pos).map((l) => {
+                    const cut = l.room !== null
+                    const text = `${hoursText(l.hours)} ${workText(l.works[0])}${l.works.length > 1 ? ` 외 ${l.works.length - 1}` : ''}`
+                    return (
+                      <div
+                        key={`${r.key}:${l.start}`}
+                        data-testid="gantt-label"
+                        data-key={r.key}
+                        data-start={l.start}
+                        data-room={l.room ?? ''}
+                        className={cx('pointer-events-auto absolute flex cursor-default items-center whitespace-nowrap text-[11px] font-semibold leading-none text-ink', cut ? 'overflow-hidden px-1' : 'px-1.5')}
+                        style={{ left: l.start * colW + 1, top: y(r.key) + BAR_PAD, height: ROW_H - BAR_PAD * 2, maxWidth: cut ? l.room! * colW - 2 : undefined, textShadow: HALO }}
+                        onMouseEnter={(e) => setTip({ name, color, label: l, rect: e.currentTarget.getBoundingClientRect() })}
+                        onMouseLeave={() => setTip(null)}
+                      >
+                        <span className={cx(cut && 'min-w-0 truncate')}>{text}</span>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
+                    )
+                  })
+                })}
+              </div>
+            </div>
           </div>
         </div>
       )}
+      {tip && <LabelCard tip={tip} buckets={buckets} workText={workText} />}
     </Card>
   )
 }

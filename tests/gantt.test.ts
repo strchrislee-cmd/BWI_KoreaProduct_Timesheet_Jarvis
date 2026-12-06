@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GANTT_SCALES, ganttBuckets, ganttKey, ganttLoadFrom, ganttRows, ganttRuns, ganttSlots, ganttSteps, isGanttScale, keptGanttOrder, orderGanttRows } from '../src/domain/gantt'
+import { GANTT_SCALES, ganttBuckets, ganttKey, ganttLabels, ganttLinks, ganttLoadFrom, ganttRows, ganttRuns, ganttSlots, ganttSteps, isGanttScale, keptGanttOrder, orderGanttRows } from '../src/domain/gantt'
 import type { TimeSlot } from '../src/domain/types'
 
 const slot = (date: string, index: number, project: string | null, extra: Partial<TimeSlot> = {}): TimeSlot => ({
@@ -95,4 +95,60 @@ describe('Gantt Chart → History (2026-12-06)', () => {
     expect(orderGanttRows(rows, []).map((r) => r.key)).toEqual(['a', 'b', 'c', 'd'])
     expect(keptGanttOrder(['b', 'a'], ['a', 'x', 'b', 'y'])).toEqual(['b', 'a', 'x', 'y'])
   })
+
+  // 2026-12-06 (2): Type · Task on the bars, cut where the next record of the row begins; lines in time order
+  const w = (date: string, index: number, project: string | null, type: string | null, task: string) => slot(date, index, project, { work_type_id: type, description: task })
+
+  it('each bucket keeps its Type · Task: most hours first, the one begun first on a tie', () => {
+    const slots = [w('2026-12-03', 18, 'a', 't1', '검토'), w('2026-12-03', 19, 'a', 't2', '도면'), w('2026-12-03', 20, 'a', 't2', '도면'), w('2026-12-03', 21, 'a', null, '  메일 ')]
+    const cell = ganttRows(slots, ganttBuckets('day', '2026-12-03', '2026-12-03'))[0].work.get(0)!
+    expect(cell.first).toBe('2026-12-03 18')
+    expect(cell.works).toEqual([
+      { work_type_id: 't2', task: '도면', hours: 1 },
+      { work_type_id: 't1', task: '검토', hours: 0.5 },
+      { work_type_id: null, task: '메일', hours: 0.5 },
+    ])
+  })
+
+  it('labels: buckets in one bar with the same Type · Task make one (hours added up); cut at the next record, or whole', () => {
+    const d = ganttBuckets('day', '2026-12-01', '2026-12-08')
+    const slots = [
+      // 12/1–12/2 도면, 12/3 검토 (+ a little 도면): one bar, two labels; then 12/6 alone; nothing after 12/6
+      w('2026-12-01', 18, 'a', 't2', '도면'), w('2026-12-01', 19, 'a', 't2', '도면'),
+      w('2026-12-02', 18, 'a', 't2', '도면'),
+      w('2026-12-03', 18, 'a', 't1', '검토'), w('2026-12-03', 19, 'a', 't1', '검토'), w('2026-12-03', 20, 'a', 't2', '도면'),
+      w('2026-12-06', 18, 'a', null, '메일'),
+    ]
+    const row = ganttRows(slots, d)[0]
+    const labels = ganttLabels(row, d)
+    expect(labels.map((l) => `${l.start}+${l.len} ${l.hours}h ${l.works.map((x) => `${x.task}${x.hours}`).join(',')} room ${l.room}`)).toEqual([
+      '0+2 1.5h 도면1.5 room 2', // the next record (12/3) is right after: cut at the bar's next label
+      '2+1 1.5h 검토1,도면0.5 room 3', // 12/6 is three buckets on
+      '5+1 0.5h 메일0.5 room null', // nothing after: the whole text
+    ])
+    // the animation: only up to the playhead — 12/3's label then has nothing after it
+    expect(ganttLabels(row, d, 2).map((l) => `${l.start}+${l.len} room ${l.room}`)).toEqual(['0+2 room 2', '2+1 room null'])
+    expect(ganttLabels(row, d, -1)).toEqual([])
+  })
+
+  it('labels on hour scales stop at the end of the day (the next morning is not next to it)', () => {
+    const slots = [w('2026-12-03', 34, 'a', null, '정리'), w('2026-12-03', 35, 'a', null, '정리'), w('2026-12-04', 18, 'a', null, '정리')]
+    const h = ganttBuckets('1h', '2026-12-03', '2026-12-04', slots)
+    const perDay = h.length / 2
+    expect(ganttLabels(ganttRows(slots, h)[0], h).map((l) => `${l.start}+${l.len} room ${l.room}`)).toEqual([`${perDay - 1}+1 room 1`, `${perDay}+1 room null`])
+  })
+
+  it('lines: in time order, each time the next record is in another row (inside a day, in the order begun)', () => {
+    const d = ganttBuckets('day', '2026-12-01', '2026-12-04')
+    // 12/1: a 09:00, b 10:00 · 12/2: b 09:00 (same row: no line) · 12/3: c 14:00, a 09:00 → a first
+    const slots = [w('2026-12-01', 18, 'a', null, 'x'), w('2026-12-01', 20, 'b', null, 'x'), w('2026-12-02', 18, 'b', null, 'x'), w('2026-12-03', 28, 'c', null, 'x'), w('2026-12-03', 18, 'a', null, 'x')]
+    const rows = ganttRows(slots, d)
+    const text = (l: { from: { key: string; i: number }; to: { key: string; i: number } }) => `${l.from.key}${l.from.i}>${l.to.key}${l.to.i}`
+    expect(ganttLinks(rows).map(text)).toEqual(['a0>b0', 'b1>a2', 'a2>c2'])
+    // the order of the rows on screen does not change the lines; the animation only goes up to the playhead
+    expect(ganttLinks([...rows].reverse()).map(text)).toEqual(['a0>b0', 'b1>a2', 'a2>c2'])
+    expect(ganttLinks(rows, 1).map(text)).toEqual(['a0>b0'])
+    expect(ganttLinks([])).toEqual([])
+  })
 })
+

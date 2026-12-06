@@ -1,5 +1,5 @@
 // 2026-12-06: Gantt Planner (0037) — the team's plan events (a bar from a day to a day, or a one-day ◆ milestone,
-// ★ 중요, for chosen people or 팀 전체, a project) on Projects → Gantt Chart → Planner; everyone adds them, the one who
+// ★ 중요, for chosen people or 팀 전체, a project) on Projects → Gantt → Planner; everyone adds them, the one who
 // added it, admins and L3s change or delete them. The Daily Log shows mine quietly at the 30-min Log's right edge
 // (going on that day, or a deadline / milestone within 7 days; pointing at it lists them). Home's new widget
 // 다가오는 일정 lists the ★ and ◆ of the next two weeks. Home's cards sit 12px apart and rise from below when Home
@@ -102,12 +102,27 @@ const report = createReport({
   })
   const r2text = await rowText('본사 출시 승인')
   report.check({ name: '아무도 고르지 않은 일정은 팀 전체', expected: "'본사 출시 승인 12/18 · 팀 전체'", actual: `'${r2text}'`, how: 'plan-row 이름 칸 글자', pass: r2text === '본사 출시 승인12/18 · 팀 전체' || r2text === '본사 출시 승인 12/18 · 팀 전체' })
-  await report.shot(page, { caption: 'Projects → Gantt Chart → Planner: 팀 일정(막대 · ◆ 마일스톤 · ★ 중요), 오늘 선', marks: [{ target: page.getByTestId('planner'), n: c1, label: 'Planner' }, { target: page.getByTestId('plan-add'), n: c1, label: '일정 추가' }] })
+  await report.shot(page, { caption: 'Projects → Gantt → Planner: 팀 일정(막대 · ◆ 마일스톤 · ★ 중요), 오늘 선', marks: [{ target: page.getByTestId('planner'), n: c1, label: 'Planner' }, { target: page.getByTestId('plan-add'), n: c1, label: '일정 추가' }] })
 
   // ── 2. where a bar sits (week scale, from 11/23) ──
   const box = await page.locator('[data-testid="plan-row"][data-title="시제품 1차 검토"] [data-testid="plan-bar"]').evaluate((el) => ({ left: parseFloat(el.style.left), width: parseFloat(el.style.width) }))
   // weeks of 56px from Mon 11/23: 12/07 is the 3rd week's first day → 112px; Mon–Fri = 5/7 of a week = 40px (−2 for the gap)
   report.check({ name: '막대 위치: 주 단위(56px)에서 12/7(월)–12/11(금)', expected: 'left 113px(+1 여백) · width 38px(5/7주 − 2)', actual: `left ${box.left}px · width ${box.width}px`, how: 'plan-bar style left/width', pass: Math.abs(box.left - 113) < 0.5 && Math.abs(box.width - 38) < 0.5 })
+  // (2026-12-06, 2) the name is not cut at the bar's end: one event a row, nothing comes after it
+  const name2 = await page.locator('[data-testid="plan-row"][data-title="시제품 1차 검토"] [data-testid="plan-bar"]').evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const [bar, text] = [el.getBoundingClientRect(), range.getBoundingClientRect()]
+    const hit = document.elementFromPoint((bar.right + text.right) / 2, bar.top + bar.height / 2)
+    return { text: el.textContent.trim(), past: Math.round(text.right - bar.right), shown: hit === el }
+  })
+  report.check({
+    name: '막대보다 긴 일정 이름도 자르지 않고 전체(뒤에 다른 막대가 없음)',
+    expected: "'시제품 1차 검토' 전체, 막대 끝을 넘어서도 보임",
+    actual: `'${name2.text}', 막대 끝에서 ${name2.past}px 더, 넘친 부분 ${name2.shown ? '보임' : '가려짐'}`,
+    how: 'plan-bar 글자 범위(Range) 오른쪽 > 막대 오른쪽, 넘친 글자 위치의 elementFromPoint === 막대',
+    pass: name2.text === '시제품 1차 검토' && name2.past > 10 && name2.shown,
+  })
 
   // ── 3. scales, spans, mine ──
   const seen = {}
