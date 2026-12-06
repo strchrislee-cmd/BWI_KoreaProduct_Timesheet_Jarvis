@@ -132,14 +132,14 @@
 
 ## 공지 팝업 · Gantt Chart History · 기획서 — 2026-12-06 개발 ([작업 기록](./worklog/2026-12-06.md))
 - DB 변경 없음. **배포 완료**(2026-12-06 22:08 KST, 사용자 요청).
-- Unsplash 오늘의 사진 삭제(같은 날, [작업 기록](./worklog/2026-12-06.md) 4) — 배포는 다음 배포 때 함께.
+- Unsplash 오늘의 사진 삭제(같은 날, [작업 기록](./worklog/2026-12-06.md) 4) — 2026-12-06 23:17 KST 배포.
 - 운영 DB의 테스트 계정 · 시험은 그대로 둠(사용자 결정: 그 계정으로 시험함).
 - ~~**Gantt Planner**는 준비 중~~ → 아래 2026-12-06 5에서 1차 개발.
 - 기획서의 **확인이 필요한 것**(시드니 예전 DB 일시 중지, Supabase 요금제, Group Timesheet · Teams 알림 · Power Automate 수신을 쓸지, 주간 제출 확인자, 저장소 공개 여부)에 답을 받으면 권장 순서대로 진행.
 
 ## Gantt Planner · 공지 읽음 확인 · 연차 자동 발생 · Home 간격 · 애니메이션 — 2026-12-06 개발 ([작업 기록](./worklog/2026-12-06.md) 5)
 - DB 변경 `0037_planner_reads_hire.sql`(Planner 일정 표 · 공지 다시 알림 · 입사일) — **서울 DB 적용 완료**(Claude가 MCP로) · 구조 확인(칼럼 · 제약 · 함수 6개 · RLS 정책 4개 · 트리거, 비로그인 접근 없음). 지금 배포된 앱과도 함께 동작(새 칼럼 · 표만 추가).
-- **배포는 요청 시** — Unsplash 삭제와 함께 나갑니다.
+- **배포 완료**(2026-12-06 23:17 KST, 사용자 요청) — Unsplash 삭제도 함께.
 - 사용자 할 일: **시드니 예전 DB 삭제** — Supabase 대시보드 → 프로젝트 `TeamEmbedded`(ap-southeast-2) → Project Settings → General → Delete project. 서울 `TeamEmbedded-KR`과 헷갈리지 않게 지역 확인.
 - 다음 후보: Planner 막대 끌어서 옮기기 · 늘이기, History 실적과 겹쳐 보기, Wrike에서 가져오기(읽기 전용).
 
