@@ -85,7 +85,7 @@ export function BalanceInputs({ person, row, saved, today, onSave, onHire }: { p
         onBlur={(e) => {
           const v = e.target.value.trim()
           if (v === days) return
-          const date = (e.currentTarget.parentElement?.querySelector('input[type=date]') as HTMLInputElement | null)?.value || today
+          const date = (e.currentTarget.parentElement?.querySelector('input[data-base]') as HTMLInputElement | null)?.value || today
           onSave(v ? date : null, v ? Number(v) : null)
         }}
       />
@@ -94,6 +94,7 @@ export function BalanceInputs({ person, row, saved, today, onSave, onHire }: { p
         key={`b-${base}`}
         type="date"
         aria-label={`Remaining leave date of ${person.name}`}
+        data-base
         className="field !h-7 !w-auto !py-0 text-xs"
         defaultValue={base}
         onChange={(e) => {

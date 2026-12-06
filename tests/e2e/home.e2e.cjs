@@ -217,12 +217,12 @@ const report = createReport({
   const leaveRows = await page.getByTestId('leave-row').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()))
   const home = { widgets: await sizes(), week, leave: leaveRows }
   const c6 = report.check({
-    name: 'Home 기본 위젯 7개 · 업무 기록(이번 주, 오래 걸린 순) · 휴가(나 + 체크한 팀원, 2주)',
-    expected: "위젯 [오늘 내 업무 1×2, 팀 진행 업무 1×2, 업무 기록 2×2, 휴가 2×1, 퀵링크 2×2, 최근 공지 2×1, 새로운 소식 2×2] · 이번 주: '설계 검토 18일째 … 1h', '도면 정리 3일째' (끝난 시험 보고서는 이번 주에 없음) · 휴가: 나 11/30–12/01, 서지아 12/02 (한서윤 없음)",
+    name: 'Home 기본 위젯 8개 · 업무 기록(이번 주, 오래 걸린 순) · 휴가(나 + 체크한 팀원, 2주)',
+    expected: "위젯 [오늘 내 업무 1×2, 팀 진행 업무 1×2, 업무 기록 2×2, 휴가 2×1, 다가오는 일정 2×1, 퀵링크 2×2, 최근 공지 2×1, 새로운 소식 2×2] · 이번 주: '설계 검토 18일째 … 1h', '도면 정리 3일째' (끝난 시험 보고서는 이번 주에 없음) · 휴가: 나 11/30–12/01, 서지아 12/02 (한서윤 없음)",
     actual: `위젯 [${home.widgets.join(', ')}] · 이번 주 [${week.join(' / ')}] · 휴가 [${leaveRows.join(' / ')}]`,
     how: 'data-widget · data-w · data-h, work-record 글자 순서, leave-row 글자',
     pass:
-      home.widgets.join('|') === 'today 1×2|team 1×2|worklog 2×2|leave 2×1|quicklinks 2×2|notices 2×1|news 2×2' &&
+      home.widgets.join('|') === 'today 1×2|team 1×2|worklog 2×2|leave 2×1|plans 2×1|quicklinks 2×2|notices 2×1|news 2×2' &&
       week.length === 2 && week[0].startsWith('설계 검토') && week[0].includes('18일째') && week[0].includes('1h') && week[1].startsWith('도면 정리') && week[1].includes('3일째') &&
       leaveRows.length === 2 && leaveRows[0].includes('Demo User') && !leaveRows[0].includes('나-') && leaveRows[1].includes('서지아') && !leaveRows.some((t) => t.includes('한서윤')),
   })
@@ -259,10 +259,10 @@ const report = createReport({
   await page.mouse.move(700, 10)
   const c8 = report.check({
     name: '배치 편집: 모서리로 크기(칸 단위) · 손잡이로 순서 · × 로 빼기 · + 에 다시 넣을 위젯',
-    expected: "업무 기록 2×2 → 3×3, 휴가가 맨 앞, 팀 진행 업무 빠짐 (퀵링크 · 최근 공지는 그대로 끝에), + 에 '+ 팀 진행 업무'",
+    expected: "업무 기록 2×2 → 3×3, 휴가가 맨 앞, 팀 진행 업무 빠짐 (다가오는 일정 · 퀵링크 · 최근 공지는 그대로 끝에), + 에 '+ 팀 진행 업무'",
     actual: `[${editing.join(', ')}], + [${offered.join(', ')}]`,
     how: 'Resize 업무 기록 끌기(+360px, +170px), Move 휴가를 오늘 내 업무 위로, Remove 팀 진행 업무, widget-add 버튼',
-    pass: editing.join('|') === 'leave 2×1|today 1×2|worklog 3×3|quicklinks 2×2|notices 2×1|news 2×2' && offered.join('|') === '+ 팀 진행 업무',
+    pass: editing.join('|') === 'leave 2×1|today 1×2|worklog 3×3|plans 2×1|quicklinks 2×2|notices 2×1|news 2×2' && offered.join('|') === '+ 팀 진행 업무',
   })
   await report.shot(page, { caption: '배치 편집: 점 격자, 손잡이 · 크기 · ×, + 위젯 추가, 저장 / 취소 / 기본 설정으로', marks: [{ target: page.locator('[data-widget="worklog"]'), n: c8, label: '3×3' }, { target: page.getByTestId('widget-add'), n: c8, label: '+ 위젯 추가' }, { target: page.getByTestId('home-layout-toast'), n: c8, label: '저장' }] })
   await page.getByTestId('widget-add').getByRole('button', { name: '+ 팀 진행 업무' }).click()
@@ -279,10 +279,10 @@ const report = createReport({
   const cancelled = await sizes()
   report.check({
     name: '저장하면 새로 고쳐도 유지(사람마다), 취소하면 그대로',
-    expected: "[휴가 2×1, 오늘 내 업무 1×2, 업무 기록 3×3, 퀵링크 2×2, 최근 공지 2×1, 새로운 소식 2×2, 팀 진행 업무 1×2], preferences.home 7개, 취소 후에도 같음",
+    expected: "[휴가 2×1, 오늘 내 업무 1×2, 업무 기록 3×3, 다가오는 일정 2×1, 퀵링크 2×2, 최근 공지 2×1, 새로운 소식 2×2, 팀 진행 업무 1×2], preferences.home 8개, 취소 후에도 같음",
     actual: `저장 후 [${saved.join(', ')}], home ${savedPref?.length}개, 취소 후 [${cancelled.join(', ')}]`,
     how: '+ 팀 진행 업무 → 저장 → 새로 고침, profiles.preferences.home, 배치 편집 → Remove 휴가 & 회사 지정일 → 취소',
-    pass: saved.join('|') === 'leave 2×1|today 1×2|worklog 3×3|quicklinks 2×2|notices 2×1|news 2×2|team 1×2' && savedPref?.length === 7 && cancelled.join('|') === saved.join('|'),
+    pass: saved.join('|') === 'leave 2×1|today 1×2|worklog 3×3|plans 2×1|quicklinks 2×2|notices 2×1|news 2×2|team 1×2' && savedPref?.length === 8 && cancelled.join('|') === saved.join('|'),
   })
 
   // ── widgets added to Home later join a saved layout at the end; one the person removed stays removed (2026-12-01) ──
@@ -292,11 +292,11 @@ const report = createReport({
   const legacy = await sizes()
   await page.mouse.move(700, 10)
   const c10 = report.check({
-    name: '예전에 저장한 배치(퀵링크 · 최근 공지 · 새로운 소식이 생기기 전)에도 새 위젯이 맨 아래에',
-    expected: '[오늘 내 업무 1×2, 업무 기록 3×2, 퀵링크 2×2, 최근 공지 2×1, 새로운 소식 2×2] — 저장해 둔 두 개는 그대로, 새 위젯 세 개가 기본 크기로 끝에 (그때 빼 둔 팀 진행 업무 · 휴가는 안 들어옴)',
+    name: '예전에 저장한 배치(다가오는 일정 · 퀵링크 · 최근 공지 · 새로운 소식이 생기기 전)에도 새 위젯이 맨 아래에',
+    expected: '[오늘 내 업무 1×2, 업무 기록 3×2, 다가오는 일정 2×1, 퀵링크 2×2, 최근 공지 2×1, 새로운 소식 2×2] — 저장해 둔 두 개는 그대로, 새 위젯 네 개가 기본 크기로 끝에 (그때 빼 둔 팀 진행 업무 · 휴가는 안 들어옴)',
     actual: `[${legacy.join(', ')}]`,
     how: "localStorage profiles.preferences.home = [today 1×2, worklog 3×2], homeKnown 없음 → 새로 고침, data-widget 순서 · 크기",
-    pass: legacy.join('|') === 'today 1×2|worklog 3×2|quicklinks 2×2|notices 2×1|news 2×2',
+    pass: legacy.join('|') === 'today 1×2|worklog 3×2|plans 2×1|quicklinks 2×2|notices 2×1|news 2×2',
   })
   await report.shot(page, { caption: '예전 배치에 새 위젯(퀵링크 · 최근 공지)이 맨 아래에 들어옴', marks: [{ target: page.locator('[data-widget="quicklinks"]'), n: c10, label: '새 위젯' }, { target: page.locator('[data-widget="notices"]'), n: c10, label: '새 위젯' }] })
   await page.getByRole('button', { name: 'Edit home layout' }).click()
@@ -310,10 +310,10 @@ const report = createReport({
   const known = (await state()).profiles.find((p) => p.id === 'demo-admin').preferences.homeKnown
   report.check({
     name: '사람이 직접 빼고 저장한 위젯은 다시 들어오지 않음',
-    expected: '최근 공지 빼고 저장 → 새로 고쳐도 [오늘 내 업무 1×2, 업무 기록 3×2, 퀵링크 2×2, 새로운 소식 2×2], preferences.homeKnown에 지금 위젯 7개',
+    expected: '최근 공지 빼고 저장 → 새로 고쳐도 [오늘 내 업무 1×2, 업무 기록 3×2, 다가오는 일정 2×1, 퀵링크 2×2, 새로운 소식 2×2], preferences.homeKnown에 지금 위젯 8개',
     actual: `[${afterRemove.join(', ')}], homeKnown [${(known ?? []).join(', ')}]`,
     how: '배치 편집 → Remove 최근 공지 → 저장 → 새로 고침, profiles.preferences.homeKnown',
-    pass: afterRemove.join('|') === 'today 1×2|worklog 3×2|quicklinks 2×2|news 2×2' && known?.length === 7 && known.includes('notices'),
+    pass: afterRemove.join('|') === 'today 1×2|worklog 3×2|plans 2×1|quicklinks 2×2|news 2×2' && known?.length === 8 && known.includes('notices'),
   })
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건${errors.length ? ': ' + errors.join(' | ') : ''}`, how: 'pageerror 수 === 0', pass: errors.length === 0 })

@@ -1,7 +1,7 @@
 // 2026-12-06: Projects → Gantt Chart. History: the Daily Log as bars — one row per project (Non-Work left out),
 // time by 1 · 2 · 4 hours, day, week or month, from a start day to the date above; rows move up and down by
 // their handle (the order is kept); 재생 steps through the buckets that have a record up to the latest one.
-// Planner is "준비 중". Demo mode, made-up records. REPORT=1 writes docs/test-reports/<date>-gantt-history/.
+// Planner (0037) has its own suite (planner.e2e.cjs); here only its tab. Demo mode, made-up records. REPORT=1 writes docs/test-reports/<date>-gantt-history/.
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
@@ -10,7 +10,7 @@ const DAY = '2026-12-04'
 
 const report = createReport({
   id: 'gantt-history',
-  title: 'Gantt Chart: History(시간 단위 · 프로젝트 순서 · 애니메이션) · Planner 준비 중',
+  title: 'Gantt Chart: History(시간 단위 · 프로젝트 순서 · 애니메이션) · Planner 탭',
   suite: 'tests/e2e/gantt.e2e.cjs',
   request:
     'Project 탭에 Gantt Chart 기능 추가. Planner와 History 두 가지. History는 프로젝트별로 내 업무 흐름을 1시간 · 2시간 · 4시간 · 일 · 주 · 월 단위로. 가로축은 시계열, 세로축은 프로젝트, 세로축의 프로젝트는 위아래로 이동 가능. 기준 시간대별 애니메이션 버튼을 누르면 특정 시간 간격으로 지정 범위부터 최근 날짜까지 업무 기록을 따라 흘러가게. (결정) 이번에는 History만, Planner는 "준비 중"으로 두고 다음에.',
@@ -74,15 +74,16 @@ const report = createReport({
   await gantt.waitFor()
   const sub = await page.getByRole('tablist', { name: 'Gantt Chart' }).getByRole('tab').evaluateAll((els) => els.map((e) => `${e.textContent.trim()}${e.getAttribute('aria-selected') === 'true' ? '*' : ''}`))
   await page.getByRole('tab', { name: /Planner/ }).click()
-  const planner = (await page.getByTestId('gantt-planner').innerText()).trim()
+  await page.getByTestId('plan-controls').waitFor()
+  const planner = (await page.getByTestId('plan-empty').innerText()).trim()
   await page.getByRole('tab', { name: 'History' }).click()
   await gantt.waitFor()
   report.check({
-    name: 'Projects 탭에 Gantt Chart, 그 안에 Planner(준비 중) · History — History가 먼저',
-    expected: '탭 Project hub | My projects | Gantt Chart | Mapping, 안쪽 Planner준비 중 · History*(선택), Planner는 준비 중 안내',
-    actual: `탭 ${tabs.join(' | ')}, 안쪽 ${sub.join(' · ')}, Planner: ${planner.slice(0, 8)}`,
-    how: 'main nav 링크, tablist Gantt Chart, gantt-planner',
-    pass: tabs.join('|') === 'Project hub|My projects|Gantt Chart|Mapping' && sub.join('|') === 'Planner준비 중|History*' && planner.startsWith('준비 중입니다'),
+    name: 'Projects 탭에 Gantt Chart, 그 안에 Planner · History — History가 먼저',
+    expected: '탭 Project hub | My projects | Gantt Chart | Mapping, 안쪽 Planner · History*(선택), Planner는 일정이 없을 때 안내',
+    actual: `탭 ${tabs.join(' | ')}, 안쪽 ${sub.join(' · ')}, Planner: ${planner.slice(0, 12)}`,
+    how: 'main nav 링크, tablist Gantt Chart, plan-controls · plan-empty',
+    pass: tabs.join('|') === 'Project hub|My projects|Gantt Chart|Mapping' && sub.join('|') === 'Planner|History*' && planner.length > 0,
   })
 
   // ── 2. History: two weeks by the day ──
