@@ -157,6 +157,7 @@
 - 같은 날 Kanban Repeat([작업 기록](./worklog/2026-12-07.md) 8) — DB 변경 `0039_kanban_repeat.sql`(상태 'repeat' · 카드 `repeat` 표시) — **서울 DB 적용 완료**(Claude가 MCP로, 적용 기록 39개) · 구조 확인(상태 끝에 repeat, `repeat boolean not null default false`), **배포 전**.
 - 같은 날 기본 디자인 색(파랑 #306EFF, `design/` 폴더) · 버튼 색 정리 · 앱 안 확인 창([작업 기록](./worklog/2026-12-07.md) 9) — DB 변경 없음, **배포 전**.
 - 같은 날 게시판 편집기: Enter / Shift+Enter 안내 · 글머리 기호 · 번호 목록 · 글자 배경색([작업 기록](./worklog/2026-12-07.md) 10) — DB 변경 없음, **배포 전**.
+- 같은 날 퀵링크 링크 상세 주소 복사 버튼([작업 기록](./worklog/2026-12-07.md) 11) — DB 변경 없음, **배포 전**.
 - 남은 판단: Planner 이름 칸에도 너비 조절을 넣을지.
 - 남은 판단(디자인): 흰 글자 / 기준 파랑 대비 4.37:1 — 작은 글자까지 4.5:1로 맞추려면 `--te-primary`를 한 단계 진하게(한 줄). 휴대폰 Daily Log 지우기에도 확인 창을 넣을지.
 

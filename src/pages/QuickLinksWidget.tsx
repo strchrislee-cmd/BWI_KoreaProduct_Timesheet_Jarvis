@@ -1,5 +1,5 @@
-import { ExternalLink, FolderInput, Link2, Lock, MoreHorizontal, Plus, Trash2, Users, X } from 'lucide-react'
-import { useState } from 'react'
+import { Check, Copy, ExternalLink, FolderInput, Link2, Lock, MoreHorizontal, Plus, Trash2, Users, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { confirmThen } from '../components/confirm'
 import { Button, ErrorNote, ItemCard, Modal, TONE, cx } from '../components/ui'
 import { useStore, useUser } from '../data/StoreContext'
@@ -169,6 +169,22 @@ function QuickLinkDetail({ link, profiles, onClose, onChanged }: { link: QuickLi
   const notes = useAsync(() => store.listQuickLinkNotes(link.id), [store, link.id])
   const nameOf = (id: string | null) => profiles.find((p) => p.id === id)?.name ?? (id === user.id ? user.name : '알 수 없음')
   const changed = form.title !== link.title || form.description !== link.description || form.url !== link.url
+  // 주소 복사 (2026-12-07): the saved address to the clipboard; the button says 복사됨 for a moment
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const t = window.setTimeout(() => setCopied(false), 2000)
+    return () => window.clearTimeout(t)
+  }, [copied])
+  async function copyUrl() {
+    setError(null)
+    try {
+      await navigator.clipboard.writeText(link.url)
+      setCopied(true)
+    } catch {
+      setError(`주소를 복사하지 못했습니다. 직접 복사해 주세요: ${link.url}`)
+    }
+  }
 
   const run = async (fn: () => Promise<void>) => {
     setError(null)
@@ -226,9 +242,17 @@ function QuickLinkDetail({ link, profiles, onClose, onChanged }: { link: QuickLi
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <a href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-            <ExternalLink size={14} /> 링크 열기
-          </a>
+          <div className="flex items-center gap-3">
+            <a href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+              <ExternalLink size={14} /> 링크 열기
+            </a>
+            <Button type="button" variant="outline" className="!px-2.5 !py-1 text-xs" title={link.url} onClick={() => void copyUrl()}>
+              {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? '복사됨' : '주소 복사'}
+            </Button>
+            <span role="status" className="sr-only">
+              {copied ? '주소를 클립보드에 복사했습니다' : ''}
+            </span>
+          </div>
           {canShareQuickLink(link, user) ? (
             <Button
               type="button"

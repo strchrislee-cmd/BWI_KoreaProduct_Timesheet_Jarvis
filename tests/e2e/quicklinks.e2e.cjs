@@ -95,6 +95,22 @@ const report = createReport({
     pass: history.length === 2 && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} 만듦 · Demo User$/.test(history[0]) && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} Demo User: 폴더 구조가 바뀜 \(설계 → 개발\)$/.test(history[1]),
   })
   await report.shot(page, { caption: '… → 링크 상세: 이름 · 설명 · 주소 수정, 히스토리(만든 날 + 메모)', marks: [{ target: detail.getByTestId('quick-history'), n: c3, label: '히스토리' }] })
+
+  // 주소 복사 (2026-12-07): the saved address to the clipboard, the button says 복사됨 for a moment
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE })
+  await detail.getByRole('button', { name: '주소 복사' }).click()
+  const copiedBtn = detail.getByRole('button', { name: '복사됨' })
+  await copiedBtn.waitFor()
+  const clip = await page.evaluate(() => navigator.clipboard.readText())
+  const cCopy = report.check({
+    name: '링크 상세 → 주소 복사: 저장된 주소가 클립보드에, 버튼은 잠깐 "복사됨"',
+    expected: "클립보드 'https://example.sharepoint.com/sites/atlas', 버튼 '복사됨'",
+    actual: `클립보드 '${clip}', 버튼 '${(await copiedBtn.innerText()).trim()}'`,
+    how: '주소 복사 → navigator.clipboard.readText()',
+    pass: clip === 'https://example.sharepoint.com/sites/atlas',
+  })
+  await report.shot(page, { caption: '링크 상세: 링크 열기 옆 주소 복사 (누르면 잠깐 복사됨)', marks: [{ target: copiedBtn, n: cCopy, label: '주소 복사' }] })
+  await detail.getByRole('button', { name: '주소 복사' }).waitFor({ timeout: 5000 })
   await page.getByRole('dialog', { name: '링크 상세' }).getByRole('button', { name: '닫기' }).click()
   report.check({ name: '고친 설명이 카드에', expected: "'아틀라스 설계 · 개발 전체 폴더'", actual: (await atlas.innerText()).split('\n').map((t) => t.trim()).filter(Boolean)[1], how: 'quick-card 둘째 줄', pass: (await atlas.innerText()).includes('아틀라스 설계 · 개발 전체 폴더') })
 
@@ -158,6 +174,9 @@ const report = createReport({
   await ro.getByLabel('New memo').fill('항목 3번 추가됨')
   await ro.getByRole('button', { name: '추가' }).click()
   await ro.getByText('항목 3번 추가됨').waitFor()
+  await ro.getByRole('button', { name: '주소 복사' }).click()
+  await ro.getByRole('button', { name: '복사됨' }).waitFor()
+  const roClip = await page.evaluate(() => navigator.clipboard.readText())
   const roState = { fields: await ro.getByLabel('Link name').count(), del: await ro.getByRole('button', { name: '삭제' }).count() }
   await page.getByRole('dialog', { name: '링크 상세' }).getByRole('button', { name: '닫기' }).click()
   report.check({
@@ -167,6 +186,7 @@ const report = createReport({
     how: '데모 레벨 L1 → 팀 링크 → More 설계 체크 시트',
     pass: roState.fields === 0 && roState.del === 0 && roText.includes('윤도현님이 만든 팀 링크') && (await state()).quickLinkNotes.some((n) => n.body === '항목 3번 추가됨'),
   })
+  report.check({ name: '읽기 전용 팀 링크에도 주소 복사', expected: "클립보드 'https://example.com/team/check'", actual: `클립보드 '${roClip}'`, how: '데모 레벨 L1 → 팀 링크 상세 → 주소 복사', pass: roClip === 'https://example.com/team/check' })
   await edit((s) => (s.profiles.find((p) => p.id === 'demo-admin').role = 'admin'))
   await page.reload()
   await w.getByRole('tab', { name: /팀 링크/ }).click()
