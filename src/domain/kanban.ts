@@ -3,11 +3,13 @@
 // card that was Doing before it goes to Hold (stored as 'wait'), and tasks seen in the log for the first time get a card.
 // The board shows one card per Project · Type (collapseCards): its title is the task worked on last, and
 // its tasks and contents over time are its history (cardHistory). Pure helpers, tested in tests/kanban.test.ts.
+// Repeat (0039, 2026-12-07): work that comes back every time (a weekly meeting). Logged, it is Doing like any
+// task; when another task becomes Doing it goes back to Repeat instead of Hold. It counts no days (n일째).
 import { isNonworkText } from './labels'
 import { addDays, todayLocal } from './time'
 import type { TimeSlot } from './types'
 
-export const KANBAN_STATUSES = ['backlog', 'todo', 'wait', 'doing', 'donecheck', 'done'] as const
+export const KANBAN_STATUSES = ['backlog', 'todo', 'wait', 'doing', 'donecheck', 'done', 'repeat'] as const
 export type KanbanStatus = (typeof KANBAN_STATUSES)[number]
 export const KANBAN_LABEL: Record<KanbanStatus, string> = {
   backlog: 'Backlog',
@@ -17,6 +19,7 @@ export const KANBAN_LABEL: Record<KanbanStatus, string> = {
   doing: 'Doing',
   donecheck: 'DoneCheck',
   done: 'Done',
+  repeat: 'Repeat',
 }
 export interface KanbanCard {
   id: string
@@ -38,7 +41,18 @@ export interface KanbanCard {
   project_no?: number | null
   /** 카드 삭제 (0030): gone from your own screens, kept on the project page as 삭제됨 */
   deleted_at?: string | null
+  /** a Repeat card (0039): set by moving it to Repeat, kept while it is Doing, cleared by moving it anywhere else */
+  repeat?: boolean
 }
+
+/** a Repeat card: in the Repeat column, or Doing for now and going back there */
+export const isRepeat = (c: Pick<KanbanCard, 'status' | 'repeat'>) => c.status === 'repeat' || !!c.repeat
+/** where a Doing card goes when something else becomes Doing: a Repeat card back to Repeat, the others to Hold */
+export const offDoing = (c: Pick<KanbanCard, 'status' | 'repeat'>): KanbanStatus => (isRepeat(c) ? 'repeat' : 'wait')
+/** a Repeat card that is Doing for now: it shows "Repeat" where other cards show n일째 (in the Repeat column it shows nothing there) */
+export const showsRepeatMark = (c: Pick<KanbanCard, 'status' | 'repeat'>) => isRepeat(c) && c.status !== 'repeat'
+/** the card's repeat mark after moving to `to` */
+export const repeatAfter = (c: Pick<KanbanCard, 'status' | 'repeat'>, to: KanbanStatus) => to === 'repeat' || (to === 'doing' && isRepeat(c))
 
 export type KanbanTask = Pick<KanbanCard, 'group_project_id' | 'label' | 'work_type_id' | 'description'>
 /** manual = moved on the board, log = moved by the Daily Log */
@@ -99,14 +113,14 @@ export const slotTask = (s: TimeSlot): KanbanTask => ({
 })
 
 export interface KanbanPlan {
-  /** new cards for tasks the board has not seen yet */
-  create: { task: KanbanTask; status: KanbanStatus }[]
+  /** new cards for tasks the board has not seen yet (`repeat`: a new Task of a Repeat card's Project · Type) */
+  create: { task: KanbanTask; status: KanbanStatus; repeat?: true }[]
   /** existing cards that change column */
   moves: { id: string; to: KanbanStatus }[]
   /** cards that are not tasks (Non-Work-only, e.g. '출근 08:55', made before 2026-12-01), and drafts nothing took over: removed */
   remove: string[]
   /** a draft card that becomes a new task of the same project: it keeps its Task ID (2026-12-01) */
-  retarget: { id: string; task: KanbanTask; status: KanbanStatus }[]
+  retarget: { id: string; task: KanbanTask; status: KanbanStatus; repeat?: true }[]
 }
 
 /**
@@ -130,6 +144,8 @@ export function planKanbanSync(cards: KanbanCard[], daySlots: TimeSlot[], nowSlo
   // the task being done now: the latest logged half hour that has started
   const started = nowSlot === null ? [] : tasks.filter((s) => s.slot_index <= nowSlot)
   const current = started.length ? taskKey(slotTask(started[started.length - 1])) : null
+  // a new Task under a Repeat card's Project · Type is part of that Repeat card
+  const repeating = new Set(live.filter(isRepeat).map(cardKey))
 
   const plan: KanbanPlan = { create: [], moves: [], remove, retarget: [] }
   const seen = new Set<string>()
@@ -138,18 +154,20 @@ export function planKanbanSync(cards: KanbanCard[], daySlots: TimeSlot[], nowSlo
     const key = taskKey(task)
     if (seen.has(key) || byKey.has(key)) continue
     seen.add(key)
-    const status: KanbanStatus = key === current ? 'doing' : 'wait'
+    const rep = repeating.has(cardKey(task))
+    const status: KanbanStatus = key === current ? 'doing' : rep ? 'repeat' : 'wait'
+    const extra = rep ? { repeat: true as const } : {}
     const i = spare.findIndex((d) => (d.group_project_id ?? null) === (task.group_project_id ?? null))
-    if (i >= 0) plan.retarget.push({ id: spare.splice(i, 1)[0].id, task, status })
-    else plan.create.push({ task, status })
+    if (i >= 0) plan.retarget.push({ id: spare.splice(i, 1)[0].id, task, status, ...extra })
+    else plan.create.push({ task, status, ...extra })
   }
   remove.push(...spare.map((d) => d.id))
   if (current) {
     const card = byKey.get(current)
     const becomesDoing = card ? !!card.deleted_at || card.status !== 'doing' : true
     if (card && !card.deleted_at && becomesDoing) plan.moves.push({ id: card.id, to: 'doing' })
-    // only when Doing changes: whatever was Doing before waits now
-    if (becomesDoing) for (const c of live) if (c.status === 'doing' && taskKey(c) !== current) plan.moves.push({ id: c.id, to: 'wait' })
+    // only when Doing changes: whatever was Doing before waits now (a Repeat card goes back to Repeat)
+    if (becomesDoing) for (const c of live) if (c.status === 'doing' && taskKey(c) !== current) plan.moves.push({ id: c.id, to: offDoing(c) })
   }
   return plan
 }
@@ -213,11 +231,13 @@ export function replayDay(
   const start = dayStart.getTime()
   const end = start + 48 * HALF_HOUR
   const sorted = [...moves].sort((a, b) => a.moved_at.localeCompare(b.moved_at))
-  const state = new Map<string, { card: KanbanCard; status: KanbanStatus | null }>()
+  // rep: a Repeat card then (back to Repeat, not Hold, when something else is logged)
+  const state = new Map<string, { card: KanbanCard; status: KanbanStatus | null; rep: boolean }>()
   for (const c of cards) {
     const first = sorted.find((m) => m.card_id === c.id && Date.parse(m.moved_at) >= start)
     const start0 = first ? first.from_status : c.status
-    state.set(c.id, { card: c, status: start0 === 'doing' ? 'wait' : start0 })
+    const rep = start0 === 'repeat' || (start0 === 'doing' && isRepeat(c))
+    state.set(c.id, { card: c, status: start0 === 'doing' ? (rep ? 'repeat' : 'wait') : start0, rep })
   }
   const byKey = new Map(cards.map((c) => [key(c), c.id]))
   const manual = new Map<number, KanbanMove[]>()
@@ -242,9 +262,9 @@ export function replayDay(
         // a task whose card was deleted since: it is still part of that day
         id = `day:${k}`
         byKey.set(k, id)
-        state.set(id, { card: { ...task, id, user_id: userId, status: 'wait', sort_order: 1e6 + i, created_at: '', updated_at: '', done_at: null }, status: null })
+        state.set(id, { card: { ...task, id, user_id: userId, status: 'wait', sort_order: 1e6 + i, created_at: '', updated_at: '', done_at: null }, status: null, rep: false })
       }
-      for (const v of state.values()) if (v.status === 'doing') v.status = 'wait'
+      for (const v of state.values()) if (v.status === 'doing') v.status = v.rep ? 'repeat' : 'wait'
       const v = state.get(id)!
       v.status = 'doing'
       // the card's title then: the task logged in that half hour (a Project · Type card has several)
@@ -254,6 +274,7 @@ export function replayDay(
     for (const m of manual.get(i) ?? []) {
       const v = state.get(m.card_id)
       if (!v) continue
+      v.rep = m.to_status === 'repeat' || (m.to_status === 'doing' && v.rep)
       v.status = m.to_status
       touch(m.card_id, i)
     }

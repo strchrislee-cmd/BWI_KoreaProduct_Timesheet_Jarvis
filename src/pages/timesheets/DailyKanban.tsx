@@ -14,7 +14,9 @@ import {
   dayBoard,
   dayCount,
   doingSince,
+  isRepeat,
   isTaskSlot,
+  showsRepeatMark,
   lastLoggedEnd,
   nextSortOrder,
   taskKey,
@@ -53,6 +55,7 @@ const COLUMN_HINT: Record<KanbanStatus, string> = {
   doing: '지금 하는 일 (Daily Log에 지금 시간으로 기록한 업무)',
   donecheck: '끝났는지 확인할 일',
   done: '끝난 일',
+  repeat: 'Repeat: 매번 반복하는 일 (위클리 회의 등) — 기록하면 Doing, 다른 업무로 넘어가면 다시 여기로. 날짜는 세지 않습니다',
 }
 /** the columns of the 칸반리스트 영역 (to the right of the Doing 영역) */
 const LANES = KANBAN_STATUSES.filter((s) => s !== 'doing')
@@ -420,7 +423,7 @@ export function DailyKanban() {
       </>
     )
   }
-  /** a card's 2nd and 3rd lines: the Project, then the Type and n일째 — only the two chips are coloured */
+  /** a card's 2nd and 3rd lines: the Project, then the Type and n일째 (a Repeat card: none; Repeat while it is Doing) — only the two chips are coloured */
   const cardLines = (c: KanbanGroup, a: { n: number; stale: boolean } | null) => {
     const w = c.work_type_id ? typeById.get(c.work_type_id) : undefined
     const none = (text: string) => <span className="px-0.5 text-[10px] text-muted/70">{text}</span>
@@ -443,19 +446,25 @@ export function DailyKanban() {
           ) : (
             none('Type 없음')
           )}
-          {a && (
-            <b className={cx('ml-auto shrink-0 text-[10px] font-semibold', a.stale ? 'text-[#c2410c]' : 'text-muted')} data-testid="age">
-              {a.n}일째
+          {showsRepeatMark(c) ? (
+            <b className="ml-auto shrink-0 text-[10px] font-semibold text-muted" data-testid="age" title="매번 반복하는 일: 다른 업무를 기록하면 Repeat 칸으로 돌아갑니다">
+              Repeat
             </b>
+          ) : (
+            a && (
+              <b className={cx('ml-auto shrink-0 text-[10px] font-semibold', a.stale ? 'text-[#c2410c]' : 'text-muted')} data-testid="age">
+                {a.n}일째
+              </b>
+            )
           )}
         </span>
       </>
     )
   }
-  /** "n일째" in every view (from the day the card was made); orange when it has not reached DoneCheck / Done for more than a week */
+  /** "n일째" in every view (from the day the card was made); orange when it has not reached DoneCheck / Done for more than a week. A Repeat card counts no days */
   const age = (c: KanbanGroup) => {
     const d = firstDay(c)
-    if (!d) return null
+    if (!d || isRepeat(c)) return null
     const n = dayCount(d, periodEnd)
     const stale = n > STALE_DAYS && c.status !== 'done' && c.status !== 'donecheck'
     return { n, stale }

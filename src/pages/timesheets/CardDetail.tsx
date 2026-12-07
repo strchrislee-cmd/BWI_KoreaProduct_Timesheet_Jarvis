@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Button, ErrorNote, ItemCard, Modal, cx } from '../../components/ui'
 import { useStore } from '../../data/StoreContext'
 import { mergeSlots, mergesInto, type CardMerge } from '../../domain/cardMerges'
-import { KANBAN_LABEL, KANBAN_STATUSES, cardHistory, cardKey, pastTaskNames, type KanbanCard, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
+import { KANBAN_LABEL, KANBAN_STATUSES, cardHistory, cardKey, isRepeat, pastTaskNames, showsRepeatMark, type KanbanCard, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
 import { EMPTY_TASK_LABEL } from '../../domain/quickTasks'
 import { slotToTime } from '../../domain/time'
 import { useAsync } from '../../lib/hooks'
@@ -216,7 +216,15 @@ export function CardDetail({
             ) : (
               <span className="rounded-chip bg-black/[0.06] px-1.5 py-0.5 text-[11px] font-semibold">{KANBAN_LABEL[card.status]}</span>
             )}
-            {age && <span className={cx('text-[11px] font-semibold', age.stale ? 'text-[#c2410c]' : 'text-muted')}>{age.n}일째</span>}
+            {/* a Repeat card counts no days; while it is Doing it says Repeat (it goes back there) */}
+            {showsRepeatMark(card) ? (
+              <span className="text-[11px] font-semibold text-muted" data-testid="detail-repeat" title="매번 반복하는 일: 다른 업무를 기록하면 Repeat 칸으로 돌아갑니다">
+                Repeat
+              </span>
+            ) : (
+              !isRepeat(card) &&
+              age && <span className={cx('text-[11px] font-semibold', age.stale ? 'text-[#c2410c]' : 'text-muted')}>{age.n}일째</span>
+            )}
             {card.status === 'done' && card.done_at && (
               <span className="text-[11px] font-semibold text-muted" data-testid="detail-done">
                 완료 {new Date(card.done_at).toLocaleDateString()}

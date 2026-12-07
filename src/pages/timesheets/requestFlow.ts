@@ -1,8 +1,8 @@
 // The person's answer to a 긴급 업무 요청, shared by the requests page and the app-wide popup:
-// 지금 시작 → what was Doing goes on Hold ("interrupted") and the requested task becomes Doing;
+// 지금 시작 → what was Doing goes on Hold ("interrupted"; a Repeat card back to Repeat) and the requested task becomes Doing;
 // 일정 잡기 → the task goes to ToDo; 연기 → only the answer. The other person is told in Teams.
 import type { DataStore } from '../../data/store'
-import { nextSortOrder, taskKey } from '../../domain/kanban'
+import { nextSortOrder, offDoing, taskKey } from '../../domain/kanban'
 import { acceptPlan, type WorkRequest } from '../../domain/requests'
 
 export type Answer = 'start' | 'schedule' | 'defer'
@@ -18,7 +18,7 @@ export async function answerRequest(store: DataStore, me: string, r: WorkRequest
     if (gone) await store.setKanbanCardsDeleted([gone.id], false)
     const cards = all.flatMap((c) => (c.id === gone?.id ? [{ ...c, deleted_at: null }] : c.deleted_at ? [] : [c]))
     const plan = acceptPlan(r, cards, answer === 'start')
-    for (const c of plan.hold) await store.moveKanbanCard(c, 'wait', nextSortOrder(cards, 'wait'), 'manual', `긴급 요청으로 중단: ${r.task}`)
+    for (const c of plan.hold) await store.moveKanbanCard(c, offDoing(c), nextSortOrder(cards, offDoing(c)), 'manual', `긴급 요청으로 중단: ${r.task}`)
     let cardId: string
     if (plan.existing) {
       cardId = plan.existing.id

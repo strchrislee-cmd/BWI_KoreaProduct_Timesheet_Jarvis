@@ -42,7 +42,7 @@ describe('내 프로젝트 (2026-12-01)', () => {
     const out = myProjects(rows, slots, [])
     expect(out.map((p) => p.key)).toEqual(['p', '~사내 교육'])
     const [p, x] = out
-    expect(p.counts).toEqual({ backlog: 0, todo: 0, wait: 2, doing: 0, donecheck: 0, done: 1 })
+    expect(p.counts).toEqual({ backlog: 0, todo: 0, wait: 2, doing: 0, donecheck: 0, done: 1, repeat: 0 })
     expect(p.hours).toBe(1.5)
     // Project · (no Type): no half hour anywhere → no record
     expect(p.noRecord).toBe(1)
@@ -77,7 +77,7 @@ describe('내 프로젝트 (2026-12-01)', () => {
     const all = allProjects(list)
     expect(all.key).toBe(ALL_PROJECTS)
     expect(list.some((p) => p.key === ALL_PROJECTS)).toBe(false)
-    expect(all.counts).toEqual({ backlog: 0, todo: 0, wait: 2, doing: 0, donecheck: 0, done: 1 })
+    expect(all.counts).toEqual({ backlog: 0, todo: 0, wait: 2, doing: 0, donecheck: 0, done: 1, repeat: 0 })
     expect(all.cards.flatMap((c) => c.g.memberIds).sort()).toEqual(['a', 'b', 'x'])
     expect(all).toMatchObject({ noRecord: 2, hours: 0.5, lastActive: list[0].lastActive })
     expect(allProjects([]).cards).toEqual([])

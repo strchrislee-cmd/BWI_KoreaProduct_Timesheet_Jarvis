@@ -70,6 +70,7 @@ psql -h "$WORK" -p "$PORT" -U postgres -d postgres -X -q -v ON_ERROR_STOP=1 \
   -f supabase/migrations/0036_proposal_reasons_leave_balance.sql \
   -f supabase/migrations/0037_planner_reads_hire.sql \
   -f supabase/migrations/0038_leave_edit.sql \
+  -f supabase/migrations/0039_kanban_repeat.sql \
   -f tests/db/helpers.sql \
   -f "$WORK/name_keys.sql" \
   -f tests/db/rls.sql -o /dev/null 2>&1 | sed -e 's/^psql:[^ ]* NOTICE:  /  /'

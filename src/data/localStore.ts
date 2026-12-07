@@ -1,4 +1,4 @@
-import { isTaskSlot, planKanbanSync, slotTask, taskKey, type KanbanCard, type KanbanStatus, type KanbanTask, type MoveReason } from '../domain/kanban'
+import { isTaskSlot, planKanbanSync, repeatAfter, slotTask, taskKey, type KanbanCard, type KanbanStatus, type KanbanTask, type MoveReason } from '../domain/kanban'
 import { requestProblem, type NewRequest, type WorkRequest } from '../domain/requests'
 import type { TeamsEvent } from '../domain/teams'
 import { canPropose, canRequest, GRANT_HOURS, visibleIds, wouldLoop, type AccessRequest } from '../domain/org'
@@ -1314,14 +1314,14 @@ export class LocalStore implements DataStore {
       if (deleted) s.teamNews = s.teamNews.filter((n) => !n.card_id || !ids.includes(n.card_id))
     })
   }
-  async addKanbanCard(card: KanbanTask & { user_id: string; status: KanbanStatus; sort_order: number }, reason: MoveReason) {
+  async addKanbanCard(card: KanbanTask & { user_id: string; status: KanbanStatus; sort_order: number; repeat?: boolean }, reason: MoveReason) {
     if (!card.group_project_id && !card.label.trim() && !card.description.trim()) throw new Error('A card needs a project or a Task')
     // one card per task and person, as in the database
     if (this.state.kanbanCards.some((c) => c.user_id === card.user_id && taskKey(c) === taskKey(card))) throw new Error('This task already has a card')
     const id = uid()
     const now = new Date().toISOString()
     this.mutate((s) => {
-      s.kanbanCards.push({ ...card, id, created_at: now, updated_at: now, done_at: card.status === 'done' ? now : null, task_no: s.nextTaskNo++ })
+      s.kanbanCards.push({ ...card, id, created_at: now, updated_at: now, done_at: card.status === 'done' ? now : null, task_no: s.nextTaskNo++, repeat: card.status === 'repeat' || !!card.repeat })
       s.kanbanMoves.push({ id: s.kanbanMoves.length + 1, card_id: id, user_id: card.user_id, from_status: null, to_status: card.status, reason, moved_at: now })
       this.cardNews(s, s.kanbanCards.at(-1)!, 'start')
     })
@@ -1335,7 +1335,7 @@ export class LocalStore implements DataStore {
       if (!c) throw new Error('Card not found')
       if (c.status !== to) {
         s.kanbanMoves.push({ id: s.kanbanMoves.length + 1, card_id: c.id, user_id: c.user_id, from_status: c.status, to_status: to, reason, moved_at: now, note: (note ?? '').trim() })
-        Object.assign(c, { status: to, updated_at: now, done_at: to === 'done' ? now : null })
+        Object.assign(c, { status: to, updated_at: now, done_at: to === 'done' ? now : null, repeat: repeatAfter(c, to) })
         if (to === 'done' || to === 'donecheck') this.cardNews(s, c, to)
       }
       c.sort_order = sortOrder
@@ -1348,12 +1348,13 @@ export class LocalStore implements DataStore {
       s.teamNews = s.teamNews.filter((n) => n.card_id !== id)
     })
   }
-  async updateKanbanTask(id: string, task: KanbanTask) {
+  async updateKanbanTask(id: string, task: KanbanTask & { repeat?: boolean }) {
     this.mutate((s) => {
       const c = s.kanbanCards.find((x) => x.id === id)
       if (!c) throw new Error('Card not found')
       if (s.kanbanCards.some((x) => x.id !== id && x.user_id === c.user_id && taskKey(x) === taskKey({ ...task, group_project_id: c.group_project_id }))) throw new Error('This task already has a card')
       Object.assign(c, { label: task.label, work_type_id: task.work_type_id, description: task.description, updated_at: new Date().toISOString() })
+      if (task.repeat !== undefined) c.repeat = task.repeat
       for (const n of s.teamNews) if (n.card_id === id && n.kind === 'start') Object.assign(n, { title: c.description.trim() || '(내용 없음)', detail: this.cardPlace(c) })
     })
   }

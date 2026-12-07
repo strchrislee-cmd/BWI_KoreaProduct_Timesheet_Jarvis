@@ -1519,3 +1519,19 @@ reset role;
 select pg_temp.check((select note = '본인이 고침' and hours_per_day = 4 from leave_requests where id = '00000000-0000-0000-0000-0000000000f8'), '… the edits that were allowed are kept');
 delete from leave_requests where id = '00000000-0000-0000-0000-0000000000f8';
 select pg_temp.check((select count(*) from team_news where kind = 'leave' and ref_id = '00000000-0000-0000-0000-0000000000f8') = 0, 'deleting it takes its news away');
+
+-- ── 0039 Daily Kanban Repeat: a column of its own, a mark that stays while the card is Doing ──
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+insert into kanban_cards (id, user_id, label, description, status, repeat) values ('00000000-0000-0000-0000-0000000000c9', '00000000-0000-0000-0000-00000000000c', '회의', '위클리', 'repeat', true);
+select pg_temp.check((select status::text = 'repeat' and repeat from kanban_cards where id = '00000000-0000-0000-0000-0000000000c9'), 'L1 puts a card in Repeat, marked as a Repeat card');
+insert into kanban_moves (card_id, user_id, from_status, to_status, reason) values ('00000000-0000-0000-0000-0000000000c9', '00000000-0000-0000-0000-00000000000c', 'repeat', 'doing', 'log');
+select pg_temp.check(pg_temp.affected($$update kanban_cards set status = 'doing' where id = '00000000-0000-0000-0000-0000000000c9'$$) = 1 and (select repeat from kanban_cards where id = '00000000-0000-0000-0000-0000000000c9'), '… logged it is Doing and keeps the mark');
+select pg_temp.check((select count(*) from kanban_moves where card_id = '00000000-0000-0000-0000-0000000000c9' and from_status = 'repeat') = 1, 'moves out of Repeat are kept like any other');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000e');
+select pg_temp.check(pg_temp.affected($$update kanban_cards set repeat = false where id = '00000000-0000-0000-0000-0000000000c9'$$) = 0, 'another L1 cannot change that mark');
+reset role;
+select pg_temp.check((select column_default from information_schema.columns where table_name = 'kanban_cards' and column_name = 'repeat') = 'false', 'cards are not Repeat cards unless marked');
+delete from kanban_cards where id = '00000000-0000-0000-0000-0000000000c9';

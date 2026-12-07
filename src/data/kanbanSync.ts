@@ -2,7 +2,7 @@
 // Runs one at a time, so quick successive saves (a paste over many rows) never create a card twice.
 // A failure here never breaks the Daily Log: it is reported to the console and the board catches up
 // the next time it syncs (e.g. before migration 0012 has been run on the database).
-import { draftCandidates, isTaskSlot, nextSortOrder, planKanbanSync, slotTask, taskKey, type KanbanCard } from '../domain/kanban'
+import { draftCandidates, isTaskSlot, nextSortOrder, planKanbanSync, repeatAfter, slotTask, taskKey, type KanbanCard } from '../domain/kanban'
 import { todayLocal } from '../domain/time'
 import type { TimeSlot } from '../domain/types'
 import type { DataStore } from './store'
@@ -31,13 +31,15 @@ export function syncKanban(store: DataStore, userId: string, daySlots: TimeSlot[
       if (!card) continue
       const sortOrder = nextSortOrder(pool, m.to)
       await store.moveKanbanCard(card, m.to, sortOrder, 'log')
-      pool = pool.map((c) => (c.id === card.id ? { ...c, status: m.to, sort_order: sortOrder } : c))
+      pool = pool.map((c) => (c.id === card.id ? { ...c, status: m.to, sort_order: sortOrder, repeat: repeatAfter(c, m.to) } : c))
     }
     for (const r of plan.retarget) {
       const card = pool.find((c) => c.id === r.id)
       if (!card) continue
-      await store.updateKanbanTask(r.id, r.task)
-      const moved = { ...card, ...r.task, group_project_id: card.group_project_id }
+      // a draft taken over into a Repeat card's Project · Type becomes part of it (or stops being one)
+      const repeat = !!r.repeat
+      await store.updateKanbanTask(r.id, repeat !== !!card.repeat ? { ...r.task, repeat } : r.task)
+      const moved = { ...card, ...r.task, group_project_id: card.group_project_id, repeat }
       if (card.status !== r.status) {
         const sortOrder = nextSortOrder(pool, r.status)
         await store.moveKanbanCard(moved, r.status, sortOrder, 'log')
@@ -46,8 +48,8 @@ export function syncKanban(store: DataStore, userId: string, daySlots: TimeSlot[
     }
     for (const n of plan.create) {
       const sortOrder = nextSortOrder(pool, n.status)
-      const id = await store.addKanbanCard({ ...n.task, user_id: userId, status: n.status, sort_order: sortOrder }, 'log')
-      pool = [...pool, { ...n.task, id, user_id: userId, status: n.status, sort_order: sortOrder, created_at: '', updated_at: '', done_at: null }]
+      const id = await store.addKanbanCard({ ...n.task, user_id: userId, status: n.status, sort_order: sortOrder, ...(n.repeat ? { repeat: true } : {}) }, 'log')
+      pool = [...pool, { ...n.task, id, user_id: userId, status: n.status, sort_order: sortOrder, created_at: '', updated_at: '', done_at: null, repeat: !!n.repeat }]
     }
     return true
   })

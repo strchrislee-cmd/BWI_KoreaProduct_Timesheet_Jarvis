@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boardColumns, cardHistory, cardKey, collapseCards, dayBoard, dayCount, doingSince, draftCandidates, lastLoggedEnd, pastTaskNames, periodActivity, planKanbanSync, replayDay, taskKey, teamBlocks, nextSortOrder, type KanbanCard, type KanbanMove } from '../src/domain/kanban'
+import { boardColumns, cardHistory, cardKey, collapseCards, dayBoard, dayCount, doingSince, draftCandidates, isRepeat, lastLoggedEnd, offDoing, pastTaskNames, periodActivity, planKanbanSync, repeatAfter, replayDay, showsRepeatMark, taskKey, teamBlocks, nextSortOrder, type KanbanCard, type KanbanMove } from '../src/domain/kanban'
 import { personColor, personColorKey } from '../src/pages/timesheets/colors'
 import { readPrefs } from '../src/data/preferences'
 import type { TimeSlot } from '../src/domain/types'
@@ -304,5 +304,58 @@ describe('Daily Kanban from the Daily Log', () => {
   it('new cards go to the end of their column', () => {
     expect(nextSortOrder([card('a', 'wait', { sort_order: 4 }), card('b', 'doing', { sort_order: 9 })], 'wait')).toBe(5)
     expect(nextSortOrder([], 'backlog')).toBe(1)
+  })
+})
+
+describe('Repeat (0039): work that comes back every time', () => {
+  const weekly = { label: '회의', description: '위클리' }
+  it('a Repeat card is in Repeat, or Doing for now; Doing gives it back to Repeat, other moves end it', () => {
+    expect([isRepeat({ status: 'repeat' }), isRepeat({ status: 'doing', repeat: true }), isRepeat({ status: 'doing' }), isRepeat({ status: 'wait', repeat: false })]).toEqual([true, true, false, false])
+    expect([offDoing({ status: 'doing', repeat: true }), offDoing({ status: 'doing' })]).toEqual(['repeat', 'wait'])
+    expect(repeatAfter({ status: 'repeat', repeat: true }, 'doing')).toBe(true) // logged: Doing, still a Repeat card
+    expect(repeatAfter({ status: 'doing', repeat: true }, 'done')).toBe(false) // moved by hand anywhere else: no longer
+    expect(repeatAfter({ status: 'wait' }, 'repeat')).toBe(true)
+    expect(repeatAfter({ status: 'todo' }, 'doing')).toBe(false)
+    // no n일째 for a Repeat card; "Repeat" in its place only while it is Doing (in the Repeat column the column says it)
+    expect([showsRepeatMark({ status: 'doing', repeat: true }), showsRepeatMark({ status: 'repeat', repeat: true }), showsRepeatMark({ status: 'doing' })]).toEqual([true, false, false])
+  })
+
+  it('logged, a Repeat card is Doing; when the next task is logged it goes back to Repeat, not Hold', () => {
+    const cards = [card('R', 'repeat', { ...weekly, repeat: true }), card('B', 'todo', { label: '설계', description: '도면' })]
+    const day = [slot(18, weekly), slot(19, { label: '설계', description: '도면' })]
+    expect(planKanbanSync(cards, day, 18).moves).toEqual([{ id: 'R', to: 'doing' }])
+    const after = [card('R', 'doing', { ...weekly, repeat: true }), card('B', 'todo', { label: '설계', description: '도면' })]
+    expect(planKanbanSync(after, day, 19).moves).toEqual([
+      { id: 'B', to: 'doing' },
+      { id: 'R', to: 'repeat' },
+    ])
+  })
+
+  it("a new Task under a Repeat card's Project · Type is part of it: Doing now, otherwise straight into Repeat", () => {
+    const cards = [card('R', 'repeat', { ...weekly, repeat: true })]
+    const next = { label: '회의', description: '위클리 (안건 정리)' }
+    const task = { group_project_id: null, label: '회의', work_type_id: null, description: '위클리 (안건 정리)' }
+    expect(planKanbanSync(cards, [slot(20, next)], 20).create).toEqual([{ task, status: 'doing', repeat: true }])
+    expect(planKanbanSync(cards, [slot(20, next), slot(21, { label: '설계', description: '도면' })], 21).create).toEqual([
+      { task, status: 'repeat', repeat: true },
+      { task: { group_project_id: null, label: '설계', work_type_id: null, description: '도면' }, status: 'doing' },
+    ])
+  })
+
+  it('replaying a day: a Repeat card is Doing while logged and back in Repeat after; moved out by hand it waits like any card', () => {
+    const day = new Date('2026-11-27T00:00:00')
+    const at = (hhmm: string) => new Date(day.getTime() + (Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3))) * 60_000).toISOString()
+    const cards = [card('R', 'repeat', { ...weekly, repeat: true }), card('B', 'doing', { label: '설계', description: '도면' })]
+    const daySlots = [slot(18, weekly), slot(19, { label: '설계', description: '도면' }), slot(22, weekly), slot(24, { label: '설계', description: '도면' })]
+    const statusAt = (r: ReturnType<typeof replayDay>, i: number, id: string) => r.at[i].find((x) => x.card.id === id)?.status
+    const r = replayDay(cards, [], daySlots, day, 'u')
+    expect([statusAt(r, 0, 'R'), statusAt(r, 18, 'R'), statusAt(r, 19, 'R'), statusAt(r, 22, 'R'), statusAt(r, 24, 'R')]).toEqual(['repeat', 'doing', 'repeat', 'doing', 'repeat'])
+    // moved out of Repeat by hand at 09:40 (to Done): logged again at 11:00 it is an ordinary card, so it waits after
+    const moves: KanbanMove[] = [
+      { id: 1, card_id: 'R', user_id: 'u', from_status: 'repeat', to_status: 'doing', reason: 'log', moved_at: at('09:00') },
+      { id: 2, card_id: 'R', user_id: 'u', from_status: 'repeat', to_status: 'done', reason: 'manual', moved_at: at('09:40') },
+    ]
+    const moved = replayDay([card('R', 'wait', weekly), cards[1]], moves, daySlots, day, 'u')
+    expect([statusAt(moved, 18, 'R'), statusAt(moved, 19, 'R'), statusAt(moved, 22, 'R'), statusAt(moved, 24, 'R')]).toEqual(['doing', 'done', 'doing', 'wait'])
   })
 })

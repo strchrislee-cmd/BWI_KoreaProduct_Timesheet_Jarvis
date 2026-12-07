@@ -154,6 +154,7 @@
 - 같은 날 Gantt History 30분 단위([작업 기록](./worklog/2026-12-07.md) 4) — DB 변경 없음, **배포 전**.
 - 같은 날 게시판 공유 버튼 · Upcoming … 닫기 · 수정 · 삭제([작업 기록](./worklog/2026-12-07.md) 5) — DB 변경 없음, **배포 전**.
 - 같은 날 Home 위젯 안 카드가 하나씩 올라오는 효과([작업 기록](./worklog/2026-12-07.md) 6) — DB 변경 없음, **배포 전**.
+- 같은 날 Kanban Repeat([작업 기록](./worklog/2026-12-07.md) 8) — DB 변경 `0039_kanban_repeat.sql`(상태 'repeat' · 카드 `repeat` 표시) — **서울 DB 적용 완료**(Claude가 MCP로, 적용 기록 39개) · 구조 확인(상태 끝에 repeat, `repeat boolean not null default false`), **배포 전**.
 - 남은 판단: Planner 이름 칸에도 너비 조절을 넣을지.
 
 ## 그 다음 (후보, 로드맵)

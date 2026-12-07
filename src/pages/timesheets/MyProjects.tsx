@@ -4,7 +4,7 @@ import { Link, useLocation, useParams } from 'react-router'
 import { Button, Card, ErrorNote, ItemCard, Loading, Modal, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import type { CardMerge } from '../../domain/cardMerges'
-import { KANBAN_LABEL, KANBAN_STATUSES, cardKey, dayCount, nextSortOrder, type KanbanCard, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
+import { KANBAN_LABEL, KANBAN_STATUSES, cardKey, dayCount, isRepeat, nextSortOrder, showsRepeatMark, type KanbanCard, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
 import { ALL_PROJECTS, allProjects, myProjects, type MyCard, type MyProject } from '../../domain/myProjects'
 import { STUCK_DAYS } from '../../domain/projectHub'
 import { EMPTY_TASK_LABEL } from '../../domain/quickTasks'
@@ -216,7 +216,8 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
   const rowById = new Map(rows.map((r) => [r.id, r]))
   const titleOf = (c: Pick<KanbanCard, 'description'>) => c.description.trim() || EMPTY_TASK_LABEL
   const keyOf = (c: MyCard) => cardKey(c.g)
-  const ageOf = (c: MyCard) => dayCount(c.first || date, date)
+  // a Repeat card (0039) counts no days: after the other open cards
+  const ageOf = (c: MyCard) => (isRepeat(c.g) ? 0 : dayCount(c.first || date, date))
   const cards = [...project.cards].sort((a, b) => Number(a.g.status === 'done') - Number(b.g.status === 'done') || ageOf(b) - ageOf(a))
   const shown = cards.filter((c) => filter === 'all' || (filter === 'none' ? !c.hours : c.g.status === filter))
   const chosen = cards.filter((c) => picked.has(keyOf(c)))
@@ -452,7 +453,7 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
               const days = ageOf(c)
               const stuck = days > STUCK_DAYS && g.status !== 'done' && g.status !== 'donecheck'
               const k = keyOf(c)
-              // item card: 선택 on the left; title · status · "…" (card detail); the Type as a chip · hours (or 기록 없음) · n일째
+              // item card: 선택 on the left; title · status · "…" (card detail); the Type as a chip · hours (or 기록 없음) · n일째 (a Repeat card: none, Repeat while Doing)
               return (
                 <ItemCard
                   key={k}
@@ -487,8 +488,11 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
                           기록 없음
                         </span>
                       )}
-                      {' · '}
-                      <span className={cx(stuck && 'font-semibold text-[#c2410c]')}>{days}일째</span>
+                      {showsRepeatMark(g) ? (
+                        <span data-testid="my-card-repeat"> · Repeat</span>
+                      ) : (
+                        !isRepeat(g) && <span className={cx(stuck && 'font-semibold text-[#c2410c]')}> · {days}일째</span>
+                      )}
                     </>
                   }
                 />

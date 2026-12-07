@@ -133,10 +133,10 @@ const report = createReport({
   const totalRow = await page.getByTestId('my-project-total').innerText()
   const c3 = report.check({
     name: '프로젝트 메뉴 "내 프로젝트": 내 카드가 있는 프로젝트마다 상태별 개수 · 기록 없음 · 내 시간, 합계 줄',
-    expected: '탭 선택됨, 열 [프로젝트, Backlog, ToDo, Hold, Doing, DoneCheck, Done, 기록 없음, 내 시간], 회의 줄 Hold ≥ 2 · 기록 없음 ≥ 1, 합계 줄 있음',
+    expected: '탭 선택됨, 열 [프로젝트, Backlog, ToDo, Hold, Doing, DoneCheck, Done, Repeat, 기록 없음, 내 시간], 회의 줄 Hold ≥ 2 · 기록 없음 ≥ 1, 합계 줄 있음',
     actual: `탭 aria-current=${tabCurrent}, 열 [${headers.join(', ')}], 회의 줄 Hold ${before.hold} · 기록 없음 ${before.none}, 합계 "${totalRow.replace(/\s+/g, ' ').trim()}"`,
     how: '/projects/mine, my-project-row(회의 프로젝트 링크), td[data-status], my-project-total',
-    pass: tabCurrent === 'page' && headers.join('|') === '프로젝트|Backlog|ToDo|Hold|Doing|DoneCheck|Done|기록 없음|내 시간' && Number(before.hold) >= 2 && Number(before.none) >= 1 && totalRow.startsWith('합계'),
+    pass: tabCurrent === 'page' && headers.join('|') === '프로젝트|Backlog|ToDo|Hold|Doing|DoneCheck|Done|Repeat|기록 없음|내 시간' && Number(before.hold) >= 2 && Number(before.none) >= 1 && totalRow.startsWith('합계'),
   })
   await report.shot(page, { caption: '내 프로젝트: 프로젝트별 상태 개수 · 기록 없음 · 내 시간', marks: [{ target: meetRow.locator('td[data-status="wait"]'), n: c3, label: 'Hold' }, { target: meetRow.locator('td[data-status="none"]'), n: c3, label: '기록 없음' }] })
 

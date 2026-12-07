@@ -1,6 +1,6 @@
 // 1단계 프로젝트 허브 and the Home widgets: hours per person and per week on a project, cards that
 // have sat too long, and what someone is doing now (by their Daily Log). Pure, so they are unit-tested.
-import { cardKey, collapseCards, dayCount, isNonworkTask, isTaskSlot, type KanbanCard, type KanbanGroup } from './kanban'
+import { cardKey, collapseCards, dayCount, isNonworkTask, isRepeat, isTaskSlot, type KanbanCard, type KanbanGroup } from './kanban'
 import { SLOT_HOURS, mondayOf } from './time'
 import type { TimeSlot } from './types'
 
@@ -50,7 +50,7 @@ export function periodStart(period: WorkPeriod, today: string): string {
 /**
  * Home 업무 기록 (2026-11-29): my cards (one per Project · Type, as on the board) that were open at some
  * point in the period, the ones that took the most days first (n일째: from the first record to Done, or
- * to today when not done yet), with the hours logged on them in the period.
+ * to today when not done yet), with the hours logged on them in the period. Repeat cards (0039) are not listed.
  */
 export function workRecords(
   rows: KanbanCard[],
@@ -62,7 +62,7 @@ export function workRecords(
   const from = periodStart(period, today)
   const byId = new Map(rows.map((r) => [r.id, r]))
   return collapseCards(rows)
-    .filter((g) => !isNonworkTask(g)) // '출근 08:55' and the like are not work (2026-12-01)
+    .filter((g) => !isNonworkTask(g) && !isRepeat(g)) // '출근 08:55' and the like are not work (2026-12-01); a weekly meeting is no record
     .map((g) => {
       const start = localDay(g.memberIds.map((id) => byId.get(id)?.created_at ?? g.created_at).sort()[0])
       const done = g.status === 'done' || g.status === 'donecheck'

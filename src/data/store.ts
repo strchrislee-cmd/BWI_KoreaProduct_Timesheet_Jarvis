@@ -134,16 +134,16 @@ export interface DataStore {
   /** a person's cards; deleted ones (0030) only with `withDeleted` (the Daily Log sync must know them) */
   listKanban(userId: string, withDeleted?: boolean): Promise<KanbanCard[]>
   /** resolves to the new card's id; records its first move (into `status`) */
-  addKanbanCard(card: KanbanTask & { user_id: string; status: KanbanStatus; sort_order: number }, reason: MoveReason): Promise<string>
+  addKanbanCard(card: KanbanTask & { user_id: string; status: KanbanStatus; sort_order: number; repeat?: boolean }, reason: MoveReason): Promise<string>
   /** to another column (recorded as a move) or to another place in the same column */
-  /** `note`: the reason written for a move by hand (needs migration 0015) */
+  /** `note`: the reason written for a move by hand (needs migration 0015); the Repeat mark follows repeatAfter (0039) */
   moveKanbanCard(card: KanbanCard, to: KanbanStatus, sortOrder: number, reason: MoveReason, note?: string): Promise<void>
   /** removes the card rows for good (cards the Daily Log made by itself: drafts, Non-Work); a person deletes with setKanbanCardsDeleted */
   deleteKanbanCard(id: string): Promise<void>
   /** 카드 삭제 / 되돌리기 (0030): your own card rows leave your screens (or come back); the project page keeps them as 삭제됨 */
   setKanbanCardsDeleted(ids: string[], deleted: boolean): Promise<void>
   /** a draft card takes over another task of the same project (its Type, Task; keeps its Task ID) — 2026-12-01 */
-  updateKanbanTask(id: string, task: KanbanTask): Promise<void>
+  updateKanbanTask(id: string, task: KanbanTask & { repeat?: boolean }): Promise<void>
   /** whether any half hour of your Daily Log (any day) names this Project · Type · Task */
   taskHasSlots(userId: string, task: KanbanTask): Promise<boolean>
   /** column changes of a person's cards since `since` (ISO time), oldest first */

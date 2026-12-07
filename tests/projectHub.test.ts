@@ -87,6 +87,16 @@ describe('workRecords (Home 업무 기록): open in the period, most days first,
   })
 })
 
+describe('workRecords: Repeat cards (0039) are no record', () => {
+  it('a weekly meeting in Repeat, or Doing as a Repeat card, is left out; the same card moved out of Repeat counts again', () => {
+    const slots = [slot('u1', '2026-11-26', 18, { group_project_id: 'p2' })]
+    const repeat = [card('a'), card('r', { group_project_id: 'p2', status: 'repeat', repeat: true })]
+    expect(workRecords(repeat, slots, 'month', '2026-11-28').map((x) => x.card.id)).toEqual(['a'])
+    expect(workRecords([card('a'), card('r', { group_project_id: 'p2', status: 'doing', repeat: true })], slots, 'month', '2026-11-28').map((x) => x.card.id)).toEqual(['a'])
+    expect(workRecords([card('a'), card('r', { group_project_id: 'p2', status: 'wait', repeat: false })], slots, 'month', '2026-11-28').map((x) => x.card.id)).toEqual(['r', 'a']) // r has the hours
+  })
+})
+
 describe('doingNow: the latest task half hour up to now', () => {
   const day = [slot('u1', '2026-11-28', 18), slot('u1', '2026-11-28', 19), slot('u1', '2026-11-28', 20, { description: '회의' }), slot('u1', '2026-11-28', 21, { description: '회의' }), slot('u1', '2026-11-28', 30)]
   it('since when, and the last half hour logged', () => {

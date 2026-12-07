@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { Button, Card, ErrorNote, ItemCard, Loading, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
-import { KANBAN_LABEL, cardKey, collapseCards, dayCount, nextSortOrder, type KanbanCard, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
+import { KANBAN_LABEL, cardKey, collapseCards, dayCount, isRepeat, nextSortOrder, showsRepeatMark, type KanbanCard, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
 import { STUCK_DAYS, hoursByPerson, hoursByWeek } from '../../domain/projectHub'
 import { EMPTY_TASK_LABEL } from '../../domain/quickTasks'
 import { addDays, mondayOf, todayLocal } from '../../domain/time'
@@ -80,7 +80,8 @@ export function ProjectPage() {
   const cards = [...collapseCards(cardRows.filter((c) => !c.deleted_at)), ...collapseCards(cardRows.filter((c) => !!c.deleted_at))]
     .map((g) => {
       const start = g.memberIds.map((id) => byId.get(id)?.created_at ?? g.created_at).sort()[0]
-      return { g, days: dayCount(todayLocal(new Date(start)), date) }
+      // a Repeat card (0039) counts no days
+      return { g, days: isRepeat(g) ? 0 : dayCount(todayLocal(new Date(start)), date) }
     })
     .sort((a, b) => Number(!!a.g.deleted_at) - Number(!!b.g.deleted_at) || Number(a.g.status === 'done') - Number(b.g.status === 'done') || b.days - a.days)
   const keyOf = (g: KanbanCard) => `${g.user_id}#${cardKey(g)}${g.deleted_at ? '#deleted' : ''}`
@@ -279,7 +280,7 @@ export function ProjectPage() {
               const gone = !!g.deleted_at
               const stuck = !gone && days > STUCK_DAYS && g.status !== 'done' && g.status !== 'donecheck'
               const title = g.description || EMPTY_TASK_LABEL
-              // item card: title · status (or 삭제됨) · "…" (card detail); owner and Type as chips · n일째; the merge note below
+              // item card: title · status (or 삭제됨) · "…" (card detail); owner and Type as chips · n일째 (a Repeat card: none, Repeat while Doing); the merge note below
               return (
                 <ItemCard
                   key={keyOf(g)}
@@ -309,7 +310,7 @@ export function ProjectPage() {
                       {typeChip(g)}
                     </>
                   }
-                  value={<span className={cx(stuck && 'font-semibold text-[#c2410c]')}>{days}일째</span>}
+                  value={showsRepeatMark(g) ? <span data-testid="project-card-repeat">Repeat</span> : isRepeat(g) ? null : <span className={cx(stuck && 'font-semibold text-[#c2410c]')}>{days}일째</span>}
                 >
                   {mergeNote(g) && (
                     <div className="truncate text-[11px] font-semibold text-primary" data-testid="project-card-merge" title={mergeNote(g) ?? undefined}>

@@ -147,7 +147,7 @@ const report = createReport({
   await more.click()
   const menuItems = await page.getByRole('menu', { name: 'Card menu' }).getByRole('menuitem').allInnerTexts()
   await page.mouse.move(700, 10)
-  await report.shot(page, { caption: '… → 이동 메뉴 (Backlog · ToDo · DoneCheck · Done · Doing), 상세 보기, 카드 삭제', marks: [{ target: page.getByRole('menu', { name: 'Card menu' }), n: c1 + 1, label: '… → 이동' }] })
+  await report.shot(page, { caption: '… → 이동 메뉴 (Backlog · ToDo · DoneCheck · Done · Repeat · Doing), 상세 보기, 카드 삭제', marks: [{ target: page.getByRole('menu', { name: 'Card menu' }), n: c1 + 1, label: '… → 이동' }] })
   await page.keyboard.press('Escape')
   await page.mouse.click(5, 5)
   await chip.click()
@@ -163,14 +163,14 @@ const report = createReport({
   }
   const c2 = report.check({
     name: '카드 하나 = Project·Type 하나, … → 이동 메뉴, 카드를 누르면 카드 상세(가장 최근 Task · Content, 기록, 옮기기)',
-    expected: "저장된 업무 줄 [3D 모델링, 도면검토] → 카드 하나, … 메뉴 [→ Backlog, → ToDo, → DoneCheck, → Done, → Doing, 상세 보기, 카드 삭제] → 카드를 누르면 '카드 상세' 창: 제목 '3D 모델링', 가장 최근 '3D 모델링 · 형상 수정', 기록 [11/27 09:00–10:00 3D 모델링 형상 수정, 11/17 09:00–09:30 도면검토 1차 검토], 1.5시간, 이동 버튼 5개",
+    expected: "저장된 업무 줄 [3D 모델링, 도면검토] → 카드 하나, … 메뉴 [→ Backlog, → ToDo, → DoneCheck, → Done, → Repeat, → Doing, 상세 보기, 카드 삭제] → 카드를 누르면 '카드 상세' 창: 제목 '3D 모델링', 가장 최근 '3D 모델링 · 형상 수정', 기록 [11/27 09:00–10:00 3D 모델링 형상 수정, 11/17 09:00–09:30 도면검토 1차 검토], 1.5시간, 이동 버튼 6개(Repeat 2026-12-07)",
     actual: `업무 줄 [${rows}] · 메뉴 [${menuItems}] · 창 ${detail.dialog}개, 제목 '${detail.title}', 최근 '${detail.latest}', ${detail.hours}, 기록 [${detail.history.join(' / ')}], 이동 버튼 ${detail.moveButtons}개`,
     how: "kanbanCards(설계) description, … 메뉴 항목, dialog '카드 상세' 의 제목·최근 Task · Content·history-entry·→ 버튼",
     pass:
       rows.join('|') === '3D 모델링|도면검토' &&
-      menuItems.join('|') === '→ Backlog|→ ToDo|→ DoneCheck|→ Done|→ Doing|상세 보기|카드 삭제' &&
+      menuItems.join('|') === '→ Backlog|→ ToDo|→ DoneCheck|→ Done|→ Repeat|→ Doing|상세 보기|카드 삭제' &&
       detail.dialog === 1 &&
-      detail.moveButtons === 5 &&
+      detail.moveButtons === 6 &&
       detail.title === '3D 모델링' &&
       detail.latest === '3D 모델링 · 형상 수정' &&
       detail.hours === '1.5시간' &&

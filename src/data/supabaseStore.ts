@@ -1,7 +1,7 @@
 import type { TeamNews } from '../domain/news'
 import { LEAVE_EDIT_PROBLEM, LEAVE_FOR_OTHERS_PROBLEM, type LeaveBalance, type LeaveEdit } from '../domain/leave'
 import { unappliedItems } from '../domain/proposals'
-import type { KanbanCard, KanbanMove, KanbanStatus, KanbanTask, MoveReason } from '../domain/kanban'
+import { repeatAfter, type KanbanCard, type KanbanMove, type KanbanStatus, type KanbanTask, type MoveReason } from '../domain/kanban'
 import type { NewRequest, WorkRequest } from '../domain/requests'
 import type { TeamsEvent } from '../domain/teams'
 import type { AccessRequest } from '../domain/org'
@@ -455,8 +455,9 @@ export class SupabaseStore implements DataStore {
   private async kanbanBy(column: 'user_id' | 'group_project_id', value: string, withDeleted: boolean) {
     const cols = 'id, user_id, group_project_id, label, work_type_id, description, status, sort_order, created_at, updated_at, done_at'
     const read = async (select: string) => (await this.sb.from('kanban_cards').select(select).eq(column, value).order('sort_order')) as unknown as Result<KanbanCard[]>
-    // before 0030 there is no deleted_at (nothing is deleted then), before 0019 no project_no, before 0017 no task_no
-    let res = await read(`${cols}, task_no, project_no, deleted_at`)
+    // before 0039 there is no repeat, before 0030 no deleted_at (nothing is deleted then), before 0019 no project_no, before 0017 no task_no
+    let res = await read(`${cols}, task_no, project_no, deleted_at, repeat`)
+    if (res.error && /repeat/.test(res.error.message)) res = await read(`${cols}, task_no, project_no, deleted_at`)
     if (res.error && /deleted_at/.test(res.error.message)) res = await read(`${cols}, task_no, project_no`)
     if (res.error && /project_no/.test(res.error.message)) res = await read(`${cols}, task_no`)
     if (res.error && /task_no/.test(res.error.message)) res = await read(cols)
@@ -600,25 +601,32 @@ export class SupabaseStore implements DataStore {
     for (const d of data ?? []) if (d.path && d.signedUrl) out[d.path] = d.signedUrl
     return out
   }
-  async addKanbanCard(card: KanbanTask & { user_id: string; status: KanbanStatus; sort_order: number }, reason: MoveReason) {
+  async addKanbanCard(card: KanbanTask & { user_id: string; status: KanbanStatus; sort_order: number; repeat?: boolean }, reason: MoveReason) {
     const done_at = card.status === 'done' ? new Date().toISOString() : null
-    const { id } = must<{ id: string }>(await this.sb.from('kanban_cards').insert({ ...card, done_at }).select('id').single())
+    // the repeat column (0039) only when it is set: a plain card still saves before 0039
+    const { repeat, ...rest } = card
+    const row = { ...rest, done_at, ...(repeat || card.status === 'repeat' ? { repeat: true } : {}) }
+    const { id } = must<{ id: string }>(await this.sb.from('kanban_cards').insert(row).select('id').single())
     must(await this.sb.from('kanban_moves').insert({ card_id: id, user_id: card.user_id, from_status: null, to_status: card.status, reason }))
     return id
   }
   async moveKanbanCard(card: KanbanCard, to: KanbanStatus, sortOrder: number, reason: MoveReason, note?: string) {
     const now = new Date().toISOString()
     const changed = card.status !== to
-    const patch = changed ? { status: to, sort_order: sortOrder, updated_at: now, done_at: to === 'done' ? now : null } : { sort_order: sortOrder }
+    // the Repeat mark (0039) only when it changes: other moves still save before 0039
+    const repeat = repeatAfter(card, to)
+    const flag = repeat !== !!card.repeat ? { repeat } : {}
+    const patch = changed ? { status: to, sort_order: sortOrder, updated_at: now, done_at: to === 'done' ? now : null, ...flag } : { sort_order: sortOrder }
     must(await this.sb.from('kanban_cards').update(patch).eq('id', card.id))
     if (changed) must(await this.sb.from('kanban_moves').insert({ card_id: card.id, user_id: card.user_id, from_status: card.status, to_status: to, reason, ...(note?.trim() ? { note: note.trim() } : {}) }))
   }
   async deleteKanbanCard(id: string) {
     must(await this.sb.from('kanban_cards').delete().eq('id', id))
   }
-  async updateKanbanTask(id: string, task: KanbanTask) {
+  async updateKanbanTask(id: string, task: KanbanTask & { repeat?: boolean }) {
     // the same project only: the Task ID number belongs to the project
-    must(await this.sb.from('kanban_cards').update({ label: task.label, work_type_id: task.work_type_id, description: task.description, updated_at: new Date().toISOString() }).eq('id', id))
+    const flag = task.repeat !== undefined ? { repeat: task.repeat } : {}
+    must(await this.sb.from('kanban_cards').update({ label: task.label, work_type_id: task.work_type_id, description: task.description, updated_at: new Date().toISOString(), ...flag }).eq('id', id))
   }
   async taskHasSlots(userId: string, task: KanbanTask) {
     // cells are saved trimmed (gridModel applyText), as the card's task is. time_slots has no id column (its key

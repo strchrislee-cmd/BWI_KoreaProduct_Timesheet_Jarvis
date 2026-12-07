@@ -74,7 +74,8 @@ CREATE TYPE public.kanban_status AS ENUM (
     'wait',
     'doing',
     'donecheck',
-    'done'
+    'done',
+    'repeat'
 );
 
 
@@ -610,6 +611,7 @@ CREATE TABLE public.kanban_cards (
     task_no bigint NOT NULL,
     project_no integer,
     deleted_at timestamp with time zone,
+    repeat boolean DEFAULT false NOT NULL,
     CONSTRAINT kanban_cards_check CHECK (((group_project_id IS NOT NULL) OR (btrim(label) <> ''::text) OR (btrim(description) <> ''::text)))
 );
 
