@@ -317,6 +317,30 @@ body[data-layout-editing] .te-dock-root {
   }
 }
 
+/* 게시판 공유 (2026-12-07): "클립보드에 저장되었습니다." shows, stays, then fades (the page removes it after 2.2s) */
+@keyframes te-flash {
+  0% {
+    opacity: 0;
+    margin-top: -8px;
+  }
+  12%,
+  75% {
+    opacity: 1;
+    margin-top: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.te-flash {
+  animation: te-flash 2.2s ease both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .te-flash {
+    animation: none;
+  }
+}
+
 /* 게시판 posts (2026-12-01): the editor and the read view share these */
 .te-prose {
   font-size: 15px;

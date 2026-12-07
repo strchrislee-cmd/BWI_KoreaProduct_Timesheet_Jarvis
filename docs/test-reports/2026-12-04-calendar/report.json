@@ -7,11 +7,11 @@
     "Team 메뉴 탭이 Calendar(주소 /team/calendar), 예전 주소 /team/leave?date=…는 날짜 그대로 Calendar로. Home 휴가 위젯의 바로가기도 Calendar.",
     "오른쪽 카드 제목 Request calendar · Upcoming. Upcoming은 오늘 기준 아직 안 끝난 일정 중 가까운 5개(지난 것 · 6번째는 없음).",
     "카드: 1줄 사유(없으면 종류) · 오늘/진행 중/내일/D-n · 지울 수 있는 일정에만 …(본인 · 넣은 사람 · 관리자, 0032), 2줄 사람 칩(내 이름 — 2026-12-04부터 \"나-\" 없이) · 종류 칩 · 날짜 · 일수.",
-    "… → 이 일정 삭제 → 그 일정이 빠지고 다음 일정이 5번째로 올라옴.",
+    "… → 삭제 → 그 일정이 빠지고 다음 일정이 5번째로 올라옴.",
     "Home 휴가 위젯도 같은 카드(사람 · 종류 칩, 날짜 · 일수, 지울 수 있는 일정에만 …)."
   ],
   "date": "2026-12-04",
-  "commit": "48351de + 커밋 전 변경",
+  "commit": "0564a26 + 커밋 전 변경",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900, 가짜 시계(2026-12-02 수 10:40), 데모 모드(나는 L2) + 데모 팀원(가상 이름)"
@@ -21,7 +21,7 @@
       "n": 1,
       "name": "Team 탭이 Calendar(/team/calendar), 예전 주소는 날짜 그대로 Calendar로 · 오른쪽 카드 제목 Request calendar · Upcoming",
       "expected": "/team/leave?date=2026-12-02 → /team/calendar?date=2026-12-02, 탭 'Calendar'(현재 탭), Leave 탭 없음, 카드 제목에 'Request calendar' · 'Upcoming'",
-      "actual": "주소 /team/calendar?date=2026-12-02, 탭 'Calendar' aria-current=page, Leave 탭 0개, 카드 제목 [December 2026, Request calendar, 팀원 휴가, Upcoming]",
+      "actual": "주소 /team/calendar?date=2026-12-02, 탭 'Calendar' aria-current=page, Leave 탭 0개, 카드 제목 [December 2026, Upcoming, Request calendar, 팀원정보, 팀원 휴가]",
       "how": "예전 주소로 열기 → page.url, a[href^=\"/team/calendar\"], main h2",
       "pass": true,
       "shot": 1
@@ -46,7 +46,7 @@
     },
     {
       "n": 4,
-      "name": "… → 이 일정 삭제 → 그 일정이 빠지고 6번째가 5번째로",
+      "name": "… → 삭제 → 그 일정이 빠지고 6번째가 5번째로",
       "expected": "제목 [병원 진료, 가족 여행, 2라인 점검, Parental leave, 여섯째], 저장소에서 감기 없음",
       "actual": "제목 [병원 진료, 가족 여행, 2라인 점검, Parental leave, 여섯째], 감기 없음",
       "how": "첫 카드 … → Delete leave, localStorage leaves",

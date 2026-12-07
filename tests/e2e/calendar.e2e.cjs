@@ -18,7 +18,7 @@ const report = createReport({
     'Team 메뉴 탭이 Calendar(주소 /team/calendar), 예전 주소 /team/leave?date=…는 날짜 그대로 Calendar로. Home 휴가 위젯의 바로가기도 Calendar.',
     '오른쪽 카드 제목 Request calendar · Upcoming. Upcoming은 오늘 기준 아직 안 끝난 일정 중 가까운 5개(지난 것 · 6번째는 없음).',
     '카드: 1줄 사유(없으면 종류) · 오늘/진행 중/내일/D-n · 지울 수 있는 일정에만 …(본인 · 넣은 사람 · 관리자, 0032), 2줄 사람 칩(내 이름 — 2026-12-04부터 "나-" 없이) · 종류 칩 · 날짜 · 일수.',
-    '… → 이 일정 삭제 → 그 일정이 빠지고 다음 일정이 5번째로 올라옴.',
+    '… → 삭제 → 그 일정이 빠지고 다음 일정이 5번째로 올라옴.',
     'Home 휴가 위젯도 같은 카드(사람 · 종류 칩, 날짜 · 일수, 지울 수 있는 일정에만 …).',
   ],
 })
@@ -131,7 +131,7 @@ const report = createReport({
   const t2 = await titles()
   const gone = !(await state()).leaves.some((l) => l.id === 'lv-now')
   report.check({
-    name: '… → 이 일정 삭제 → 그 일정이 빠지고 6번째가 5번째로',
+    name: '… → 삭제 → 그 일정이 빠지고 6번째가 5번째로',
     expected: '제목 [병원 진료, 가족 여행, 2라인 점검, Parental leave, 여섯째], 저장소에서 감기 없음',
     actual: `제목 [${t2.join(', ')}], 감기 ${gone ? '없음' : '남음'}`,
     how: '첫 카드 … → Delete leave, localStorage leaves',

@@ -1,6 +1,7 @@
 // 2026-12-01: 게시판 — tags (공지사항 · 업데이트 히스토리 · 일반) with tabs, formatted text (size, bold, italic,
 // colour, link), pictures by Ctrl+V, pinned posts (admins · L3s), unread N + menu badge, comments, Home 최근 공지,
 // and unsafe content (javascript: links, outside pictures) never shown. Demo mode, made-up posts.
+// 2026-12-07: 공유 on a post copies its address; "클립보드에 저장되었습니다." shows, then goes away.
 // REPORT=1 writes docs/test-reports/<date>-board/.
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
@@ -12,7 +13,8 @@ const report = createReport({
   title: '게시판: 태그 · 서식 · 사진 붙여넣기 · 상단 고정 · 안 읽은 글 · 댓글 · Home 최근 공지',
   suite: 'tests/e2e/board.e2e.cjs',
   request:
-    '게시판 기능 신설 — 우선 공지사항 같은 게시판. 글을 적고 사진 첨부, 글자 크기 · 굵기 · 이탤릭 · 색상, 하이퍼링크. 사진은 편집 없이 PC에서 Ctrl+C → Ctrl+V로. (결정) 누구나 작성, 공지사항 태그와 태그별 보기, 업데이트 히스토리 탭, 사진은 Supabase Storage, 새 메뉴 "게시판", 상단 고정 · 안 읽은 글 표시 · Home 최근 공지 위젯 · 댓글.',
+    '게시판 기능 신설 — 우선 공지사항 같은 게시판. 글을 적고 사진 첨부, 글자 크기 · 굵기 · 이탤릭 · 색상, 하이퍼링크. 사진은 편집 없이 PC에서 Ctrl+C → Ctrl+V로. (결정) 누구나 작성, 공지사항 태그와 태그별 보기, 업데이트 히스토리 탭, 사진은 Supabase Storage, 새 메뉴 "게시판", 상단 고정 · 안 읽은 글 표시 · Home 최근 공지 위젯 · 댓글. ' +
+    '(2026-12-07) 게시판 페이지 우측 상단에 수정, 삭제 말고 공유 버튼도 만들어주세요. 공유버튼 을 통해서 url 을 자동으로 복사할 수 있게 해주시고, 버튼을 눌러서 클립보드에 들어간게 확인되면 클립보드에 저장되었습니다. 라고 메시지를 띄웠다가 사라지게 해주세요',
   criteria: [
     '메뉴(Dock)에 게시판, 안 읽은 글 수 배지. 위쪽 탭 전체 · 공지사항 · 온보딩안내서(2026-12-04) · 업데이트 히스토리 · 일반으로 태그별 보기.',
     '글쓰기: 제목 · 태그 · 본문. 서식 도구로 글자 크기 · 굵게 · 기울임 · 글자 색 · 링크, 본문에 Ctrl+V로 사진.',
@@ -20,12 +22,14 @@ const report = createReport({
     '다른 사람 글은 N과 배지, 열면 읽음. admin · L3는 상단 고정(목록 맨 위), L1은 고정 버튼 없음 · 남의 글 수정 없음.',
     '댓글을 달면 목록에 댓글 수. Home 최근 공지 위젯에 공지사항 글.',
     'javascript: 링크와 바깥 사진은 저장된 글에 있어도 보이지 않음.',
+    '(2026-12-07) 글 오른쪽 위 공유(누구나): 누르면 글 주소가 클립보드에 들어가고, 들어간 뒤 "클립보드에 저장되었습니다."가 떴다가 잠시 뒤 사라짐.',
   ],
 })
 
 ;(async () => {
   const browser = await chromium.launch()
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+  // clipboard: 공유 writes the address, the check reads it back
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] })
   const page = await ctx.newPage()
   // 공지 팝업 (2026-12-06, its own suite: noticepopup): the notices made here pop up when the app is opened — 오늘은 그만보기
   await page.addLocatorHandler(page.getByTestId('notice-popup'), () => page.getByLabel('오늘은 그만보기').click())
@@ -119,6 +123,25 @@ const report = createReport({
   })
   await report.shot(page, { caption: '저장한 공지: 서식 · 링크 · 사진', marks: [{ target: body, n: c3, label: '본문' }] })
 
+  // 공유 (2026-12-07): the address into the clipboard, then a message that goes away
+  const shareBtn = page.getByRole('button', { name: '공유' })
+  const copied = page.getByTestId('share-copied')
+  const tShare = Date.now()
+  await shareBtn.click()
+  await copied.waitFor()
+  const clip = await page.evaluate(() => navigator.clipboard.readText())
+  const c3s = report.check({
+    name: '공유: 글 주소가 클립보드에 → "클립보드에 저장되었습니다."',
+    expected: `클립보드 = 이 글 주소(${page.url().replace(BASE, '')}) · 메시지 '클립보드에 저장되었습니다.'`,
+    actual: `클립보드 ${clip.replace(BASE, '')} · 메시지 '${await copied.innerText()}'`,
+    how: '공유 버튼 → navigator.clipboard.readText(), share-copied 글자',
+    pass: clip === page.url() && (await copied.innerText()) === '클립보드에 저장되었습니다.',
+  })
+  await report.shot(page, { caption: '공유: 글 주소를 복사하고 "클립보드에 저장되었습니다."', marks: [{ target: shareBtn, n: c3s, label: '공유' }, { target: copied, n: c3s, label: '메시지' }] })
+  await copied.waitFor({ state: 'detached', timeout: 6000 })
+  const goneAfter = Date.now() - tShare
+  report.check({ name: '메시지는 잠시 뒤 저절로 사라짐', expected: '약 2초 뒤 사라짐(5초 안)', actual: `${(goneAfter / 1000).toFixed(1)}초 뒤 사라짐`, how: '누른 때부터 share-copied가 없어질 때까지', pass: goneAfter < 5000 })
+
   // ── 4. someone else's posts: unread N + badge; open → read ──
   await page.evaluate((key) => {
     const s = JSON.parse(localStorage.getItem(key))
@@ -202,7 +225,7 @@ const report = createReport({
   await page.goto(BASE + '/board')
   await row('v2.3 업데이트: 카드 합치기').click()
   await page.getByTestId('post-title').waitFor()
-  report.check({ name: 'L1: 고정 버튼 없음, 남의 글 수정 · 삭제 없음', expected: '상단 고정 0 · 수정 0 · 삭제 0', actual: `${await page.getByRole('button', { name: '상단 고정' }).count()} · ${await page.getByRole('link', { name: '수정' }).count()} · ${await page.getByRole('button', { name: /삭제$/ }).count()}`, how: '데모 레벨 L1', pass: (await page.getByRole('button', { name: '상단 고정' }).count()) === 0 && (await page.getByRole('link', { name: '수정' }).count()) === 0 })
+  report.check({ name: 'L1: 고정 버튼 없음, 남의 글 수정 · 삭제 없음, 공유는 있음', expected: '상단 고정 0 · 수정 0 · 삭제 0 · 공유 1', actual: `${await page.getByRole('button', { name: '상단 고정' }).count()} · ${await page.getByRole('link', { name: '수정' }).count()} · ${await page.getByRole('button', { name: /삭제$/ }).count()} · 공유 ${await page.getByRole('button', { name: '공유' }).count()}`, how: '데모 레벨 L1', pass: (await page.getByRole('button', { name: '상단 고정' }).count()) === 0 && (await page.getByRole('link', { name: '수정' }).count()) === 0 && (await page.getByRole('button', { name: '공유' }).count()) === 1 })
 
   const s = await state()
   report.check({ name: '저장 모양: 사진은 경로로만 (blob 주소 저장 안 함)', expected: "본문 image attrs = { path: 'demo-admin/….webp|jpg' }", actual: JSON.stringify(s.boardPosts.find((p) => p.title === '12월 안전 교육 안내').body.content.find((n) => n.type === 'image')?.attrs), how: 'localStorage boardPosts', pass: /^\{"path":"demo-admin\/[0-9a-f-]+\.(webp|jpg)"\}$/.test(JSON.stringify(s.boardPosts.find((p) => p.title === '12월 안전 교육 안내').body.content.find((n) => n.type === 'image')?.attrs)) })

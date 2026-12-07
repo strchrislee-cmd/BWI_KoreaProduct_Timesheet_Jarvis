@@ -20,7 +20,7 @@ const report = createReport({
     '다른 사람을 고르고 Submit → 그 사람 일정으로 바로 들어감(created_by = 나), 달력에 그 사람이 체크되고 Upcoming 카드 첫 줄에 "등록: 나"(2026-12-04: 둘째 줄에서 첫 줄로).',
     '그 사람 팀의 새로운 소식 → 업무에 "일정 등록"(제목 이름 · 종류, 내용 날짜 · 사유), 누르면 Calendar로.',
     '다른 사람이 나에게 넣은 일정: "등록: 그 사람", 나는 지울 수 있음(…). 남이 남에게 넣은 일정은 … 없음.',
-    '내가 넣은 일정 … → 이 일정 삭제 → 일정과 새로운 소식이 함께 빠짐.',
+    '내가 넣은 일정 … → 삭제 → 일정과 새로운 소식이 함께 빠짐.',
   ],
 })
 
@@ -171,7 +171,7 @@ const report = createReport({
   await again.waitFor({ state: 'detached' })
   const s2 = await state()
   report.check({
-    name: '내가 넣은 일정 … → 이 일정 삭제 → 일정과 새로운 소식이 함께 빠짐',
+    name: '내가 넣은 일정 … → 삭제 → 일정과 새로운 소식이 함께 빠짐',
     expected: '저장소에 그 일정 없음, teamNews kind leave 0건',
     actual: `일정 ${s2.leaves.some((l) => l.id === row?.id) ? '남음' : '없음'}, 일정 등록 소식 ${s2.teamNews.filter((n) => n.kind === 'leave').length}건`,
     how: '새로운 소식에서 Calendar로 → 카드 … → Delete leave, localStorage',

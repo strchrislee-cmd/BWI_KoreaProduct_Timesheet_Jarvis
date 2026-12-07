@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/react'
-import { BellRing, MessageSquare, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { BellRing, MessageSquare, Pencil, Pin, PinOff, Share2, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Button, Card, ErrorNote, ItemCard, Loading, Modal, cx } from '../../components/ui'
 import { PageTitle } from '../../components/Shell'
@@ -149,6 +150,22 @@ export function BoardPostPage() {
   const [comment, setComment] = useState('')
   const [error, setError] = useState<Error | null>(null)
   const [confirm, setConfirm] = useState(false)
+  // 공유 (2026-12-07): the post's address to the clipboard; once it is there, a message that fades away
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const t = window.setTimeout(() => setCopied(false), 2200)
+    return () => window.clearTimeout(t)
+  }, [copied])
+  async function share() {
+    const url = `${window.location.origin}/board/${id}`
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+    } catch {
+      setError(new Error(`주소를 복사하지 못했습니다. 직접 복사해 주세요: ${url}`))
+    }
+  }
   const post = posts.find((p) => p.id === id)
   const [marked, setMarked] = useState(false)
   if (post && !marked && isUnread(post, read, user.id)) {
@@ -189,6 +206,9 @@ export function BoardPostPage() {
             {post.updated_at.slice(0, 16) !== post.created_at.slice(0, 16) && ` · 수정 ${when(post.updated_at)}`}
           </span>
           <span className="ml-auto flex gap-1">
+            <Button variant="outline" className="!px-2.5 !py-1 text-xs" title="이 글 주소 복사" onClick={() => void share()}>
+              <Share2 size={13} /> 공유
+            </Button>
             {canPin(user) && (
               <Button variant="outline" className="!px-2.5 !py-1 text-xs" onClick={() => void run(async () => (await store.setBoardPin(post.id, !post.pinned), q.reload(), boardChanged()))}>
                 {post.pinned ? <PinOff size={13} /> : <Pin size={13} />} {post.pinned ? '고정 해제' : '상단 고정'}
@@ -209,6 +229,14 @@ export function BoardPostPage() {
         <ErrorNote error={error} />
         <RichView doc={post.body} />
       </Card>
+      {copied &&
+        // portal: inside a glass card (backdrop-filter) `fixed` would be relative to the card, not the screen
+        createPortal(
+          <p role="status" data-testid="share-copied" className="te-flash pointer-events-none fixed left-1/2 top-6 z-50 -translate-x-1/2 rounded-control bg-primary px-4 py-2 text-sm font-semibold text-white shadow-lg">
+            클립보드에 저장되었습니다.
+          </p>,
+          document.body,
+        )}
       {canCheckReads(post, user) && <ReadCheckCard post={post} people={withoutTestAccounts(people, user, readPrefs(user.preferences).showTestData)} onSent={q.reload} />}
       {(post.tags.includes(ONBOARDING_TAG) || !!edits.data?.length) && (
         // 온보딩안내서 (0033): everyone edits it; each edit — when, who, what changed, 수정 내용 — newest first
