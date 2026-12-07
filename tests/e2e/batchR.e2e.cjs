@@ -12,7 +12,7 @@ const report = createReport({
   request:
     'Daily Log 옆에 Daily Kanban. Backlog · ToDo · Wait · Doing · DoneCheck · Done. Doing은 Daily Log에서 지금 하는 업무가 기록되면, 이전 업무도 자연스럽게 칸반에. 완료까지 표시. (이동 여정 분석은 나중에, 기록은 지금부터)',
   criteria: [
-    'Timesheets에 Daily Log 다음 탭으로 Daily Kanban, 칸 6개.',
+    'Timesheets에 Daily Log 다음 탭으로 Daily Kanban, 칸 7개(2026-12-07 Repeat 추가).',
     '업무(Project · Type · Task) 하나가 카드 하나. Daily Log에 처음 나온 업무는 카드가 생긴다.',
     '오늘 이미 시작된 가장 늦은 칸에 기록한 업무가 Doing, 그 전에 Doing이던 카드는 Hold.',
     'Backlog에 카드를 직접 추가하고, 카드를 끌어서 다른 칸으로 옮기거나 … 메뉴로 옮긴다. Done은 완료 날짜 표시.',
@@ -73,7 +73,7 @@ const report = createReport({
   const cols = await page.locator('[data-column]').evaluateAll((els) => els.map((e) => e.getAttribute('data-column')))
   const b1 = await board()
   // since 11-28: Doing is the tall column on the left, the other five are rows to its right
-  const c1 = report.check({ name: 'Daily Log 다음 탭에 Daily Kanban, 칸 6개', expected: 'Daily Log → Daily Kanban 순서, doing(왼쪽 세로 칸)·backlog·todo·wait·donecheck·done(오른쪽 가로 줄)', actual: `${tabOk ? '순서 맞음' : '순서 다름'}, ${cols.join('·')}`, how: '탭 순서 && data-column 6개', pass: tabOk && cols.join('|') === 'doing|backlog|todo|wait|donecheck|done' })
+  const c1 = report.check({ name: 'Daily Log 다음 탭에 Daily Kanban, 칸 7개', expected: 'Daily Log → Daily Kanban 순서, doing(왼쪽 세로 칸)·backlog·todo·wait·donecheck·done·repeat(오른쪽 가로 줄)', actual: `${tabOk ? '순서 맞음' : '순서 다름'}, ${cols.join('·')}`, how: '탭 순서 && data-column 7개', pass: tabOk && cols.join('|') === 'doing|backlog|todo|wait|donecheck|done|repeat' })
   const c2 = report.check({
     name: '기록한 업무마다 카드, 지금(09:30 칸)의 업무가 Doing, 앞의 업무는 Hold',
     expected: "Doing '도면 검토', Hold '주간 회의'",
