@@ -68,6 +68,8 @@ const report = createReport({
   await page.goto(BASE + `/team/calendar?date=${DAY}`)
   const person = page.getByRole('combobox', { name: 'Person' })
   await person.waitFor()
+  // Request calendar is folded until opened (2026-12-07)
+  await page.getByTestId('request-toggle').click()
   const options = (await person.locator('option').allInnerTexts()).map(text)
   const expectedOpts = [`나-${me.name}`, seoyun.name, dohyun.name, jia.name]
   const c1 = report.check({

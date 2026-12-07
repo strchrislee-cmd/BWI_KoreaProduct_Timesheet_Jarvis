@@ -215,13 +215,13 @@ const report = createReport({
   const calDh = await cal(dh)
   const calJia = await cal(jia)
   const c6 = report.check({
-    name: 'Calendar 잔여휴가: 같은 값과 근거 (직접 넣은 값 · 입사일 계산)',
-    expected: `${dh.name} 9.5일 · 12/04 기준 10일 · 예정 0.5일 / ${jia.name} 6일 · 1년 미만(매달 1일) · 05/15~05/14 6일`,
+    name: 'Calendar 팀원정보(2026-12-07, 전 잔여휴가): 같은 값과 근거 (직접 넣은 값 · 입사일 계산) + 입사일 · 근속',
+    expected: `${dh.name} 잔여 9.5일 · 입사 2024-03-04 · 근속 2년 9개월 (1,009일) · 12/04 기준 10일 · 예정 0.5일 / ${jia.name} 잔여 6일 · 입사 2026-05-15 · 근속 6개월 (207일) · 1년 미만(매달 1일) · 05/15~05/14 6일`,
     actual: `${calDh} / ${calJia}`,
     how: 'Calendar 팀원 체크 → leave-balance-row 글자',
-    pass: calDh === `${dh.name} 9.5일 12/04 기준 10일 · 예정 0.5일` && calJia === `${jia.name} 6일 1년 미만(매달 1일) · 05/15~05/14 6일`,
+    pass: calDh === `${dh.name} 잔여 9.5일 입사 2024-03-04 · 근속 2년 9개월 (1,009일) 12/04 기준 10일 · 예정 0.5일` && calJia === `${jia.name} 잔여 6일 입사 2026-05-15 · 근속 6개월 (207일) 1년 미만(매달 1일) · 05/15~05/14 6일`,
   })
-  await report.shot(page, { caption: 'Calendar → 잔여휴가: 입사일로 계산한 연차와 직접 넣은 잔여휴가', marks: [{ target: rowOf(jia).locator('xpath=ancestor::ul[1]'), n: c6, label: '잔여휴가' }] })
+  await report.shot(page, { caption: 'Calendar → 팀원정보: 입사일 · 근속, 입사일로 계산한 연차와 직접 넣은 잔여휴가', marks: [{ target: rowOf(jia).locator('xpath=ancestor::ul[1]'), n: c6, label: '잔여휴가' }] })
   await page.goto(BASE + `/team/org?date=${DAY}`)
   await setHire(jia, '')
   await page.waitForFunction((n) => !document.querySelector(`[aria-label="Hire date of ${n}"]`)?.closest('[data-testid="balance-inputs"]')?.querySelector('[data-testid="balance-now"]'), jia.name)

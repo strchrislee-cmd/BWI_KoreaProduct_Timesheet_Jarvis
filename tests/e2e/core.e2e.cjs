@@ -129,6 +129,8 @@ function expect(cond, msg) {
     localStorage.setItem('timecrumbs-demo-v1', JSON.stringify(s))
   })
   await page.goto(BASE + '/timesheets/leave?date=2026-11-18')
+  // Request calendar is folded until opened (2026-12-07)
+  await page.getByTestId('request-toggle').click()
   await page.getByRole('button', { name: 'Submit' }).click()
   // the day on the calendar (Upcoming lists only what has not ended yet, from today)
   await page.getByTestId('leave-chip').filter({ hasText: 'Annual leave' }).first().waitFor()
