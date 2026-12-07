@@ -132,7 +132,7 @@ export function ItemCard({
   const box = 'block w-full px-3 py-1.5 text-left'
   const open = cx(box, 'rounded-control hover:bg-white')
   return (
-    <li className={cx('rounded-control bg-white/80 text-sm', clickable && menu && 'relative', className)} {...rest}>
+    <li className={cx('te-item rounded-control bg-white/80 text-sm', clickable && menu && 'relative', className)} {...rest}>
       {to ? (
         <Link to={to} className={open} onClick={onOpen}>
           {content}

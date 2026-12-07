@@ -117,7 +117,7 @@ export function QuickLinksWidget({ projects, profiles }: { projects: GroupProjec
             key={l.id}
             data-testid="quick-card"
             data-title={l.title}
-            className="relative min-w-0 rounded-[14px] border border-white/80 bg-[linear-gradient(135deg,#fff3ea_0%,#fdeef4_100%)] shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition hover:shadow-md"
+            className="te-item relative min-w-0 rounded-[14px] border border-white/80 bg-[linear-gradient(135deg,#fff3ea_0%,#fdeef4_100%)] shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition hover:shadow-md"
           >
             <a href={l.url} target="_blank" rel="noopener noreferrer" className="block px-3 py-2.5 pr-8" title={l.url}>
               <span className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold leading-snug text-ink">

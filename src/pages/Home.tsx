@@ -66,6 +66,13 @@ export function Home() {
   const [draft, setDraft] = useState<WidgetPlace[] | null>(null)
   const [active, setActive] = useState<WidgetType | null>(null)
   const gridRef = useRef<HTMLDivElement>(null)
+  // 2026-12-07: for the first seconds after Home opens, the item cards inside each widget come up one by one
+  // (te-fill); after that, cards that appear later (another tab, a new item) just show
+  const [filling, setFilling] = useState(true)
+  useEffect(() => {
+    const t = window.setTimeout(() => setFilling(false), 4000)
+    return () => window.clearTimeout(t)
+  }, [])
   const editing = draft !== null
   const list = draft ?? prefs.home
 
@@ -189,7 +196,7 @@ export function Home() {
       {!data.data ? (
         !data.error && <Loading />
       ) : (
-        <div ref={gridRef} className={cx('te-home-grid grid gap-3 md:grid-cols-4', editing && 'te-dot-grid -m-2 rounded-card p-2')} data-testid="home-grid" data-editing={editing || undefined}>
+        <div ref={gridRef} className={cx('te-home-grid grid gap-3 md:grid-cols-4', filling && 'te-fill', editing && 'te-dot-grid -m-2 rounded-card p-2')} data-testid="home-grid" data-editing={editing || undefined}>
           {list.map((place, i) => (
             <section
               key={place.type}

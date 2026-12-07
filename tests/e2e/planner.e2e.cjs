@@ -279,7 +279,24 @@ const report = createReport({
   const mid = await p2.locator('[data-widget] > .te-rise').last().evaluate(lag)
   await p2.waitForTimeout(1500)
   const end = await p2.locator('[data-widget] > .te-rise').last().evaluate(lag)
+  // the item cards inside a widget: te-fill, linear, 0.1s apart, after the widget's own card (2026-12-07)
+  const rise = await p2.locator('[data-widget]').evaluateAll((els) => {
+    const w = els.find((el) => el.querySelectorAll('.te-item').length >= 3)
+    if (!w) return null
+    const items = [...w.querySelectorAll('.te-item')].slice(0, 3).map((el) => getComputedStyle(el))
+    return { widget: w.dataset.widget, names: items.map((s) => s.animationName), timing: items.map((s) => s.animationTimingFunction), delays: items.map((s) => parseFloat(s.animationDelay)) }
+  })
+  await p2.waitForTimeout(3000)
+  const fillAfter = await p2.evaluate(() => `${document.querySelectorAll('.te-fill').length}/${getComputedStyle(document.querySelector('.te-item')).animationName}`)
   await ctx2.close()
+  const steps = rise ? rise.delays.slice(1).map((d, k) => +(d - rise.delays[k]).toFixed(2)) : []
+  report.check({
+    name: '위젯 안 카드들이 아래에서 하나씩 올라옴(일정한 속도), 4초 뒤에는 효과 꺼짐',
+    expected: "te-fill × 3 · linear, 첫 카드는 위젯 카드보다 늦게(≥ 0.3s), 간격 0.1s · 0.1s, 4초 뒤 .te-fill 0개 · 'none'",
+    actual: rise ? `${rise.widget}: ${rise.names.join('·')} · ${[...new Set(rise.timing)].join('/')}, 지연 ${rise.delays.map((d) => d + 's').join(' · ')} (간격 ${steps.join(' · ')}), 4초 뒤 ${fillAfter}` : '카드 3장 이상인 위젯 없음',
+    how: '카드 3장 이상인 첫 위젯의 .te-item animationName · TimingFunction · Delay, 3초 더 기다린 뒤 .te-fill 수 · animationName(reducedMotion 없는 새 창)',
+    pass: !!rise && rise.names.every((n) => n === 'te-fill') && rise.timing.every((t) => t === 'linear') && rise.delays[0] >= 0.3 && steps.join('|') === '0.1|0.1' && fillAfter === '0/none',
+  })
   const c11 = report.check({
     name: 'Home 카드 간격 12px, 처음 열 때 카드가 자기 자리에서 아래→위로(차례로), 동작 줄이기면 그대로',
     expected: "간격 12px/12px, 애니메이션 te-rise 0s · 0.07s · 0.14s · 0.21s, 마지막 카드가 처음엔 자리보다 아래(> 0px) → 끝나면 제자리(0px), 동작 줄이기 설정: 'none'",

@@ -316,6 +316,55 @@ body[data-layout-editing] .te-dock-root {
     animation: none;
   }
 }
+/* Home (2026-12-07): then, inside each widget, its item cards come up from below one by one at a steady (linear)
+   pace, after the widget's own card has risen (--i: the widget's place, --j: the card's place in its list, up to 10).
+   Only while the grid has .te-fill (the first seconds after Home opens). */
+@keyframes te-fill {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.te-fill .te-item {
+  animation: te-fill 0.3s linear both;
+  animation-delay: calc(var(--i, 0) * 70ms + 300ms + var(--j, 0) * 100ms);
+}
+.te-fill .te-item:nth-child(2) {
+  --j: 1;
+}
+.te-fill .te-item:nth-child(3) {
+  --j: 2;
+}
+.te-fill .te-item:nth-child(4) {
+  --j: 3;
+}
+.te-fill .te-item:nth-child(5) {
+  --j: 4;
+}
+.te-fill .te-item:nth-child(6) {
+  --j: 5;
+}
+.te-fill .te-item:nth-child(7) {
+  --j: 6;
+}
+.te-fill .te-item:nth-child(8) {
+  --j: 7;
+}
+.te-fill .te-item:nth-child(9) {
+  --j: 8;
+}
+.te-fill .te-item:nth-child(n + 10) {
+  --j: 9;
+}
+@media (prefers-reduced-motion: reduce) {
+  .te-fill .te-item {
+    animation: none;
+  }
+}
 
 /* 게시판 공유 (2026-12-07): "클립보드에 저장되었습니다." shows, stays, then fades (the page removes it after 2.2s) */
 @keyframes te-flash {
