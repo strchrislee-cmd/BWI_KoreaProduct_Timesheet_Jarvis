@@ -3,6 +3,8 @@
 // move up and down by their handle (the order is kept); 재생 steps through the buckets that have a record up to the
 // latest one. (2) Labels: hours + Type · Task (the same Task in a bar once; cut where the row's next record begins,
 // whole when nothing follows; a card on hover), flow lines in time order that slide with the rows.
+// (2026-12-07) The name column's width: drag the line after it (saved; double-click: back), and the flow lines get
+// rounded corners — out of a record's end, a few px over, down, into the next one (inside one day: the left ends).
 // Planner (0037) has its own suite (planner.e2e.cjs); here only its tab. Demo mode, made-up records. REPORT=1 writes docs/test-reports/<date>-gantt-history/.
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
@@ -12,15 +14,17 @@ const DAY = '2026-12-04'
 
 const report = createReport({
   id: 'gantt-history',
-  title: 'Gantt: History(시간 단위 · 프로젝트 순서 · 애니메이션 · Type · Task 글자 · 연결선) · Planner 탭',
+  title: 'Gantt: History(시간 단위 · 프로젝트 순서 · 애니메이션 · Type · Task 글자 · 연결선 · 이름 칸 너비) · Planner 탭',
   suite: 'tests/e2e/gantt.e2e.cjs',
   request:
-    'Project 탭에 Gantt Chart 기능 추가. Planner와 History 두 가지. History는 프로젝트별로 내 업무 흐름을 1시간 · 2시간 · 4시간 · 일 · 주 · 월 단위로. 가로축은 시계열, 세로축은 프로젝트, 세로축의 프로젝트는 위아래로 이동 가능. 기준 시간대별 애니메이션 버튼을 누르면 특정 시간 간격으로 지정 범위부터 최근 날짜까지 업무 기록을 따라 흘러가게. (결정) 이번에는 History만, Planner는 "준비 중"으로 두고 다음에. / (같은 날 2차) Gantt Chart 이름을 Gantt로. Chart Item이 시간별로 어디로 연결되는지 연결선도 표시, 세로축 위치가 바뀌면 바뀐 위치로 연결선이 따라가게. 시간만 표시하지 말고 Type과 Task도 같이, 뒤에 데이터가 없으면 글자를 자르지 말고 전체를 표시, 뒤에 데이터가 있으면 데이터 기준으로 자르고 마우스 오버하면 카드로. (결정) 시간 순서 흐름, 같은 Task면 한 번만, 가장 오래 한 것 + 외 N, Planner도 같은 규칙.',
+    'Project 탭에 Gantt Chart 기능 추가. Planner와 History 두 가지. History는 프로젝트별로 내 업무 흐름을 1시간 · 2시간 · 4시간 · 일 · 주 · 월 단위로. 가로축은 시계열, 세로축은 프로젝트, 세로축의 프로젝트는 위아래로 이동 가능. 기준 시간대별 애니메이션 버튼을 누르면 특정 시간 간격으로 지정 범위부터 최근 날짜까지 업무 기록을 따라 흘러가게. (결정) 이번에는 History만, Planner는 "준비 중"으로 두고 다음에. / (같은 날 2차) Gantt Chart 이름을 Gantt로. Chart Item이 시간별로 어디로 연결되는지 연결선도 표시, 세로축 위치가 바뀌면 바뀐 위치로 연결선이 따라가게. 시간만 표시하지 말고 Type과 Task도 같이, 뒤에 데이터가 없으면 글자를 자르지 말고 전체를 표시, 뒤에 데이터가 있으면 데이터 기준으로 자르고 마우스 오버하면 카드로. (결정) 시간 순서 흐름, 같은 Task면 한 번만, 가장 오래 한 것 + 외 N, Planner도 같은 규칙. / (2026-12-07) 1번 항목(프로젝트 이름 칸)은 길이 조절이 가능하게 — 우측으로 더 길게 넘겨서 봐야 할 수도. 2번 항목(연결선)은 너무 90도로 떨어짐 — 작은 r이라도 넣고, r만큼 몇 픽셀 우측으로 간격이 있어도 좋으니 더 자연스럽고 예쁘게.',
   criteria: [
     'Projects 탭에 Gantt(내 프로젝트와 Mapping 사이), 그 안에 Planner · History 탭, History가 먼저 열림.',
     'History: 세로는 프로젝트(기간 안에서 처음 기록한 순서, Non-Work 제외), 가로는 시간. 기본은 최근 2주 · 일 단위. 이어진 칸은 한 막대, 칸마다 진하기.',
     '막대 글자 = 시간 + Type · Task(가장 오래 한 것 + 외 N). 한 막대 안에서 이어진 칸의 Task가 같으면 한 번만(시간 합계). 줄의 다음 기록 앞에서 잘리고, 뒤에 기록이 없으면 전체(막대 · 차트 끝을 넘어서도). 마우스를 올리면 카드에 전부.',
-    '연결선: 시간 순서로 다음 기록이 다른 프로젝트 줄이면 앞 칸 → 다음 칸(같은 날이면 세로선). 줄을 옮기면 선이 새 위치로 따라가고, 움직임이 있을 때는 줄과 함께 미끄러짐.',
+    '연결선: 시간 순서로 다음 기록이 다른 프로젝트 줄이면 앞 칸 → 다음 칸. 줄을 옮기면 선이 새 위치로 따라가고, 움직임이 있을 때는 줄과 함께 미끄러짐.',
+    '(2026-12-07) 연결선 모양: 막대 끝에서 나와 몇 px 옆에서 둥글게(r) 꺾여 내려가고(올라가고), 다음 막대 앞 끝으로 둥글게 들어가거나(→) 바로 다음 칸이면 막대 위 · 아래로(↓ · ↑). 같은 날(칸) 안에서는 막대 왼쪽 끝으로 나가 다음 막대 왼쪽 끝으로(→). 선의 양 끝은 늘 막대에 붙음.',
+    '(2026-12-07) 이름 칸 너비: 이름 칸 오른쪽 선을 끌어 넓히면 긴 이름이 다 보임, 내 설정에 저장(새로고침해도 그대로), 키보드 ← → 로 20px씩, 더블클릭하면 처음 너비. 옆으로 스크롤해도 선은 이름 칸 옆에 그대로.',
     '단위 1시간 · 2시간 · 4시간 · 일 · 주 · 월로 바꾸면 가로 칸이 그 단위로. 시간 단위는 기록이 있는 시간대만.',
     '줄 앞 손잡이를 끌어 프로젝트를 위아래로 옮기고, 새로고침해도 그 순서.',
     '재생: 기간의 처음부터 기록이 있는 칸만 차례로(지나간 칸까지만 보임, 지금 칸과 프로젝트 표시) 가장 최근 기록까지. 일시정지 · 이어서 재생 · 전체 보기, 간격 0.2–2초.',
@@ -161,30 +165,89 @@ const report = createReport({
   })
 
   // ── 2c. flow lines in time order; their ends sit on the rows where they are drawn ──
-  // a line's ends: on a row's middle (to a later bucket), or on a bar's top / bottom (inside one day)
+  // (2026-12-07) a line's ends sit on a bar: on its left / right end at the middle of the row, or on its top / bottom
+  // edge; every bend is rounded (a Q curve); inside one day the line goes out of and into the left ends
   const lines = () =>
     page.evaluate(() => {
-      const tops = Object.fromEntries([...document.querySelectorAll('[data-testid="gantt-row"]')].map((r) => [r.dataset.key, r.offsetTop]))
+      const W = 34
+      const near = (a, b) => Math.abs(a - b) < 0.6
+      const rowsBy = Object.fromEntries([...document.querySelectorAll('[data-testid="gantt-row"]')].map((r) => [r.dataset.key, { top: r.offsetTop, bars: [...r.querySelectorAll('[data-testid="gantt-bar"]')].map((b) => ({ start: Number(b.dataset.start), len: Number(b.dataset.len) })) }]))
+      const onBar = (p, end) => {
+        const row = rowsBy[end.key]
+        const bar = row.bars.find((b) => b.start <= end.i && end.i < b.start + b.len)
+        if (!bar) return false
+        const [left, right] = [bar.start * W + 1, (bar.start + bar.len) * W - 1]
+        const atEnd = (near(p.x, left) || near(p.x, right)) && near(p.y, row.top + 17)
+        const atEdge = p.x > left - 0.6 && p.x < right + 0.6 && (near(p.y, row.top + 5) || near(p.y, row.top + 29))
+        return atEnd || atEdge
+      }
       return [...document.querySelectorAll('[data-testid="gantt-link"]')].map((p) => {
         const [from, to] = [p.dataset.from, p.dataset.to].map((v) => ({ key: v.slice(0, v.lastIndexOf(':')), i: Number(v.slice(v.lastIndexOf(':') + 1)) }))
-        const a = p.getPointAtLength(0)
-        const b = p.getPointAtLength(p.getTotalLength())
-        const [ya, yb] = [tops[from.key], tops[to.key]]
-        const ok = to.i > from.i ? Math.abs(a.y - (ya + 17)) < 0.6 && Math.abs(b.y - (yb + 17)) < 0.6 && Math.abs(a.x - ((from.i + 1) * 34 - 1)) < 0.6 && Math.abs(b.x - (to.i * 34 + 1)) < 0.6 : Math.abs(a.x - b.x) < 0.6 && Math.abs(b.y - (yb > ya ? yb + 5 : yb + 29)) < 0.6
-        return { from, to, ok }
+        const len = p.getTotalLength()
+        const [a, b] = [p.getPointAtLength(0), p.getPointAtLength(len)]
+        const xs = Array.from({ length: 41 }, (_, k) => p.getPointAtLength((len * k) / 40).x)
+        const d = p.getAttribute('d')
+        const round = d.includes('Q') || near(a.x, b.x)
+        const sameDay = from.i === to.i && from.i > 0
+        const leftSide = !sameDay || Math.min(...xs) < from.i * W + 1 - 5
+        return { from, to, ok: onBar(a, from) && onBar(b, to) && round && leftSide, round, sameDay, leftSide }
       })
     })
   const k2 = await lines()
   const text2c = k2.map((l) => `${tag(l.from.key)}${l.from.i}>${tag(l.to.key)}${l.to.i}`).join(', ')
   const want2c = '일반3>회의3, 회의3>일반4, 일반4>Support4, Support5>회의9, 회의9>사내 개선9, 사내 개선9>일반10, 일반10>Support12, Support12>일반12, 일반13>회의13'
   const c2c = report.check({
-    name: '연결선: 시간 순서로 다음 기록이 다른 프로젝트 줄이면 이어짐(같은 줄이면 없음, 같은 날 안에서는 먼저 한 순서로 세로선). 선의 끝은 그 줄의 막대에',
-    expected: `${want2c} (9개), 모두 끝이 줄 가운데 · 막대 위아래에 맞음`,
-    actual: `${text2c} (${k2.length}개), 끝이 맞는 선 ${k2.filter((l) => l.ok).length}개`,
-    how: 'gantt-link의 data-from · data-to(줄:칸), getPointAtLength로 선의 양 끝 ↔ 줄의 offsetTop(+17 가운데, +5/+29 막대 위아래), 칸 너비 34px',
-    pass: text2c === want2c && k2.every((l) => l.ok),
+    name: '연결선: 시간 순서로 다음 기록이 다른 프로젝트 줄이면 이어짐(같은 줄이면 없음, 같은 날 안에서는 먼저 한 순서로). 선의 끝은 그 줄의 막대에, 꺾이는 곳은 둥글게(2026-12-07), 같은 날은 막대 왼쪽 끝으로 나가고 들어옴',
+    expected: `${want2c} (9개), 모두 끝이 막대(앞 · 뒤 끝 가운데 또는 위 · 아래 가장자리)에 맞음, 둥근 모서리 9개, 같은 날 5개는 왼쪽으로`,
+    actual: `${text2c} (${k2.length}개), 끝이 맞는 선 ${k2.filter((l) => l.ok).length}개, 둥근 모서리 ${k2.filter((l) => l.round).length}개, 같은 날 ${k2.filter((l) => l.sameDay).length}개 중 왼쪽 ${k2.filter((l) => l.sameDay && l.leftSide).length}개`,
+    how: 'gantt-link의 data-from · data-to(줄:칸), getPointAtLength로 선의 양 끝 ↔ 그 칸의 막대(data-start · data-len, 칸 34px, 줄 offsetTop +17 가운데 · +5/+29 위아래), d에 Q(곡선), 같은 날 선은 41곳을 재서 가장 왼쪽 x < 칸 왼쪽 − 5px',
+    pass: text2c === want2c && k2.every((l) => l.ok) && k2.filter((l) => l.sameDay).length === 5,
   })
-  await report.shot(page, { caption: '막대에 시간 + Type · Task, 시간 순서 연결선(같은 날은 세로선), 뒤에 기록이 없는 글자는 전체', marks: [{ target: page.getByTestId('gantt-links'), n: c2c, label: '연결선' }, { target: page.locator(`[data-testid="gantt-label"][data-key="${G}"][data-start="12"]`), n: c2b, label: '전체 표시' }] })
+  await report.shot(page, { caption: '막대에 시간 + Type · Task, 시간 순서 연결선(둥근 모서리, 같은 날은 왼쪽 끝으로), 뒤에 기록이 없는 글자는 전체', marks: [{ target: page.getByTestId('gantt-links'), n: c2c, label: '연결선' }, { target: page.locator(`[data-testid="gantt-label"][data-key="${G}"][data-start="12"]`), n: c2b, label: '전체 표시' }] })
+
+  // ── 2d. the name column's width (2026-12-07): drag the line after the names; saved; ← →; double-click: back ──
+  const resizer = page.getByTestId('gantt-name-resize')
+  const nameOf = (k) => page.locator(`[data-testid="gantt-row"][data-key="${k}"] [data-reorder] span[title]`)
+  const cutName = () => nameOf(G).evaluate((e) => e.scrollWidth > e.clientWidth + 1)
+  const wNow = async () => Number(await resizer.getAttribute('aria-valuenow'))
+  const w0 = await wNow()
+  const cut0 = await cutName()
+  const hb = await resizer.boundingBox()
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + 60)
+  await page.mouse.down()
+  await page.mouse.move(hb.x + hb.width / 2 + 120, hb.y + 60, { steps: 4 })
+  await page.mouse.move(hb.x + hb.width / 2 + 200, hb.y + 60, { steps: 4 })
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  const w1 = await wNow()
+  const cell1 = await nameOf(G).evaluate((e) => e.closest('[data-reorder]').getBoundingClientRect().width)
+  const cut1 = await cutName()
+  const saved1 = (await state()).profiles.find((p) => p.id === 'demo-admin').preferences.ganttNameWidth
+  const c2d = report.check({
+    name: '이름 칸 너비: 이름 칸 오른쪽 선을 끌어 넓히면 긴 이름이 다 보이고 내 설정에 저장',
+    expected: `${w0}px(일반업무 이름 잘림) → 오른쪽으로 200px 끌기 → ${w0 + 200}px(이름 칸 ${w0 + 200}px, 안 잘림), 저장 ${w0 + 200}`,
+    actual: `${w0}px(${cut0 ? '잘림' : '안 잘림'}) → ${w1}px(이름 칸 ${Math.round(cell1)}px, ${cut1 ? '잘림' : '안 잘림'}), 저장 ${saved1}`,
+    how: 'gantt-name-resize(role=separator)를 마우스로 끌기, aria-valuenow, 이름 span scrollWidth > clientWidth, 내 설정 ganttNameWidth',
+    pass: w0 === 230 && cut0 && w1 === w0 + 200 && Math.round(cell1) === w1 && !cut1 && saved1 === w1,
+  })
+  await report.shot(page, { caption: '이름 칸 오른쪽 선을 끌어 넓힌 뒤 — 긴 프로젝트 이름이 다 보임', marks: [{ target: resizer, n: c2d, label: '너비 조절 선' }, { target: nameOf(G), n: c2d, label: '안 잘린 이름' }] })
+  await page.reload()
+  await gantt.waitFor()
+  const w2 = await wNow()
+  await resizer.focus()
+  await page.keyboard.press('ArrowLeft')
+  const w3 = await wNow()
+  await resizer.dblclick()
+  await page.waitForTimeout(300)
+  const w4 = await wNow()
+  const saved4 = (await state()).profiles.find((p) => p.id === 'demo-admin').preferences.ganttNameWidth
+  report.check({
+    name: '이름 칸 너비: 새로고침해도 그대로, 키보드 ←로 20px 줄이기, 더블클릭하면 처음 너비(저장값도 지움)',
+    expected: `새로고침 ${w0 + 200}px → ← ${w0 + 180}px → 더블클릭 ${w0}px, 저장 null`,
+    actual: `새로고침 ${w2}px → ← ${w3}px → 더블클릭 ${w4}px, 저장 ${saved4}`,
+    how: 'reload 뒤 aria-valuenow, 선에 focus 후 ArrowLeft, dblclick, 내 설정 ganttNameWidth',
+    pass: w2 === w0 + 200 && w3 === w0 + 180 && w4 === w0 && saved4 === null,
+  })
 
   // ── 3. every scale ──
   const seen = {}
@@ -332,6 +395,18 @@ const report = createReport({
   await gantt.waitFor()
   const phone = await page.evaluate(() => ({ page: document.documentElement.scrollWidth <= window.innerWidth + 1, chart: (() => { const el = document.querySelector('[data-testid="gantt"]'); return el.scrollWidth > el.clientWidth })() }))
   report.check({ name: '휴대폰 폭(390px): 페이지는 옆으로 밀리지 않고 차트만 상자 안에서 옆으로 스크롤', expected: '페이지 넘침 없음, 차트 안 스크롤', actual: `페이지 넘침 ${phone.page ? '없음' : '있음'}, 차트 ${phone.chart ? '안 스크롤' : '스크롤 없음'}`, how: 'scrollWidth 비교', pass: phone.page && phone.chart })
+  // (2026-12-07) the line after the names sticks next to them while the chart scrolls sideways
+  const rx0 = (await resizer.boundingBox()).x
+  const pw = await resizer.getAttribute('aria-valuenow')
+  const scrolled = await gantt.evaluate((e) => ((e.scrollLeft = 150), e.scrollLeft))
+  const rx1 = (await resizer.boundingBox()).x
+  report.check({
+    name: '휴대폰 폭: 이름 칸은 처음에 좁게(124px), 차트를 옆으로 스크롤해도 너비 조절 선은 이름 칸 옆에 그대로',
+    expected: '이름 칸 124px, 150px 스크롤 · 선 위치 그대로',
+    actual: `이름 칸 ${pw}px, ${scrolled}px 스크롤 · 선 ${Math.abs(rx1 - rx0) < 1 ? '그대로' : `${Math.round(rx1 - rx0)}px 움직임`}`,
+    how: 'aria-valuenow, 차트 scrollLeft 150 앞뒤로 gantt-name-resize의 x',
+    pass: pw === '124' && scrolled === 150 && Math.abs(rx1 - rx0) < 1,
+  })
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건${errors.length ? ': ' + errors.join(' | ') : ''}`, how: 'pageerror 수 === 0', pass: errors.length === 0 })
   report.save()

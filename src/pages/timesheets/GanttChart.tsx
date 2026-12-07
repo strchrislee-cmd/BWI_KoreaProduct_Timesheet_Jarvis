@@ -1,9 +1,10 @@
 import { GripVertical, Pause, Play, RotateCcw } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router'
 import { Card, ErrorNote, Loading, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
+import { GANTT_NAME_WIDTH } from '../../data/preferences'
 import { usePreferences } from '../../data/usePreferences'
 import { GANTT_SCALES, ganttBuckets, ganttLabels, ganttLinks, ganttLoadFrom, ganttRows, ganttRuns, ganttSlots, ganttSteps, isGanttScale, keptGanttOrder, orderGanttRows, type GanttBucket, type GanttLabel, type GanttLink, type GanttScale, type GanttWork } from '../../domain/gantt'
 import { addDays } from '../../domain/time'
@@ -21,6 +22,9 @@ const ROW_H = 34
 const HEAD_H = 46
 /** the space above and below a bar in its row */
 const BAR_PAD = 5
+/** the flow lines: their rounded corners, and how far off a bucket's end they turn (px) */
+const LINK_R = 5
+const LINK_GAP = 11
 /** the period buttons: how many days back from the date above */
 const PERIODS = [
   { label: '1주', days: 7 },
@@ -90,22 +94,48 @@ function useSlidingRows(keys: string[]) {
 
 const r1 = (n: number) => Math.round(n * 10) / 10
 
-/**
- * A flow line: to a later bucket, out of the right end of the bucket, down (or up) and into the left end of the
- * next one, with rounded corners; inside the same bucket (a day, a week, a month), straight down or up.
- */
-function linkPath(l: GanttLink, y: (key: string) => number, colW: number) {
-  const [ya, yb] = [y(l.from.key), y(l.to.key)]
-  if (l.to.i === l.from.i) {
-    const x = r1(l.from.i * colW + colW / 2)
-    return yb > ya ? `M${x} ${r1(ya + ROW_H - BAR_PAD)} V${r1(yb + BAR_PAD)}` : `M${x} ${r1(ya + BAR_PAD)} V${r1(yb + ROW_H - BAR_PAD)}`
+/** a line through the points with rounded corners (at most `r`, less where a side is short) */
+function roundedPath(pts: [number, number][], r: number) {
+  const p = (x: number, y: number) => `${r1(x)} ${r1(y)}`
+  let d = `M${p(...pts[0])}`
+  for (let k = 1; k < pts.length - 1; k++) {
+    const [c, a, b] = [pts[k], pts[k - 1], pts[k + 1]]
+    // a point on the side from the corner towards `to`, at most r (or half the side) away
+    const near = (to: [number, number]) => {
+      const len = Math.hypot(to[0] - c[0], to[1] - c[1])
+      const t = len ? Math.min(r, len / 2) / len : 0
+      return [c[0] + (to[0] - c[0]) * t, c[1] + (to[1] - c[1]) * t] as const
+    }
+    d += ` L${p(...near(a))} Q${p(...c)} ${p(...near(b))}`
   }
-  const [x1, x2] = [(l.from.i + 1) * colW - 1, l.to.i * colW + 1]
+  return `${d} L${p(...pts[pts.length - 1])}`
+}
+
+/**
+ * A flow line, like a link on a Gantt chart (2026-12-07: rounded corners, a few px off the bucket's end):
+ * out of the right end of the record, a rounded corner, down (or up), then
+ *  - a later bucket with room: a rounded corner into the left end of the next record (→);
+ *  - the next bucket: onto the next record's edge (↓ / ↑).
+ * Inside one bucket (a day, an hour …) the labels fill the right side, so the line goes out of the left end and
+ * back into the left end of the next record (→), like a start-to-start link (in the chart's first bucket: the right
+ * ends). When a record goes on into the bucket where the line turns, the line leaves from (or lands on) its edge.
+ */
+function linkPath(l: GanttLink, y: (key: string) => number, colW: number, shown: (key: string, i: number) => boolean) {
+  const { from: a, to: b } = l
+  const [ya, yb] = [y(a.key), y(b.key)]
+  const s = yb >= ya ? 1 : -1
   const [y1, y2] = [ya + ROW_H / 2, yb + ROW_H / 2]
-  const xm = x1 + Math.min(8, (x2 - x1) / 2)
-  const s = Math.sign(y2 - y1)
-  const r = Math.min(4, Math.abs(y2 - y1) / 2, xm - x1, x2 - xm)
-  return `M${r1(x1)} ${r1(y1)} H${r1(xm - r)} Q${r1(xm)} ${r1(y1)} ${r1(xm)} ${r1(y1 + s * r)} V${r1(y2 - s * r)} Q${r1(xm)} ${r1(y2)} ${r1(xm + r)} ${r1(y2)} H${r1(x2)}`
+  // the side of a bar (row top `top`) that faces down (d > 0) or up
+  const side = (top: number, d: number) => (d > 0 ? top + ROW_H - BAR_PAD : top + BAR_PAD)
+  const left = b.i === a.i && a.i > 0
+  const xe = left ? a.i * colW + 1 : (a.i + 1) * colW - 1
+  const xv = xe + (left ? -LINK_GAP : LINK_GAP)
+  const turn = left ? a.i - 1 : a.i + 1
+  const pts: [number, number][] = shown(a.key, turn) ? [[xv, side(ya, s)]] : [[xe, y1], [xv, y1]]
+  if (b.i > a.i + 1) pts.push([xv, y2], [b.i * colW + 1, y2])
+  else if (shown(b.key, turn)) pts.push([xv, side(yb, -s)])
+  else pts.push([xv, y2], [xe, y2])
+  return roundedPath(pts, LINK_R)
 }
 
 /** the card shown over a label: everything it holds, whether or not the label had room for it */
@@ -190,7 +220,25 @@ function History() {
   // the animation: null = the whole chart; otherwise the bucket the playhead is on (−1: before the first step)
   const [pos, setPos] = useState<number | null>(null)
   const [playing, setPlaying] = useState(false)
-  const [nameW] = useState(() => (window.innerWidth < 768 ? 124 : 230))
+  // the project name column: drag the line after it (saved for you); double-click: the default for the screen
+  const nameWidth = (w: number | null) =>
+    Math.round(Math.max(GANTT_NAME_WIDTH.min, Math.min(GANTT_NAME_WIDTH.max, window.innerWidth - 96, w ?? (window.innerWidth < 768 ? 124 : 230))))
+  const [nameW, setNameW] = useState(() => nameWidth(prefs.ganttNameWidth))
+  useEffect(() => setNameW(nameWidth(prefs.ganttNameWidth)), [prefs.ganttNameWidth])
+  const saveNameW = (w: number | null) => void update((p) => ({ ...p, ganttNameWidth: w }))
+  function resizeStart(e: ReactPointerEvent<HTMLDivElement>) {
+    e.preventDefault()
+    const [x0, w0] = [e.clientX, nameW]
+    let w = w0
+    const move = (ev: PointerEvent) => setNameW((w = nameWidth(w0 + ev.clientX - x0)))
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      if (w !== w0) saveNameW(w)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
 
   const loadFrom = ganttLoadFrom(scale, from)
   const q = useAsync(() => (from > to ? Promise.resolve([]) : store.listSlots(engineer.id, loadFrom, to)), [store, engineer.id, loadFrom, to])
@@ -236,6 +284,11 @@ function History() {
   const typeName = useMemo(() => new Map(workTypes.map((t) => [t.id, t.name])), [workTypes])
   const workText = (w: GanttWork) => [w.work_type_id ? typeName.get(w.work_type_id) : '', w.task].filter(Boolean).join(' · ') || '(Task 없음)'
   const links = useMemo(() => ganttLinks(rows, pos), [rows, pos])
+  // a record in a bucket, as far as the chart shows (the animation shows up to its bucket)
+  const shown = useMemo(() => {
+    const cells = new Map(rows.map((r) => [r.key, r.cells]))
+    return (key: string, i: number) => (pos === null || i <= pos) && !!cells.get(key)?.has(i)
+  }, [rows, pos])
 
   const byId = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects])
   const chip = (r: { group_project_id: string | null; label: string }) => {
@@ -318,6 +371,36 @@ function History() {
       ) : (
         <div ref={scroller} className="overflow-x-auto rounded-control bg-white/80" data-testid="gantt" data-scale={scale} data-buckets={buckets.length} data-pos={pos ?? ''}>
           <div ref={body} className="relative" style={{ width: nameW + width }}>
+            {/* the line after the names, over the whole height (sticks while the chart scrolls sideways) */}
+            <div className="sticky left-0 z-30 h-0" style={{ width: nameW }}>
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Project column width"
+                aria-valuemin={GANTT_NAME_WIDTH.min}
+                aria-valuemax={GANTT_NAME_WIDTH.max}
+                aria-valuenow={nameW}
+                tabIndex={0}
+                title="끌어서 이름 칸 너비 바꾸기 · 더블클릭: 처음 너비"
+                data-testid="gantt-name-resize"
+                className="group absolute -right-1 top-0 flex w-2 cursor-col-resize touch-none justify-center outline-none"
+                style={{ height: HEAD_H + rows.length * ROW_H }}
+                onPointerDown={resizeStart}
+                onDoubleClick={() => {
+                  setNameW(nameWidth(null))
+                  saveNameW(null)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+                  e.preventDefault()
+                  const w = nameWidth(nameW + (e.key === 'ArrowRight' ? 20 : -20))
+                  setNameW(w)
+                  saveNameW(w)
+                }}
+              >
+                <span aria-hidden className="h-full w-px bg-black/10 transition-colors group-hover:w-0.5 group-hover:bg-primary/60 group-focus-visible:w-0.5 group-focus-visible:bg-primary group-active:w-0.5 group-active:bg-primary" />
+              </div>
+            </div>
             {/* behind the rows: weekends, the lines between the header groups, the playhead */}
             <div aria-hidden className="pointer-events-none absolute bottom-0" style={{ left: nameW, top: HEAD_H, width }}>
               {spans(buckets, (b) => b.weekend).map((s) => s.value && <div key={`w${s.start}`} className="absolute inset-y-0 bg-black/[0.04]" style={{ left: s.start * colW, width: s.len * colW }} />)}
@@ -401,7 +484,7 @@ function History() {
                     data-testid="gantt-link"
                     data-from={`${l.from.key}:${l.from.i}`}
                     data-to={`${l.to.key}:${l.to.i}`}
-                    d={linkPath(l, y, colW)}
+                    d={linkPath(l, y, colW, shown)}
                     fill="none"
                     stroke="var(--color-primary)"
                     strokeOpacity={0.5}

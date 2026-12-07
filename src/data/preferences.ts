@@ -37,6 +37,8 @@ export const FLOW_SPEEDS: { value: FlowSpeed; label: string }[] = [
 
 /** Daily Kanban: the Doing column's width (px) */
 export const DOING_WIDTH = { min: 220, max: 640, default: 320 } as const
+/** Gantt: the project name column's width (px); the default depends on the screen (2026-12-07) */
+export const GANTT_NAME_WIDTH = { min: 120, max: 560 } as const
 
 export interface Prefs extends ColorPrefs {
   /** Personal manual order of category keys (project ids, "nw:<label>"). */
@@ -81,6 +83,8 @@ export interface Prefs extends ColorPrefs {
   showTestData: boolean
   /** Gantt: your own order of the project rows (project ids, '~' + typed text); empty = as they first appear */
   ganttOrder: string[]
+  /** Gantt: the project name column's width in px (drag the line after it); null = the default for the screen */
+  ganttNameWidth: number | null
 }
 
 export interface LayoutPrefs {
@@ -164,5 +168,6 @@ export function readPrefs(preferences: Profile['preferences']): Prefs {
     kanbanDoingWidth: num(p.kanbanDoingWidth, DOING_WIDTH.min, DOING_WIDTH.max, DOING_WIDTH.default),
     showTestData: p.showTestData === true,
     ganttOrder: ids(p.ganttOrder),
+    ganttNameWidth: typeof p.ganttNameWidth === 'number' ? num(p.ganttNameWidth, GANTT_NAME_WIDTH.min, GANTT_NAME_WIDTH.max, GANTT_NAME_WIDTH.min) : null,
   }
 }
