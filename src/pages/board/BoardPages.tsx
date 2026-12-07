@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/react'
 import { BellRing, MessageSquare, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Button, Card, ErrorNote, ItemCard, Loading, Modal, cx } from '../../components/ui'
 import { PageTitle } from '../../components/Shell'
@@ -395,18 +395,23 @@ function BoardForm({ post, startTag }: { post?: BoardPost; startTag: BoardTag })
   const [tags, setTags] = useState<BoardTag[]>(post?.tags ?? [startTag])
   const [editor, setEditor] = useState<Editor | null>(null)
   const [note, setNote] = useState('')
+  const noteInput = useRef<HTMLInputElement>(null)
+  // 2026-12-07: saving a logged edit with no 수정 내용 asks first (YES saves, NO goes back to the field)
+  const [askNote, setAskNote] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   if (post && !canEditPost(post, user)) return <Card>내 글(관리자는 모든 글, 온보딩안내서는 누구나)만 고칠 수 있습니다.</Card>
   // someone else's 온보딩안내서 post stays one; editing one (or turning a post into one) keeps a 수정 이력
   const tagLocked = (t: BoardTag) => !!post && t === ONBOARDING_TAG && keepsOnboardingTag(post, user)
   const logged = !!post && keepsEditHistory(post.tags, tags)
-  async function save() {
+  async function save(withoutNote = false) {
     if (!editor) return
     const body = sanitizeDoc(editor.getJSON())
     const body_text = docText(body)
     const problem = postProblem({ title, tags, text: body_text })
     if (problem) return setError(problem)
+    if (logged && !note.trim() && !withoutNote) return setAskNote(true)
+    setAskNote(false)
     setBusy(true)
     try {
       const saved = await store.saveBoardPost({ id: post?.id, title, body, body_text, tags, note: logged ? note : undefined })
@@ -435,7 +440,7 @@ function BoardForm({ post, startTag }: { post?: BoardPost; startTag: BoardTag })
           {logged && (
             <label className="block text-sm">
               <span className="mb-1 block text-xs font-semibold text-muted">수정 내용 (선택) · 날짜 · 수정자와 함께 수정 이력에 남습니다</span>
-              <input aria-label="수정 내용" className="field w-full" maxLength={EDIT_NOTE_MAX} placeholder="예: 노트북 받는 곳 추가" value={note} onChange={(e) => setNote(e.target.value)} />
+              <input ref={noteInput} aria-label="수정 내용" className="field w-full" maxLength={EDIT_NOTE_MAX} placeholder="예: 노트북 받는 곳 추가" value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
           )}
           {initial ? <RichEditor initial={initial} onReady={setEditor} /> : <Loading />}
@@ -454,6 +459,18 @@ function BoardForm({ post, startTag }: { post?: BoardPost; startTag: BoardTag })
           </div>
         </div>
       </Card>
+      {askNote && (
+        <Modal title="수정 내용 없음" onClose={() => setAskNote(false)}>
+          <p className="text-sm">수정 내용을 기록하지 않고 수정하시겠습니까?</p>
+          <p className="mt-1 text-xs text-muted">NO를 누르면 수정 내용 칸으로 돌아갑니다.</p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button onClick={() => void save(true)}>YES</Button>
+            <Button variant="outline" onClick={() => (setAskNote(false), noteInput.current?.focus())}>
+              NO
+            </Button>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

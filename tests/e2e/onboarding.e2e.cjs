@@ -1,6 +1,7 @@
 // 2026-12-04: 게시판 온보딩안내서 — a tab after 공지사항; everyone writes and edits these posts (an L1 edits
 // someone else's), only the author or an admin deletes; someone else's post keeps the tag; each edit is kept
 // (날짜 · 수정자 · 바뀐 곳 · 수정 내용), newest first. Demo mode as an L1, made-up posts.
+// 2026-12-07: saving such an edit with no 수정 내용 asks first (YES saves, NO goes back to the 수정 내용 field).
 // REPORT=1 writes docs/test-reports/<date>-onboarding/.
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
@@ -12,12 +13,14 @@ const report = createReport({
   title: '게시판 온보딩안내서: 새 탭 · 누구나 쓰고 수정 · 수정 이력(날짜 · 수정자 · 수정 내용)',
   suite: 'tests/e2e/onboarding.e2e.cjs',
   request:
-    "게시판에 '온보딩안내서'라는 게시판을 신설. (결정) 게시판 안의 새 탭. 모두가 쓰고 수정할 수 있게, 수정할 때는 수정내역을 남길 수 있게 — 내역은 날짜, 수정자, 수정내역. 글 순서는 최신 글부터.",
+    "게시판에 '온보딩안내서'라는 게시판을 신설. (결정) 게시판 안의 새 탭. 모두가 쓰고 수정할 수 있게, 수정할 때는 수정내역을 남길 수 있게 — 내역은 날짜, 수정자, 수정내역. 글 순서는 최신 글부터. " +
+    '(2026-12-07) 게시판에, 수정내용 없이 작성 할때에는 수정 내용을 기록하지 않고 수정하시겠습니까 ? 하고 YES / NO 하게 해서 수정내용을 추가할 수 있게 해주세요. 매번 까먹게되네요',
   criteria: [
     '탭이 전체 · 공지사항 · 온보딩안내서 · 업데이트 히스토리 · 일반 순서. 온보딩안내서 탭에서 글쓰기를 누르면 그 태그가 골라져 있음.',
     '온보딩안내서 글에는 수정 이력 칸. 수정할 때 수정 내용(선택)을 적으면 날짜 · 수정자 · 바뀐 곳(제목 · 본문 · 태그)과 함께 남음.',
     'L1도 다른 사람의 온보딩안내서 글을 수정(삭제 버튼은 없음). 그때 온보딩안내서 태그는 뺄 수 없고, 작성자는 그대로.',
     '수정 내용을 비우면 (수정 내용 없음)으로 남음. 이력은 최신 수정부터, 목록은 최신 글부터, 탭은 그 태그 글만.',
+    '(2026-12-07) 수정 내용 없이 저장하면 "수정 내용을 기록하지 않고 수정하시겠습니까?" YES / NO. NO: 저장 안 됨, 수정 내용 칸으로 돌아감. YES: 저장. 수정 내용을 적으면 묻지 않음.',
   ],
 })
 
@@ -118,7 +121,21 @@ const report = createReport({
   const c7 = report.check({ name: '다른 사람 글은 온보딩안내서 태그를 뺄 수 없음', expected: '체크됨 · 비활성', actual: `체크 ${await tagBox('온보딩안내서').isChecked()} · 비활성 ${await tagBox('온보딩안내서').isDisabled()}`, how: '태그 체크박스', pass: locked })
   await report.shot(page, { caption: '다른 사람의 글 수정: 온보딩안내서 태그는 고정', marks: [{ target: page.getByRole('group', { name: '태그' }).locator('label', { hasText: '온보딩안내서' }), n: c7, label: '고정' }] })
   await page.getByLabel('제목').fill('사내 시스템 계정 만들기 (12월)')
+  // no 수정 내용 → asked first; NO goes back to the field without saving, YES saves
+  const ask = page.getByRole('dialog', { name: '수정 내용 없음' })
   await page.getByRole('button', { name: '저장' }).click()
+  await ask.waitFor()
+  const askText = (await ask.innerText()).replace(/\s+/g, ' ')
+  const c8a = report.check({ name: '수정 내용 없이 저장 → YES / NO로 물음', expected: "'수정 내용을 기록하지 않고 수정하시겠습니까?' · YES · NO", actual: askText, how: "role=dialog '수정 내용 없음' 글자 · 버튼", pass: askText.includes('수정 내용을 기록하지 않고 수정하시겠습니까?') && (await ask.getByRole('button', { name: 'YES' }).count()) === 1 && (await ask.getByRole('button', { name: 'NO' }).count()) === 1 })
+  await report.shot(page, { caption: '수정 내용 없이 저장: 기록하지 않고 수정할지 YES / NO', marks: [{ target: ask.locator('.glass-strong'), n: c8a, label: 'YES / NO' }] })
+  await ask.getByRole('button', { name: 'NO' }).click()
+  await ask.waitFor({ state: 'detached' })
+  const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))
+  const untouched = (await state()).boardPosts.find((p) => p.id === 'p-guide')
+  const c8b = report.check({ name: 'NO: 저장 안 됨, 수정 내용 칸으로', expected: "창 닫힘 · 글 화면 그대로 · 포커스 '수정 내용' · 제목 안 바뀜", actual: `창 ${await ask.count()} · 편집기 ${await editor().count()} · 포커스 ${focused} · 제목 ${untouched.title}`, how: 'dialog 수 · document.activeElement · localStorage', pass: (await ask.count()) === 0 && (await editor().count()) === 1 && focused === '수정 내용' && untouched.title === '사내 시스템 계정 만들기' })
+  await report.shot(page, { caption: 'NO를 누르면 저장하지 않고 수정 내용 칸으로 돌아감', marks: [{ target: page.getByLabel('수정 내용'), n: c8b, label: '여기에 입력' }] })
+  await page.getByRole('button', { name: '저장' }).click()
+  await ask.getByRole('button', { name: 'YES' }).click()
   await page.getByTestId('post-title').filter({ hasText: '(12월)' }).waitFor()
   await edits().first().waitFor()
   const e2 = await editTexts()
@@ -137,6 +154,7 @@ const report = createReport({
   await page.getByRole('button', { name: '저장' }).click()
   await page.getByTestId('post-title').waitFor()
   await page.locator('[data-testid="post-edit"]').nth(1).waitFor()
+  report.check({ name: '수정 내용을 적으면 묻지 않고 저장', expected: '확인 창 0', actual: `확인 창 ${await page.getByRole('dialog', { name: '수정 내용 없음' }).count()}`, how: "저장 뒤 role=dialog '수정 내용 없음' 수", pass: (await page.getByRole('dialog', { name: '수정 내용 없음' }).count()) === 0 })
   const e3 = await editTexts()
   report.check({ name: '수정 이력은 최신 수정부터', expected: "'비밀번호 안내 추가'(본문) → '(수정 내용 없음)'(제목)", actual: e3.join(' | '), how: 'post-edit 순서', pass: e3.length === 2 && e3[0].includes('비밀번호 안내 추가') && e3[0].includes('본문') && e3[1].includes('(수정 내용 없음)') })
 
