@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { below, canPropose, canRequest, isTestAccount, managerOptions, orgRows, requestState, visibleIds, withoutTestAccounts, wouldLoop, type AccessRequest } from '../src/domain/org'
+import { below, canPropose, canRequest, isTestAccount, managerOptions, orgRows, peopleByLevel, requestState, visibleIds, withoutTestAccounts, wouldLoop, type AccessRequest } from '../src/domain/org'
 import type { Role } from '../src/domain/types'
 
 const p = (id: string, role: Role, manager_id: string | null = null) => ({ id, name: id, role, manager_id })
@@ -36,6 +36,15 @@ describe('org chart', () => {
     expect(wouldLoop(team, 'a', null)).toBe(false)
     expect(managerOptions(team, p('a', 'l1', 'mgr')).map((x) => x.id).sort()).toEqual(['admin', 'lead', 'mgr', 'mgr2'])
     expect(managerOptions(team, p('mgr', 'l2', 'lead')).map((x) => x.id)).toEqual(['admin', 'lead']) // highest level first
+  })
+
+  it('Gantt 사람 (2026-12-07): the people I may read besides me, by level L3 → L2 → L1, in Org Chart order', () => {
+    const groups = (me: ReturnType<typeof p>, requests: AccessRequest[] = []) =>
+      peopleByLevel(team, visibleIds(me, team, requests, now), me.id).map((g) => `${g.role}: ${g.people.map((x) => x.id).join(' ')}`)
+    expect(groups(p('lead', 'l3'))).toEqual(['l2: mgr mgr2', 'l1: a b c'])
+    expect(groups(p('mgr', 'l2', 'lead'))).toEqual(['l1: a b'])
+    expect(groups(p('a', 'l1', 'mgr'))).toEqual([]) // only my own: no picker
+    expect(groups(p('a', 'l1', 'mgr'), [req({ status: 'approved', expires_at: '2026-11-27T11:00:00Z' })])).toEqual(['l2: mgr2']) // an approved request
   })
 
   it('rows: people without a manager first (higher level first), each followed by the people below them', () => {

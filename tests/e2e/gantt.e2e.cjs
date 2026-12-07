@@ -6,6 +6,8 @@
 // (2026-12-07) The name column's width: drag the line after it (saved; double-click: back), and the flow lines get
 // rounded corners — out of a record's end, a few px over, down, into the next one (inside one day: the left ends).
 // (2026-12-07, 2nd) A 30-minute scale before 1 hour: one column per half hour (header 09 · :30 · 10 …).
+// (2026-12-07, 3rd) 사람: L1–L3 pick a teammate whose time they may read (the Org Chart's level rules) — L3 the L2s and
+// L1s below, L2 the L1s below, L1 no picker; admins keep the Engineer picker above.
 // Planner (0037) has its own suite (planner.e2e.cjs); here only its tab. Demo mode, made-up records. REPORT=1 writes docs/test-reports/<date>-gantt-history/.
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
@@ -18,7 +20,7 @@ const report = createReport({
   title: 'Gantt: History(시간 단위 · 프로젝트 순서 · 애니메이션 · Type · Task 글자 · 연결선 · 이름 칸 너비) · Planner 탭',
   suite: 'tests/e2e/gantt.e2e.cjs',
   request:
-    'Project 탭에 Gantt Chart 기능 추가. Planner와 History 두 가지. History는 프로젝트별로 내 업무 흐름을 1시간 · 2시간 · 4시간 · 일 · 주 · 월 단위로. 가로축은 시계열, 세로축은 프로젝트, 세로축의 프로젝트는 위아래로 이동 가능. 기준 시간대별 애니메이션 버튼을 누르면 특정 시간 간격으로 지정 범위부터 최근 날짜까지 업무 기록을 따라 흘러가게. (결정) 이번에는 History만, Planner는 "준비 중"으로 두고 다음에. / (같은 날 2차) Gantt Chart 이름을 Gantt로. Chart Item이 시간별로 어디로 연결되는지 연결선도 표시, 세로축 위치가 바뀌면 바뀐 위치로 연결선이 따라가게. 시간만 표시하지 말고 Type과 Task도 같이, 뒤에 데이터가 없으면 글자를 자르지 말고 전체를 표시, 뒤에 데이터가 있으면 데이터 기준으로 자르고 마우스 오버하면 카드로. (결정) 시간 순서 흐름, 같은 Task면 한 번만, 가장 오래 한 것 + 외 N, Planner도 같은 규칙. / (2026-12-07) 1번 항목(프로젝트 이름 칸)은 길이 조절이 가능하게 — 우측으로 더 길게 넘겨서 봐야 할 수도. 2번 항목(연결선)은 너무 90도로 떨어짐 — 작은 r이라도 넣고, r만큼 몇 픽셀 우측으로 간격이 있어도 좋으니 더 자연스럽고 예쁘게. / (2026-12-07) Gantt 단위를 30분 단위도 만들어주세요',
+    'Project 탭에 Gantt Chart 기능 추가. Planner와 History 두 가지. History는 프로젝트별로 내 업무 흐름을 1시간 · 2시간 · 4시간 · 일 · 주 · 월 단위로. 가로축은 시계열, 세로축은 프로젝트, 세로축의 프로젝트는 위아래로 이동 가능. 기준 시간대별 애니메이션 버튼을 누르면 특정 시간 간격으로 지정 범위부터 최근 날짜까지 업무 기록을 따라 흘러가게. (결정) 이번에는 History만, Planner는 "준비 중"으로 두고 다음에. / (같은 날 2차) Gantt Chart 이름을 Gantt로. Chart Item이 시간별로 어디로 연결되는지 연결선도 표시, 세로축 위치가 바뀌면 바뀐 위치로 연결선이 따라가게. 시간만 표시하지 말고 Type과 Task도 같이, 뒤에 데이터가 없으면 글자를 자르지 말고 전체를 표시, 뒤에 데이터가 있으면 데이터 기준으로 자르고 마우스 오버하면 카드로. (결정) 시간 순서 흐름, 같은 Task면 한 번만, 가장 오래 한 것 + 외 N, Planner도 같은 규칙. / (2026-12-07) 1번 항목(프로젝트 이름 칸)은 길이 조절이 가능하게 — 우측으로 더 길게 넘겨서 봐야 할 수도. 2번 항목(연결선)은 너무 90도로 떨어짐 — 작은 r이라도 넣고, r만큼 몇 픽셀 우측으로 간격이 있어도 좋으니 더 자연스럽고 예쁘게. / (2026-12-07) Gantt 단위를 30분 단위도 만들어주세요 / (2026-12-07) Projects Gantt에 등급별로 팀원 Gantt도 볼 수 있게. (결정) 등급 규칙 그대로(Daily Log 팀 창 · Kanban과 같음), 사람 고르기',
   criteria: [
     'Projects 탭에 Gantt(내 프로젝트와 Mapping 사이), 그 안에 Planner · History 탭, History가 먼저 열림.',
     'History: 세로는 프로젝트(기간 안에서 처음 기록한 순서, Non-Work 제외), 가로는 시간. 기본은 최근 2주 · 일 단위. 이어진 칸은 한 막대, 칸마다 진하기.',
@@ -29,6 +31,7 @@ const report = createReport({
     '단위 30분(2026-12-07) · 1시간 · 2시간 · 4시간 · 일 · 주 · 월로 바꾸면 가로 칸이 그 단위로. 시간 단위는 기록이 있는 시간대만. 30분은 칸 머리에 09 · :30 · 10 …',
     '줄 앞 손잡이를 끌어 프로젝트를 위아래로 옮기고, 새로고침해도 그 순서.',
     '재생: 기간의 처음부터 기록이 있는 칸만 차례로(지나간 칸까지만 보임, 지금 칸과 프로젝트 표시) 가장 최근 기록까지. 일시정지 · 이어서 재생 · 전체 보기, 간격 0.2–2초.',
+    '(2026-12-07) 사람: 등급 규칙대로 팀원 Gantt — L3는 아래 L2 · L1, L2는 아래 L1(등급별로 묶은 목록), L1은 고르는 칸 없음, 관리자는 위쪽 Engineer. 고르면 그 사람의 History(제목에 이름), 나로 돌아오기.',
   ],
 })
 
@@ -418,6 +421,61 @@ const report = createReport({
     how: 'aria-valuenow, 차트 scrollLeft 150 앞뒤로 gantt-name-resize의 x',
     pass: pw === '124' && scrolled === 150 && Math.abs(rx1 - rx0) < 1,
   })
+
+  // ── 7. (2026-12-07) 사람: a teammate's Gantt by the level rules ──
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const GANTT = BASE + `/projects/gantt?date=${DAY}`
+  await page.goto(GANTT)
+  await gantt.waitFor()
+  const adminPicker = await page.getByLabel('Gantt person').count()
+  await page.goto(BASE + `/team/org?date=${DAY}`)
+  await page.getByRole('button', { name: '데모 팀원 만들기' }).click()
+  await page.getByRole('button', { name: '데모 팀원 만들기' }).waitFor({ state: 'detached' })
+  const asRole = async (role) => {
+    await page.goto(BASE + '/settings')
+    await page.getByLabel('Demo role').selectOption(role)
+    await page.waitForTimeout(300)
+    await page.goto(GANTT)
+    await gantt.or(page.getByTestId('gantt-empty')).first().waitFor()
+  }
+  const picker = page.getByLabel('Gantt person')
+  const options = () => picker.evaluate((sel) => [sel.options[0].textContent.trim(), ...[...sel.querySelectorAll('optgroup')].map((g) => `${g.label}: ${[...g.children].map((o) => o.textContent.trim()).join(' ')}`)])
+  await asRole('l2')
+  const asL2 = await options()
+  await asRole('l3')
+  const asL3 = await options()
+  const c7 = report.check({
+    name: '사람: 등급 규칙대로 고르는 목록 — L3는 아래 L2 · L1, L2는 아래 L1, 등급별로 묶음 (관리자는 위쪽 Engineer라 없음)',
+    expected: "관리자: 없음 · L2: '나 · …' | L1: 강민호 서지아 윤도현 · L3: '나 · …' | L2: 오하린 | L1: 강민호 서지아 윤도현",
+    actual: `관리자: ${adminPicker ? '있음' : '없음'} · L2: ${asL2.join(' | ')} · L3: ${asL3.join(' | ')}`,
+    how: 'Settings Demo role → /projects/gantt, Gantt person 선택 칸의 첫 option · optgroup',
+    pass: adminPicker === 0 && asL2[0].startsWith('나 · ') && asL2.slice(1).join('|') === 'L1: 강민호 서지아 윤도현' && asL3[0].startsWith('나 · ') && asL3.slice(1).join('|') === 'L2: 오하린|L1: 강민호 서지아 윤도현',
+  })
+  await report.shot(page, { caption: 'Gantt History: 사람 — 등급별(L2 · L1)로 묶은 팀원 목록 (L3로 볼 때)', marks: [{ target: picker, n: c7, label: '사람' }] })
+
+  const pickName = async (name) => {
+    const value = await picker.evaluate((sel, n) => [...sel.options].find((o) => o.textContent.trim() === n || o.textContent.trim().startsWith(n)).value, name)
+    await picker.selectOption(value)
+    await page.getByTestId('gantt-row').first().waitFor()
+    await page.waitForTimeout(200)
+  }
+  await pickName('윤도현')
+  const title = async () => (await page.locator('section', { has: gantt }).getByRole('heading').first().innerText()).trim()
+  const theirs = { title: await title(), rows: (await rows()).map((r) => `${tag(r.key)} ${r.hours}`).join(' / '), who: new URL(page.url()).searchParams.get('who') }
+  await pickName('나 · ')
+  const mine = { title: await title(), who: new URL(page.url()).searchParams.get('who'), rows: (await rows()).length }
+  await asRole('l1')
+  const asL1 = await picker.count()
+  const c8 = report.check({
+    name: '팀원을 고르면 그 사람의 History, 나를 고르면 다시 내 것 · L1은 고르는 칸 없음',
+    expected: "윤도현: 제목 'History — 윤도현', 일반 4h / 회의 1h(데모 팀원 기록 12/04), 주소 who 있음 → 나: 제목 'History', who 없음, 내 줄 4개 · L1: 고르는 칸 없음",
+    actual: `윤도현: 제목 '${theirs.title}', ${theirs.rows}, 주소 who ${theirs.who ? '있음' : '없음'} → 나: 제목 '${mine.title}', who ${mine.who ? '있음' : '없음'}, 내 줄 ${mine.rows}개 · L1: 고르는 칸 ${asL1 ? '있음' : '없음'}`,
+    how: 'Gantt person 선택 → 카드 제목, gantt-row 이름 · 시간, URL who; Demo role l1 → Gantt person 수',
+    pass: theirs.title === 'History — 윤도현' && theirs.rows === '일반 4h / 회의 1h' && !!theirs.who && mine.title === 'History' && !mine.who && mine.rows === 4 && asL1 === 0,
+  })
+  await page.goto(BASE + '/settings')
+  await page.getByLabel('Demo role').selectOption('admin')
+  await page.waitForTimeout(300)
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건${errors.length ? ': ' + errors.join(' | ') : ''}`, how: 'pageerror 수 === 0', pass: errors.length === 0 })
   report.save()

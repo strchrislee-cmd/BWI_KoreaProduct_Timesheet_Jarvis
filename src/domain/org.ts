@@ -89,6 +89,15 @@ export function visibleIds(me: OrgPerson, profiles: OrgPerson[], requests: Acces
   return ids
 }
 
+/**
+ * Gantt → History 사람 (2026-12-07): the people besides me whose time I may read (`visible`), by level — L3, L2, L1,
+ * in Org Chart order. Empty when I may read only my own.
+ */
+export function peopleByLevel<P extends OrgPerson>(profiles: P[], visible: Set<string>, meId: string): { role: Role; people: P[] }[] {
+  const people = orgRows(profiles).map((r) => r.person).filter((p) => p.id !== meId && visible.has(p.id))
+  return (['l3', 'l2', 'l1'] as const).map((role) => ({ role, people: people.filter((p) => p.role === role) })).filter((g) => g.people.length > 0)
+}
+
 /** Who may send correction proposals to whom (0014 → can_propose): admins to anyone, otherwise to someone of a lower level below you. */
 export function canPropose(author: OrgPerson, owner: OrgPerson, profiles: OrgPerson[]): boolean {
   if (author.id === owner.id) return false

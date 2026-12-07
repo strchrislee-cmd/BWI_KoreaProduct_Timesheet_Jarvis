@@ -7,6 +7,8 @@ import { useStore, useUser } from '../../data/StoreContext'
 import { GANTT_NAME_WIDTH } from '../../data/preferences'
 import { usePreferences } from '../../data/usePreferences'
 import { GANTT_SCALES, ganttBuckets, ganttLabels, ganttLinks, ganttLoadFrom, ganttRows, ganttRuns, ganttSlots, ganttSteps, isGanttScale, keptGanttOrder, orderGanttRows, type GanttBucket, type GanttLabel, type GanttLink, type GanttScale, type GanttWork } from '../../domain/gantt'
+import { peopleByLevel } from '../../domain/org'
+import { roleLabel } from '../../domain/roles'
 import { addDays } from '../../domain/time'
 import { useAsync } from '../../lib/hooks'
 import { moveItem } from '../../lib/ordering'
@@ -206,9 +208,20 @@ export function GanttChart() {
 function History() {
   const { store } = useStore()
   const user = useUser()
-  const { date: to, engineer, projects, nonwork, workTypes } = useTimesheets()
+  const { date: to, engineer, projects, nonwork, workTypes, profiles, visible } = useTimesheets()
   const { prefs, update, error: prefsError } = usePreferences()
   const [params, setParams] = useSearchParams()
+  // 사람 (2026-12-07): L1–L3 pick someone whose time they may read (the Org Chart's level rules, as the Team window);
+  // admins keep the Engineer picker above
+  const groups = useMemo(() => (user.role === 'admin' ? [] : peopleByLevel(profiles, visible, user.id)), [profiles, visible, user.id, user.role])
+  const who = params.get('who')
+  const person = (who && groups.flatMap((g) => g.people).find((p) => p.id === who)) || engineer
+  const setWho = (id: string) => {
+    const q = new URLSearchParams(params)
+    if (id === user.id) q.delete('who')
+    else q.set('who', id)
+    setParams(q, { replace: true })
+  }
   const scale: GanttScale = isGanttScale(params.get('scale')) ? (params.get('scale') as GanttScale) : 'day'
   const from = /^\d{4}-\d\d-\d\d$/.test(params.get('from') ?? '') ? params.get('from')! : addDays(to, -(DEFAULT_DAYS - 1))
   const set = (key: string, value: string) => {
@@ -241,7 +254,7 @@ function History() {
   }
 
   const loadFrom = ganttLoadFrom(scale, from)
-  const q = useAsync(() => (from > to ? Promise.resolve([]) : store.listSlots(engineer.id, loadFrom, to)), [store, engineer.id, loadFrom, to])
+  const q = useAsync(() => (from > to ? Promise.resolve([]) : store.listSlots(person.id, loadFrom, to)), [store, person.id, loadFrom, to])
   const nonworkNames = useMemo(() => nonwork.map((n) => n.name), [nonwork])
   const { buckets, rows, steps } = useMemo(() => {
     const work = ganttSlots(q.data ?? [], nonworkNames)
@@ -254,7 +267,7 @@ function History() {
   useEffect(() => {
     setPlaying(false)
     setPos(null)
-  }, [scale, from, to, engineer.id])
+  }, [scale, from, to, person.id])
 
   // one step at a time, over the buckets that have a record, up to the latest one
   useEffect(() => {
@@ -307,9 +320,26 @@ function History() {
   const active = at ? rows.filter((r) => r.cells.has(pos!)) : []
 
   return (
-    <Card title={engineer.id === user.id ? 'History' : `History — ${engineer.name}`}>
-      <p className="mb-3 text-xs text-muted">Daily Log에 기록한 업무를 프로젝트별 막대로 봅니다. 가로는 시간, 세로는 프로젝트입니다(점심 · 휴식 같은 Non-Work는 빼고). 막대에는 시간과 Type · Task, 선은 시간 순서로 다음에 한 프로젝트로 이어집니다. 줄 앞의 손잡이를 끌면 프로젝트 순서가 바뀌고, 그 순서는 저장됩니다.</p>
+    <Card title={person.id === user.id ? 'History' : `History — ${person.name}`}>
+      <p className="mb-3 text-xs text-muted">Daily Log에 기록한 업무를 프로젝트별 막대로 봅니다. 가로는 시간, 세로는 프로젝트입니다(점심 · 휴식 같은 Non-Work는 빼고). 막대에는 시간과 Type · Task, 선은 시간 순서로 다음에 한 프로젝트로 이어집니다. 줄 앞의 손잡이를 끌면 프로젝트 순서가 바뀌고, 그 순서는 저장됩니다.{groups.length > 0 && ' 사람: 조직도에서 내 아래의 낮은 등급 팀원(L3는 L2 · L1, L2는 L1)과 열람을 승인받은 사람의 History도 봅니다.'}</p>
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" data-testid="gantt-controls">
+        {groups.length > 0 && (
+          <label className="flex items-center gap-1">
+            <span className="mr-1 font-semibold">사람</span>
+            <select aria-label="Gantt person" className="field !h-8 !w-auto !py-0 text-sm" value={person.id} onChange={(e) => setWho(e.target.value)}>
+              <option value={user.id}>나 · {user.name}</option>
+              {groups.map((g) => (
+                <optgroup key={g.role} label={roleLabel(g.role)}>
+                  {g.people.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="flex flex-wrap items-center gap-1">
           <span className="mr-1 font-semibold">기간</span>
           <input type="date" aria-label="Gantt start date" className="field !h-8 !w-auto !py-0 text-sm" value={from} max={to} onChange={(e) => e.target.value && set('from', e.target.value)} />
