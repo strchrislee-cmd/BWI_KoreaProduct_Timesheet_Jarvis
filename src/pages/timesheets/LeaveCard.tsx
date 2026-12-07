@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { CHIP_W, COL_REST, ItemCard, NAME_W, col, cx } from '../../components/ui'
+import { confirmThen } from '../../components/confirm'
+import { CHIP_W, COL_REST, ItemCard, NAME_W, TONE, col, cx } from '../../components/ui'
 import { LEAVE_LABEL, leaveLength, leaveRange, leaveWhen } from '../../domain/leave'
 import type { LeaveRequest, LeaveType } from '../../domain/types'
 import { chipBg } from './colors'
@@ -61,14 +62,14 @@ export function LeaveCard({ leave: l, today, person, color, registrar, onDelete,
     >
       {open && (onDelete || onEdit) && (
         <div className="mt-1.5 flex items-center justify-end gap-2 text-xs">
-          <button type="button" className="rounded-control px-2 py-0.5 font-semibold text-muted hover:bg-black/5" onClick={() => setOpen(false)}>
+          <button type="button" className={cx('rounded-control px-2 py-0.5 font-semibold', TONE.neutral)} onClick={() => setOpen(false)}>
             닫기
           </button>
           {onEdit && (
             <button
               type="button"
               aria-label="Edit leave"
-              className="rounded-control bg-sage-light px-2 py-0.5 font-semibold text-primary hover:bg-sage"
+              className={cx('rounded-control px-2 py-0.5 font-semibold', TONE.edit)}
               onClick={() => {
                 setOpen(false)
                 onEdit()
@@ -78,7 +79,12 @@ export function LeaveCard({ leave: l, today, person, color, registrar, onDelete,
             </button>
           )}
           {onDelete && (
-            <button type="button" aria-label="Delete leave" className="rounded-control bg-[#fee2e2] px-2 py-0.5 font-semibold text-[#b91c1c] hover:bg-[#fecaca]" onClick={() => void onDelete()}>
+            <button
+              type="button"
+              aria-label="Delete leave"
+              className={cx('rounded-control px-2 py-0.5 font-semibold', TONE.danger)}
+              onClick={() => confirmThen({ title: `${person} · ${l.note || kind} 일정을 삭제할까요?`, message: leaveRange(l), confirm: '삭제' }, () => onDelete())}
+            >
               삭제
             </button>
           )}

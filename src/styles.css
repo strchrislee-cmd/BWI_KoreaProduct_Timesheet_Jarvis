@@ -1,19 +1,28 @@
 @import "tailwindcss";
+@import "../design/tokens.css";
 
-/* Design tokens — see concept-design/README.md §2 */
+/* Design tokens: the colours live in design/tokens.css (기본 디자인 색, rules in design/README.md).
+   Tailwind names kept from the first concept: sage = the light blue tint, primary-soft = primary's hover. */
 @theme {
-  --color-canvas: #f4f1ea;
-  --color-surface: #ffffff;
-  --color-sage: #dce5da;
-  --color-sage-light: #eaf0e8;
-  --color-primary: #1f4d3a;
-  --color-primary-soft: #2d6a50;
-  --color-accent: #f26b2a;
-  --color-accent-soft: #fde7da;
-  --color-ink: #1a1a1a;
-  --color-muted: #6b6b6b;
-  --color-line: #e6e2d8;
-  --color-now: #e5484d;
+  --color-canvas: var(--te-canvas);
+  --color-surface: var(--te-surface);
+  --color-sage: var(--te-tint);
+  --color-sage-light: var(--te-tint-light);
+  --color-primary: var(--te-primary);
+  --color-primary-soft: var(--te-primary-hover);
+  --color-primary-dark: var(--te-primary-dark);
+  --color-accent: var(--te-accent);
+  --color-accent-soft: var(--te-accent-50);
+  --color-ink: var(--te-ink);
+  --color-muted: var(--te-muted);
+  --color-line: var(--te-line);
+  --color-now: var(--te-now);
+  --color-danger: var(--te-danger-700);
+  --color-danger-strong: var(--te-danger-600);
+  --color-danger-soft: var(--te-danger-50);
+  --color-danger-soft-hover: var(--te-danger-100);
+  --color-success: var(--te-success-700);
+  --color-success-soft: var(--te-success-50);
 
   --color-cat-project: #bfe3f7;
   --color-cat-timelog: #fff5c2;
@@ -78,17 +87,17 @@ body {
     backdrop-filter: blur(18px) saturate(150%);
     border: 1px solid rgba(255, 255, 255, 0.65);
     box-shadow:
-      0 8px 32px rgba(15, 40, 30, 0.1),
+      0 8px 32px rgba(var(--te-shadow-rgb), 0.1),
       inset 0 1px 0 rgba(255, 255, 255, 0.7);
   }
   /* dropdowns, menus, dialogs, the phone sheet and tab bar: solid, so text behind never shows through */
   .glass-strong {
     background: #ffffff;
     border: 1px solid rgba(0, 0, 0, 0.08);
-    box-shadow: 0 16px 48px rgba(15, 40, 30, 0.2);
+    box-shadow: 0 16px 48px rgba(var(--te-shadow-rgb), 0.2);
   }
   .glass-sage {
-    background: var(--glass-sage-bg, rgba(220, 229, 218, 0.62));
+    background: var(--glass-sage-bg, rgba(var(--te-tint-rgb), 0.62));
   }
   .glass-accent {
     background: rgba(242, 107, 42, 0.82);
@@ -97,10 +106,10 @@ body {
     box-shadow: 0 8px 32px rgba(242, 107, 42, 0.25);
   }
   .glass-dark {
-    background: rgba(31, 77, 58, 0.84);
+    background: rgba(var(--te-primary-dark-rgb), 0.84);
     backdrop-filter: blur(18px) saturate(150%);
     border: 1px solid rgba(255, 255, 255, 0.2);
-    box-shadow: 0 8px 32px rgba(31, 77, 58, 0.3);
+    box-shadow: 0 8px 32px rgba(var(--te-primary-dark-rgb), 0.3);
   }
   .text-on-glass {
     text-shadow: 0 1px 12px rgba(255, 255, 255, 0.85);
@@ -115,10 +124,10 @@ body {
       inset 1px 1px 0 rgba(255, 255, 255, 0.9),
       inset -1px -1px 0 rgba(255, 255, 255, 0.3),
       inset 0 0 24px rgba(255, 255, 255, 0.18),
-      0 10px 30px rgba(15, 40, 30, 0.12);
+      0 10px 30px rgba(var(--te-shadow-rgb), 0.12);
   }
   :root[data-ui='liquid'] .glass-sage {
-    background: var(--glass-sage-bg, linear-gradient(135deg, rgba(220, 229, 218, 0.55), rgba(220, 229, 218, 0.2) 45%, rgba(220, 229, 218, 0.35)));
+    background: var(--glass-sage-bg, linear-gradient(135deg, rgba(var(--te-tint-rgb), 0.55), rgba(var(--te-tint-rgb), 0.2) 45%, rgba(var(--te-tint-rgb), 0.35)));
   }
   :root[data-ui='liquid'] .glass-accent {
     background: linear-gradient(135deg, rgba(242, 107, 42, 0.8), rgba(242, 107, 42, 0.6));
@@ -128,11 +137,11 @@ body {
       0 10px 30px rgba(242, 107, 42, 0.25);
   }
   :root[data-ui='liquid'] .glass-dark {
-    background: linear-gradient(135deg, rgba(31, 77, 58, 0.8), rgba(31, 77, 58, 0.62));
+    background: linear-gradient(135deg, rgba(var(--te-primary-dark-rgb), 0.8), rgba(var(--te-primary-dark-rgb), 0.62));
     backdrop-filter: blur(2px) saturate(180%);
     box-shadow:
       inset 1px 1px 0 rgba(255, 255, 255, 0.35),
-      0 10px 30px rgba(31, 77, 58, 0.3);
+      0 10px 30px rgba(var(--te-primary-dark-rgb), 0.3);
   }
   :root[data-ui='liquid'][data-refraction='on'] .glass,
   :root[data-ui='liquid'][data-refraction='on'] .glass-accent,
@@ -217,7 +226,7 @@ body {
   transform-origin: 50% 50%;
 }
 .te-dot-grid {
-  background-image: radial-gradient(circle, rgba(31, 77, 58, 0.35) 1.3px, transparent 1.8px);
+  background-image: radial-gradient(circle, rgba(var(--te-primary-rgb), 0.35) 1.3px, transparent 1.8px);
   background-size: 24px 24px;
   background-position: -12px -12px;
 }
@@ -424,6 +433,10 @@ body[data-layout-editing] .te-dock-root {
   padding-left: 1.4em;
   margin: 0 0 0.5em;
 }
+/* a list item's own paragraph: no gap between items (2026-12-07, lists from the toolbar) */
+.te-prose li > p {
+  margin: 0;
+}
 .te-prose blockquote {
   border-left: 3px solid rgba(0, 0, 0, 0.15);
   padding-left: 0.8em;
@@ -460,7 +473,7 @@ body[data-layout-editing] .te-dock-root {
   width: 100%;
 }
 .te-fig-selected img {
-  outline: 3px solid rgba(31, 77, 58, 0.4);
+  outline: 3px solid rgba(var(--te-primary-rgb), 0.4);
 }
 .te-fig-handle {
   position: absolute;
@@ -468,7 +481,7 @@ body[data-layout-editing] .te-dock-root {
   width: 14px;
   height: 14px;
   padding: 0;
-  border: 2px solid #1f4d3a;
+  border: 2px solid var(--color-primary);
   border-radius: 4px;
   background: #fff;
   touch-action: none;
@@ -519,7 +532,7 @@ body[data-layout-editing] .te-dock-root {
   outline: none;
 }
 .te-fig-cap input:focus {
-  border-bottom-color: #1f4d3a;
+  border-bottom-color: var(--color-primary);
 }
 .te-prose hr {
   border: 0;

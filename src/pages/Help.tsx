@@ -27,7 +27,7 @@ export function Help() {
     <Card>
       {/* stays at the top while scrolling */}
       <div className="sticky top-3 z-10 -mb-9 flex justify-end">
-        <Button variant="outline" className="shadow-sm" onClick={close} aria-label="Close help">
+        <Button variant="neutral" className="bg-surface shadow-sm" onClick={close} aria-label="Close help">
           <X size={16} /> 닫기
         </Button>
       </div>

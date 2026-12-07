@@ -122,7 +122,7 @@ export function ReminderToast({ date, slot, onClose }: { date: string; slot: num
           <Button type="submit" className="flex-1" disabled={busy || !data.data || !(category || mid || task.trim() || details.trim())}>
             저장
           </Button>
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="neutral" onClick={onClose}>
             나중에
           </Button>
         </div>

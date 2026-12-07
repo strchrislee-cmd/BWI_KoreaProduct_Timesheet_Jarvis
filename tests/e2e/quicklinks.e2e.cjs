@@ -4,6 +4,7 @@
 // REPORT=1 writes docs/test-reports/<date>-quicklinks/.
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
+const { autoConfirm } = require('./confirm.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
 const STORE = 'timecrumbs-demo-v1'
 
@@ -29,6 +30,7 @@ const report = createReport({
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('dialog', (d) => void d.accept())
+  await autoConfirm(page)
   const state = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORE)
   const edit = (fn) => page.evaluate(([key, f]) => {
     const s = JSON.parse(localStorage.getItem(key))

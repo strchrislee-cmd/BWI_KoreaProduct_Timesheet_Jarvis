@@ -3,6 +3,7 @@
 // only on what you can delete / person · kind chips · dates · length). Home 휴가 uses the same card.
 // Demo mode, made-up names. REPORT=1 writes docs/test-reports/<date>-calendar/.
 const { chromium } = require('playwright')
+const { autoConfirm } = require('./confirm.cjs')
 const { createReport } = require('./report.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
 const DAY = '2026-12-02'
@@ -27,6 +28,7 @@ const report = createReport({
   const browser = await chromium.launch()
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
   const page = await ctx.newPage()
+  await autoConfirm(page)
   report.env(`Chromium ${browser.version()}`, `1440×900, 가짜 시계(${DAY} 수 10:40), 데모 모드(나는 L2) + 데모 팀원(가상 이름)`)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))

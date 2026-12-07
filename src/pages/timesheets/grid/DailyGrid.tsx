@@ -702,7 +702,7 @@ export function DailyGrid({
                     className={cx(
                       'relative flex items-center border-l border-dashed border-black/10 px-2.5 py-1',
                       !size.wrap && 'overflow-hidden',
-                      selected && 'shadow-[inset_0_0_0_9999px_rgba(31,77,58,0.12)]',
+                      selected && 'shadow-[inset_0_0_0_9999px_rgba(var(--te-primary-rgb),0.12)]',
                       active && 'outline outline-2 -outline-offset-2 outline-primary',
                     )}
                     style={rowStyle}
@@ -718,7 +718,7 @@ export function DailyGrid({
                         // the now line runs behind the text: the text gets the row's colour under it (the
                         // selection tint when selected), and the last column keeps clear of the time label
                         isNow && 'rounded-[3px] [box-decoration-break:clone]',
-                        isNow && (selected ? 'bg-[color-mix(in_srgb,rgb(31,77,58)_12%,white)]' : 'bg-white'),
+                        isNow && (selected ? 'bg-[color-mix(in_srgb,var(--te-primary)_12%,white)]' : 'bg-white'),
                         isNow && c === COLS.length - 1 && 'mr-10',
                       )}
                       title={size.wrap ? undefined : cellText(s, col, ctx.byId, ctx.workTypeById) || undefined}
@@ -900,8 +900,8 @@ export function DailyGrid({
                         'group flex cursor-pointer items-center gap-1.5 rounded-chip px-1.5 py-1',
                         k === hi ? 'bg-black/[0.07]' : 'hover:bg-black/[0.04]',
                         dragging && 'opacity-40',
-                        dropLine === 'before' && 'shadow-[inset_0_2px_0_#1f4d3a]',
-                        dropLine === 'after' && 'shadow-[inset_0_-2px_0_#1f4d3a]',
+                        dropLine === 'before' && 'shadow-[inset_0_2px_0_var(--te-primary)]',
+                        dropLine === 'after' && 'shadow-[inset_0_-2px_0_var(--te-primary)]',
                       )}
                       onMouseDown={(e) => {
                         e.preventDefault()

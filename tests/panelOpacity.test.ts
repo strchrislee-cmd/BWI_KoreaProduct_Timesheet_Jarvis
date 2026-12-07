@@ -21,7 +21,7 @@ describe('panel opacity', () => {
   it('blur panels use the slider value as their alpha', () => {
     expect(panelBackgrounds('blur', 58).glass).toBe('rgba(255, 255, 255, 0.58)')
     expect(panelBackgrounds('blur', 90).glass).toBe('rgba(255, 255, 255, 0.9)')
-    expect(panelBackgrounds('blur', 58).sage).toBe('rgba(220, 229, 218, 0.62)')
+    expect(panelBackgrounds('blur', 58).sage).toBe('rgba(var(--te-tint-rgb), 0.62)')
   })
 
   it('liquid panels keep their sheen and become solid at 100%', () => {

@@ -62,11 +62,11 @@ export function ApplyItemsDialog({
         )}
         <div className="flex flex-wrap justify-end gap-2 pt-1">
           {onDecline && (
-            <Button variant="ghost" className="text-red-700" disabled={busy} onClick={() => void run(() => onDecline(note.trim()))}>
+            <Button variant="danger" disabled={busy} onClick={() => void run(() => onDecline(note.trim()))}>
               거절
             </Button>
           )}
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="neutral" onClick={onClose}>
             닫기
           </Button>
           {items.length > 0 && (
@@ -226,7 +226,7 @@ export function ProposalEditor({
           </>
         )}
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="neutral" onClick={onClose}>
             닫기
           </Button>
           <Button disabled={!items.length || !!busy} onClick={() => void send()}>

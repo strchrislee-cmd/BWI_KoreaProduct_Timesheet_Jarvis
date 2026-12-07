@@ -3,7 +3,7 @@
 import { ChevronRight, Minus, Plus, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { cx } from '../../../components/ui'
+import { TONE, cx } from '../../../components/ui'
 import { isSelectable, projectNumbers } from '../../../domain/projects'
 import { SLOTS_PER_DAY, slotToTime } from '../../../domain/time'
 import { selectableWorkTypes } from '../../../domain/workTypes'
@@ -303,7 +303,7 @@ function SlotSheet({
         </div>
 
         <div className="grid grid-cols-[auto_1fr_1fr] gap-2">
-          <button className="rounded-control bg-black/5 px-3 py-3 text-sm font-semibold text-[#9a3a0e]" onClick={() => onSave(changesFor({ category: '', mid: '', task: '', details: '' }), null)}>
+          <button className={cx('rounded-control px-3 py-3 text-sm font-semibold', TONE.danger)} onClick={() => onSave(changesFor({ category: '', mid: '', task: '', details: '' }), null)}>
             지우기
           </button>
           <button className="rounded-control border border-primary bg-white/80 px-3 py-3 text-sm font-semibold text-primary" onClick={() => onSave(changesFor(draft), null)}>

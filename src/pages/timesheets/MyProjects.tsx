@@ -377,11 +377,12 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
               ))}
             </ul>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" onClick={() => setRemoving(null)}>
+              <Button type="button" variant="neutral" onClick={() => setRemoving(null)}>
                 취소
               </Button>
               <Button
                 type="button"
+                variant="dangerStrong"
                 onClick={() => {
                   const list = removing.map((c) => c.g)
                   setRemoving(null)
@@ -436,7 +437,7 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
             {moving.length ? `${moving.length}장 ${KANBAN_LABEL[target]}(으)로 옮기기` : '옮기기'}
           </Button>
           {chosenNoRecord.length > 0 && (
-            <Button type="button" variant="outline" className="!px-2.5 !py-1" disabled={busy} onClick={() => setRemoving(chosenNoRecord)}>
+            <Button type="button" variant="danger" className="!px-2.5 !py-1" disabled={busy} onClick={() => setRemoving(chosenNoRecord)}>
               기록 없는 카드 {chosenNoRecord.length}장 지우기
             </Button>
           )}

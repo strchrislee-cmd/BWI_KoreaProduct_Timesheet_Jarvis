@@ -223,7 +223,7 @@ export function OrgChart() {
                           {g.label}
                         </Button>
                       ))}
-                      <Button variant="ghost" className="ml-auto !px-2 !py-0.5 text-xs" onClick={() => void run(() => store.decideAccessRequest(r.id, false))}>
+                      <Button variant="danger" size="sm" className="ml-auto" onClick={() => void run(() => store.decideAccessRequest(r.id, false))}>
                         거절
                       </Button>
                     </div>

@@ -263,7 +263,7 @@ export function LeavePage() {
                 {editing ? (
                   <div className="grid grid-cols-[1fr_auto] gap-2">
                     <Button onClick={() => void submit()}>수정 저장</Button>
-                    <Button variant="ghost" onClick={fold}>
+                    <Button variant="neutral" onClick={fold}>
                       취소
                     </Button>
                   </div>

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Button, ErrorNote, ItemCard, Modal, cx } from '../../components/ui'
+import { askConfirm, confirmThen } from '../../components/confirm'
+import { Button, ErrorNote, ItemCard, Modal, TONE, cx } from '../../components/ui'
 import { useStore } from '../../data/StoreContext'
 import { mergeSlots, mergesInto, type CardMerge } from '../../domain/cardMerges'
 import { KANBAN_LABEL, KANBAN_STATUSES, cardHistory, cardKey, isRepeat, pastTaskNames, showsRepeatMark, type KanbanCard, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
@@ -17,8 +18,16 @@ export const MOVE_ORDER: KanbanStatus[] = [...KANBAN_STATUSES.filter((s) => s !=
  * cards, moving it, deleting it, (2026-11-29) changing a Task's name and (2026-12-04) its Project · Type.
  * Used by Daily Kanban, the Home 업무 기록 widget, 내 프로젝트 and the project page.
  */
-/** what 카드 삭제 does (0030), asked before deleting */
-export const DELETE_NOTE = '이 카드를 삭제할까요?\nDaily Kanban · Home 업무 기록 · 내 프로젝트에서 빠지고, 프로젝트 페이지 카드 이력에는 ‘삭제됨’으로 남습니다(되돌리기 가능). Daily Log 기록은 그대로입니다.'
+/** 카드 삭제 (0030) asks first, in the app's confirm (2026-12-07): what it does, then a red 카드 삭제 */
+export const confirmCardDelete = (action: () => unknown) =>
+  confirmThen(
+    {
+      title: '이 카드를 삭제할까요?',
+      message: 'Daily Kanban · Home 업무 기록 · 내 프로젝트에서 빠지고, 프로젝트 페이지 카드 이력에는 ‘삭제됨’으로 남습니다(되돌리기 가능). Daily Log 기록은 그대로입니다.',
+      confirm: '카드 삭제',
+    },
+    action,
+  )
 
 export function CardDetail({
   card,
@@ -93,7 +102,7 @@ export function CardDetail({
   const when = (iso: string) => `${new Date(iso).toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })} ${new Date(iso).toTimeString().slice(0, 5)}`
   const deleted = !!card.deleted_at
   /** 카드 삭제 (0030) asks first: the card leaves your screens, the project page keeps it */
-  const askDelete = () => confirm(DELETE_NOTE) && onDelete()
+  const askDelete = () => confirmCardDelete(() => onDelete())
   async function run(f: () => Promise<void>) {
     try {
       setMergeError(null)
@@ -173,7 +182,13 @@ export function CardDetail({
     setPicking(null)
     if (projectId === card.group_project_id && typeId === (card.work_type_id ?? null)) return
     const tasks = taskIds.length || card.memberIds.length
-    if (!confirm(`이 카드(Task ${tasks}개)와 지난 Daily Log 기록을 “${label}${typeId ? ` · ${typeName(typeId) || 'Type'}` : ''}”(으)로 옮길까요?\n같은 Project · Type에 같은 Task 이름이 있으면 하나로 합쳐집니다.`)) return
+    const ok = await askConfirm({
+      title: `“${label}${typeId ? ` · ${typeName(typeId) || 'Type'}` : ''}”(으)로 옮길까요?`,
+      message: `이 카드(Task ${tasks}개)와 지난 Daily Log 기록을 옮깁니다. 같은 Project · Type에 같은 Task 이름이 있으면 하나로 합쳐집니다.`,
+      confirm: '옮기기',
+      tone: 'primary',
+    })
+    if (!ok) return
     try {
       await onRetag!(projectId, label, typeId)
       setRetagError(null)
@@ -367,7 +382,7 @@ export function CardDetail({
             {!mergeOpen ? (
               <button
                 type="button"
-                className="rounded-chip bg-white/80 px-2 py-1 text-xs font-semibold shadow-sm hover:bg-white disabled:opacity-50"
+                className={cx('rounded-chip px-2 py-1 text-xs font-semibold disabled:opacity-50', TONE.edit)}
                 disabled={!mergeTargets.length}
                 title={mergeTargets.length ? '같은 프로젝트의 다른 카드와 한 장으로' : '같은 프로젝트의 다른 Type 카드가 없습니다'}
                 onClick={() => setMergeOpen(true)}
@@ -413,8 +428,8 @@ export function CardDetail({
                     합치기
                   </Button>
                   <Button
-                    variant="outline"
-                    className="!px-2.5 !py-1 text-xs"
+                    variant="neutral"
+                    size="sm"
                     onClick={() => {
                       setMergeOpen(false)
                       setMergeTo(null)
@@ -434,7 +449,7 @@ export function CardDetail({
             <span className="font-semibold">삭제한 카드</span>
             <span className="text-muted">{when(card.deleted_at!)} · 보드 · Home 업무 기록 · 내 프로젝트에는 보이지 않습니다</span>
             {onRestore && (
-              <Button variant="outline" className="ml-auto !px-2.5 !py-1 text-xs" onClick={onRestore}>
+              <Button variant="edit" size="sm" className="ml-auto" onClick={onRestore}>
                 되돌리기
               </Button>
             )}
@@ -442,7 +457,7 @@ export function CardDetail({
         )}
         {!deleted && canDelete && !canMove && (
           <div className="flex justify-end border-t border-black/10 pt-3">
-            <button type="button" className="rounded-chip px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50" onClick={askDelete}>
+            <button type="button" className={cx('rounded-chip px-2 py-1 text-xs font-semibold', TONE.danger)} onClick={askDelete}>
               카드 삭제
             </button>
           </div>
@@ -455,7 +470,7 @@ export function CardDetail({
                 → {KANBAN_LABEL[s]}
               </button>
             ))}
-            <button type="button" role="menuitem" className="ml-auto rounded-chip px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50" onClick={askDelete}>
+            <button type="button" role="menuitem" className={cx('ml-auto rounded-chip px-2 py-1 text-xs font-semibold', TONE.danger)} onClick={askDelete}>
               카드 삭제
             </button>
           </div>
@@ -498,7 +513,7 @@ export function MoveNoteDialog({ title, project, from, to, onConfirm, onCancel }
         />
         <p className="text-xs text-muted">아니오: 이유 없이 시간과 이동 전 → 후만 남깁니다.</p>
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onCancel}>
+          <Button type="button" variant="neutral" onClick={onCancel}>
             취소
           </Button>
           <Button type="button" variant="outline" onClick={() => onConfirm('')}>

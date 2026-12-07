@@ -144,11 +144,11 @@ export function DoingLogToast({ date, slot, onClose }: { date: string; slot: num
           <input aria-label="Task" className="field" placeholder="업무 (Task)" value={task} onChange={(e) => setTask(e.target.value)} />
           <div className="flex justify-end gap-2 pt-1">
             {doing && (
-              <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
+              <Button type="button" variant="neutral" onClick={() => setEditing(false)}>
                 돌아가기
               </Button>
             )}
-            <Button type="button" variant="ghost" onClick={onClose}>
+            <Button type="button" variant="neutral" onClick={onClose}>
               건너뛰기
             </Button>
             <Button type="submit" className={cx(busy && 'opacity-60')} disabled={busy || !(category || mid || task.trim())}>
@@ -164,10 +164,10 @@ export function DoingLogToast({ date, slot, onClose }: { date: string; slot: num
             {detail(doing) && <div className="text-xs text-muted">{detail(doing)}</div>}
           </div>
           <div className="mt-3 flex justify-end gap-2">
-            <Button variant="ghost" onClick={onClose}>
+            <Button variant="neutral" onClick={onClose}>
               건너뛰기
             </Button>
-            <Button variant="outline" disabled={busy} onClick={edit}>
+            <Button variant="edit" disabled={busy} onClick={edit}>
               수정
             </Button>
             <Button className={cx(busy && 'opacity-60')} disabled={busy} onClick={() => void recordDoing(doing)}>

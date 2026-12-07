@@ -6,6 +6,7 @@
 // leave after the day. Demo mode, made-up names. REPORT=1 writes docs/test-reports/<date>-timelog-requests/ (see report.cjs).
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
+const { autoConfirm } = require('./confirm.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
 const DAY = '2026-12-04'
 const STORE = 'timecrumbs-demo-v1'
@@ -35,6 +36,7 @@ const report = createReport({
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('dialog', (d) => d.accept())
+  await autoConfirm(page)
   const state = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORE)
   const patch = (fn, arg) =>
     page.evaluate(

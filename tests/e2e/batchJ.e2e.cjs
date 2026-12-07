@@ -1,5 +1,6 @@
 // 11-23 (7): invitations — re-send, revoke, delete, invite again (demo store).
 const { chromium } = require('playwright')
+const { autoConfirm } = require('./confirm.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
 let step = 0
 const ok = (m) => console.log(`  ✓ ${++step}. ${m}`)
@@ -7,6 +8,7 @@ const expect = (c, m) => { if (!c) throw new Error('FAILED: ' + m); ok(m) }
 ;(async () => {
   const browser = await chromium.launch()
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  await autoConfirm(page)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(BASE + '/admin')

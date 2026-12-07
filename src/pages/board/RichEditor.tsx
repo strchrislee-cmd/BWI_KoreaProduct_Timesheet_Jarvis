@@ -2,12 +2,12 @@ import { EditorContent, ReactNodeViewRenderer, getMarkRange, useEditor, useEdito
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
 import TextAlign from '@tiptap/extension-text-align'
-import { Color, FontSize, TextStyle } from '@tiptap/extension-text-style'
-import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, Link2 } from 'lucide-react'
+import { BackgroundColor, Color, FontSize, TextStyle } from '@tiptap/extension-text-style'
+import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, Link2, List, ListOrdered } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { cx } from '../../components/ui'
 import { useStore } from '../../data/StoreContext'
-import { FONT_SIZES, TEXT_COLORS, imagePaths, safeHref, sanitizeDoc, withImageUrls, type DocNode } from '../../domain/board'
+import { BACKGROUND_COLORS, FONT_SIZES, TEXT_COLORS, imagePaths, safeHref, sanitizeDoc, withImageUrls, type DocNode } from '../../domain/board'
 import { useAsync } from '../../lib/hooks'
 import { shrinkImage } from '../../lib/imageShrink'
 import { BoardImageView } from './BoardImageView'
@@ -64,6 +64,7 @@ export const boardExtensions = [
   }),
   TextStyle,
   Color,
+  BackgroundColor,
   FontSize,
   TextAlign.configure({ types: ['heading', 'paragraph'], alignments: ['left', 'center', 'right'] }),
   BoardImage.configure({ inline: false, allowBase64: false }),
@@ -149,11 +150,14 @@ export function RichEditor({ initial, onReady }: { initial: DocNode; onReady: (e
         ? {
             bold: e.isActive('bold'),
             italic: e.isActive('italic'),
+            bulletList: e.isActive('bulletList'),
+            orderedList: e.isActive('orderedList'),
             link: e.isActive('link'),
             image: e.isActive('image'),
             align: (e.isActive('image') ? ((e.getAttributes('image').align as string | null) ?? 'left') : e.isActive({ textAlign: 'center' }) ? 'center' : e.isActive({ textAlign: 'right' }) ? 'right' : 'left') as Align,
             size: (e.getAttributes('textStyle').fontSize as string | undefined) ?? '',
             color: (e.getAttributes('textStyle').color as string | undefined) ?? '',
+            background: (e.getAttributes('textStyle').backgroundColor as string | undefined) ?? '',
           }
         : null,
   })
@@ -218,6 +222,13 @@ export function RichEditor({ initial, onReady }: { initial: DocNode; onReady: (e
           <Italic size={16} />
         </button>
         <span className="mx-1 h-5 w-px bg-black/10" aria-hidden />
+        <button type="button" onMouseDown={keepFocus} aria-label="글머리 기호 목록" aria-pressed={!!state?.bulletList} title="글머리 기호 목록 (• 목록)" className={btn(!!state?.bulletList)} onClick={() => editor?.chain().focus().toggleBulletList().run()}>
+          <List size={16} />
+        </button>
+        <button type="button" onMouseDown={keepFocus} aria-label="번호 목록" aria-pressed={!!state?.orderedList} title="번호 목록 (1. 2. 3.)" className={btn(!!state?.orderedList)} onClick={() => editor?.chain().focus().toggleOrderedList().run()}>
+          <ListOrdered size={16} />
+        </button>
+        <span className="mx-1 h-5 w-px bg-black/10" aria-hidden />
         <div role="group" aria-label="글자 색" className="flex items-center gap-0.5">
           <button type="button" onMouseDown={keepFocus} aria-label="기본 색" title="기본 색" className={cx(btn(false), 'text-xs', !state?.color && 'ring-1 ring-black/30')} onClick={() => editor?.chain().focus().unsetColor().run()}>
             A
@@ -233,6 +244,33 @@ export function RichEditor({ initial, onReady }: { initial: DocNode; onReady: (e
               style={{ backgroundColor: c.value }}
               onClick={() => editor?.chain().focus().setColor(c.value).run()}
             />
+          ))}
+        </div>
+        <span className="mx-1 h-5 w-px bg-black/10" aria-hidden />
+        <div role="group" aria-label="글자 배경색" className="flex items-center gap-0.5">
+          <button
+            type="button"
+            onMouseDown={keepFocus}
+            aria-label="배경색 없음"
+            title="배경색 없음"
+            className={cx(btn(false), 'text-[11px]', !state?.background && 'ring-1 ring-black/30')}
+            onClick={() => editor?.chain().focus().unsetBackgroundColor().run()}
+          >
+            배경
+          </button>
+          {BACKGROUND_COLORS.map((c) => (
+            <button
+              key={c.value}
+              type="button"
+              onMouseDown={keepFocus}
+              aria-label={`글자 배경색 ${c.label}`}
+              title={`배경 ${c.label}`}
+              className={cx('flex h-6 w-6 items-center justify-center rounded-[5px] border border-black/10 text-[11px] font-bold', state?.background?.toLowerCase() === c.value.toLowerCase() && 'ring-2 ring-offset-1 ring-black/40')}
+              style={{ backgroundColor: c.value }}
+              onClick={() => editor?.chain().focus().setBackgroundColor(c.value).run()}
+            >
+              A
+            </button>
           ))}
         </div>
         <span className="mx-1 h-5 w-px bg-black/10" aria-hidden />
@@ -293,9 +331,21 @@ export function RichEditor({ initial, onReady }: { initial: DocNode; onReady: (e
         </p>
       )}
       <EditorContent editor={editor} />
+      {/* how Enter works, where it is seen while writing (2026-12-07) */}
+      <p data-testid="editor-keys" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-black/10 px-3 py-1.5 text-[11px] text-muted">
+        <span>
+          <kbd className={kbd}>Enter</kbd> 새 문단
+        </span>
+        <span>
+          <kbd className={kbd}>Shift</kbd> + <kbd className={kbd}>Enter</kbd> 같은 문단에서 줄 바꾸기
+        </span>
+        <span>목록에서 빈 줄 <kbd className={kbd}>Enter</kbd> 목록 끝내기</span>
+      </p>
     </div>
   )
 }
+
+const kbd = 'rounded-[4px] border border-black/15 bg-black/[0.03] px-1 font-mono text-[10px] text-ink'
 
 /** a post's body as written (read-only), with its pictures */
 export function RichView({ doc }: { doc: unknown }) {

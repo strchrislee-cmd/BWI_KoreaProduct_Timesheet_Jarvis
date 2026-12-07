@@ -4,6 +4,7 @@
 // 내 프로젝트 link. Demo mode, made-up tasks. REPORT=1 writes docs/test-reports/<date>-card-delete/.
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
+const { autoConfirm } = require('./confirm.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
 const DAY = '2026-11-27'
 const PREV = '2026-11-26'
@@ -34,7 +35,7 @@ const report = createReport({
   const errors = []
   const dialogs = []
   page.on('pageerror', (e) => errors.push(e.message))
-  page.on('dialog', (d) => (dialogs.push(d.message()), d.accept()))
+  await autoConfirm(page, { log: dialogs })
   const state = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORE)
   const junkOf = async () => (await state()).kanbanCards.filter((c) => c.user_id === 'demo-admin' && c.description === JUNK)
   const press = async (locator) => {
@@ -104,7 +105,7 @@ const report = createReport({
     name: '카드 삭제(확인 창) → Home 업무 기록 · Daily Kanban · 내 프로젝트에서 빠지고, 저장소에는 삭제 시각과 함께 남음',
     expected: "확인 창에 '프로젝트 페이지 카드 이력에는 삭제됨으로 남습니다', 업무 기록 0줄, 보드 0장, 내 프로젝트 0장, 카드 1개(deleted_at 있음)",
     actual: `확인 창 "${(dialogs.at(-1) ?? '').replace(/\s+/g, ' ').slice(0, 70)}…", 업무 기록 ${rowsAfter}줄, 보드 ${onBoard}장, 내 프로젝트 ${inMine}장, 카드 ${junk1.length}개(deleted_at ${junk1[0]?.deleted_at ? '있음' : '없음'})`,
-    how: '카드 삭제 → dialog 수락, work-record · kanban-card · my-card 수, localStorage kanbanCards',
+    how: '카드 삭제 → 앱 안 확인 창 카드 삭제, work-record · kanban-card · my-card 수, localStorage kanbanCards',
     pass: /삭제됨/.test(dialogs.at(-1) ?? '') && rowsAfter === 0 && onBoard === 0 && inMine === 0 && junk1.length === 1 && !!junk1[0].deleted_at,
   })
 

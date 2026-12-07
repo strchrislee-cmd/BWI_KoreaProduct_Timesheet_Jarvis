@@ -1,7 +1,8 @@
 import { ArrowDown, ArrowUp, Lock, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { ColorMenu } from '../../components/ColorMenu'
-import { Button, Card, ErrorNote, cx } from '../../components/ui'
+import { askConfirm } from '../../components/confirm'
+import { Button, Card, ErrorNote, TONE, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import type { WorkType } from '../../domain/types'
 import { WORK_TYPE_GRAY, sortWorkTypes, typeColorKey, withPersonalColors } from '../../domain/workTypes'
@@ -68,11 +69,13 @@ export function WorkTypesCard() {
     void run(() => store.reorderWorkTypes(ids.map((id, i) => ({ id, sort_order: i + 1 })).filter((u) => workTypes.find((x) => x.id === u.id)?.sort_order !== u.sort_order)))
   }
 
-  const remove = (w: WorkType) =>
-    run(async () => {
+  const remove = async (w: WorkType) => {
+    if (!(await askConfirm({ title: `Type ‘${w.name}’을(를) 삭제할까요?`, message: '이미 쓰인 기록이 있으면 숨기고(되돌리기 가능), 없으면 지웁니다.', confirm: '삭제' }))) return
+    await run(async () => {
       const result = await store.removeWorkType(w.id)
       return result === 'hidden' ? `${w.name}: 이미 쓰인 기록이 있어 숨겼습니다(기존 기록은 그대로, 숨긴 항목 보기 → 되돌리기).` : `${w.name}: 삭제했습니다.`
     })
+  }
 
   return (
     <Card
@@ -157,7 +160,7 @@ export function WorkTypesCard() {
                 {isAdmin && (
                   <td className="whitespace-nowrap text-right">
                     {w.hidden ? (
-                      <Button variant="ghost" className="!px-2 !py-1 text-xs" aria-label={`Restore ${w.name}`} onClick={() => void run(() => store.updateWorkType(w.id, { hidden: false }), `되돌렸습니다: ${w.name}`)}>
+                      <Button variant="edit" size="sm" aria-label={`Restore ${w.name}`} onClick={() => void run(() => store.updateWorkType(w.id, { hidden: false }), `되돌렸습니다: ${w.name}`)}>
                         <RotateCcw size={14} /> 되돌리기
                       </Button>
                     ) : (
@@ -168,7 +171,7 @@ export function WorkTypesCard() {
                         <button aria-label={`Move ${w.name} down`} disabled={no === visible.length} className="rounded-control p-1.5 text-muted hover:bg-black/5 disabled:opacity-30" onClick={() => move(w, 1)}>
                           <ArrowDown size={14} />
                         </button>
-                        <button aria-label={`Remove ${w.name}`} title="삭제 (이미 쓰였으면 숨김)" className="rounded-control p-1.5 text-muted hover:bg-black/5 hover:text-[#9a3a0e]" onClick={() => void remove(w)}>
+                        <button aria-label={`Remove ${w.name}`} title="삭제 (이미 쓰였으면 숨김)" className={cx('rounded-control p-1.5', TONE.dangerText)} onClick={() => void remove(w)}>
                           <Trash2 size={14} />
                         </button>
                       </span>

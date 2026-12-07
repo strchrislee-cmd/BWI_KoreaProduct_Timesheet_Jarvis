@@ -1,6 +1,7 @@
 import { Send } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { confirmThen } from '../../components/confirm'
 import { Button, Card, ErrorNote, Field, ItemCard, Loading, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { isSelectable } from '../../domain/projects'
@@ -200,13 +201,19 @@ function WorkRequests() {
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {canAnswer && <AnswerButtons r={r} onAnswer={(a, n) => run(async () => `답했습니다 · ${(await answerRequest(store, user.id, r, a, n)).teams}`)} />}
                 {canClose && (
-                  <Button variant="outline" className="!px-2 !py-0.5 text-xs" onClick={() => void run(async () => (await store.closeRequest(r.id), `완료로 표시했습니다 · ${await tellTeams(store, 'done', r.id)}`))}>
+                  <Button className="!px-2 !py-0.5 text-xs" onClick={() => void run(async () => (await store.closeRequest(r.id), `완료로 표시했습니다 · ${await tellTeams(store, 'done', r.id)}`))}>
                     완료
                   </Button>
                 )}
                 {canCancel && (
-                  <Button variant="ghost" className="!px-2 !py-0.5 text-xs text-red-700" onClick={() => void run(async () => (await store.cancelRequest(r.id), `취소했습니다 · ${await tellTeams(store, 'cancelled', r.id)}`))}>
-                    취소
+                  <Button
+                    variant="danger"
+                    className="!px-2 !py-0.5 text-xs"
+                    onClick={() =>
+                      confirmThen({ title: '이 요청을 취소할까요?', message: `‘${r.task}’ 요청이 취소되고, 받은 사람에게 알림이 갑니다.`, confirm: '요청 취소', cancel: '닫기' }, () => run(async () => (await store.cancelRequest(r.id), `요청을 취소했습니다 · ${await tellTeams(store, 'cancelled', r.id)}`)))
+                    }
+                  >
+                    요청 취소
                   </Button>
                 )}
               </div>
@@ -324,12 +331,12 @@ export function AnswerButtons({ r, onAnswer }: { r: WorkRequest; onAnswer: (a: A
         지금 시작
       </Button>
       {r.status !== 'scheduled' && (
-        <Button variant="outline" className="!px-2 !py-0.5 text-xs" onClick={() => onAnswer('schedule', text)}>
+        <Button variant="edit" className="!px-2 !py-0.5 text-xs" onClick={() => onAnswer('schedule', text)}>
           일정 잡기
         </Button>
       )}
       {r.status === 'open' && (
-        <Button variant="ghost" className="!px-2 !py-0.5 text-xs" onClick={() => onAnswer('defer', text)}>
+        <Button variant="neutral" className="!px-2 !py-0.5 text-xs" onClick={() => onAnswer('defer', text)}>
           연기
         </Button>
       )}

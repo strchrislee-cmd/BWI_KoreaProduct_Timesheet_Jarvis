@@ -1,7 +1,7 @@
 import { MoreHorizontal, Plus } from 'lucide-react'
 import { Link } from 'react-router'
 import { useEffect, useMemo, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { Button, Card, ErrorNote, Loading, cx } from '../../components/ui'
+import { Button, Card, ErrorNote, Loading, TONE, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { syncKanban } from '../../data/kanbanSync'
 import { DOING_WIDTH } from '../../data/preferences'
@@ -45,7 +45,7 @@ import { useTimesheets } from './TimesheetsLayout'
 import { useColorPrefs } from './useColorPrefs'
 import { KanbanFlow } from './KanbanFlow'
 import { taskIdText } from '../../domain/taskIds'
-import { CardDetail, DELETE_NOTE, MOVE_ORDER, MoveNoteDialog } from './CardDetail'
+import { CardDetail, MOVE_ORDER, MoveNoteDialog, confirmCardDelete } from './CardDetail'
 
 /** what a column is for (tooltip on its title) */
 const COLUMN_HINT: Record<KanbanStatus, string> = {
@@ -505,7 +505,7 @@ export function DailyKanban() {
             <button type="button" role="menuitem" className="block w-full rounded-chip px-2 py-1 text-left hover:bg-black/5" onClick={() => (setMenuFor(null), setDetail(c))}>
               상세 보기
             </button>
-            <button type="button" role="menuitem" className="block w-full rounded-chip px-2 py-1 text-left text-red-700 hover:bg-red-50" onClick={() => (setMenuFor(null), confirm(DELETE_NOTE) && void deleteCard(c))}>
+            <button type="button" role="menuitem" className={cx('block w-full rounded-chip px-2 py-1 text-left font-semibold', TONE.danger)} onClick={() => (setMenuFor(null), confirmCardDelete(() => deleteCard(c)))}>
               카드 삭제
             </button>
           </div>
@@ -691,7 +691,7 @@ export function DailyKanban() {
                     <input
                       type="range"
                       aria-label="Replay time"
-                      className="w-full accent-[#1f4d3a]"
+                      className="w-full accent-primary"
                       min={0}
                       max={range.length}
                       step={1}
@@ -1077,7 +1077,7 @@ function AddCardForm({
         ))}
       </select>
       <div className="flex justify-end gap-1">
-        <Button type="button" variant="ghost" className="!px-2 !py-1 text-xs" onClick={onCancel}>
+        <Button type="button" variant="neutral" className="!px-2 !py-1 text-xs" onClick={onCancel}>
           취소
         </Button>
         <Button type="submit" className="!px-2 !py-1 text-xs" disabled={!ok}>

@@ -1,5 +1,6 @@
 // 11-23 (5): Daily Log No + English labels, admin edits No / names, sheet-name memory, .json save/load.
 const { chromium } = require('playwright')
+const { autoConfirm } = require('./confirm.cjs')
 const path = require('path')
 const fs = require('fs')
 const ExcelJS = require('/home/user/BWI_KoreaProduct_Timesheet_Jarvis/node_modules/exceljs')
@@ -33,6 +34,7 @@ async function master(file, names) {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && !/jsdelivr|403|ERR_TUNNEL/.test(m.text()) && errors.push(m.text()))
   page.on('dialog', (d) => d.accept())
+  await autoConfirm(page)
   const cell = (i, col) => page.locator(`[data-cell="${i}:${col}"]`)
   const rows = (pg = page) =>
     pg.evaluate(() =>

@@ -163,24 +163,46 @@ export const NAME_W = `calc(${NAME_CHARS}em + 0.75rem)`
 /** the last column: what is left */
 export const COL_REST = 'minmax(0,1fr)'
 
-type ButtonVariant = 'primary' | 'outline' | 'ghost' | 'light'
+/**
+ * Action colours (기본 디자인 색, design/README.md): what a button does shows in its colour.
+ * neutral = 닫기 · 취소 · 나중에 (grey text), edit = 수정 · 일정 잡기 (light blue; blue text on a light blue uses the
+ * darker 600 so it reads, 4.5:1), danger = 삭제 · 거절 · 지우기
+ * (light red), dangerText = a delete row in a menu or an icon (red text), primary = 저장 · 적용 · 승인 (solid blue).
+ * For elements that are not a Button (menu rows, icon buttons, chips).
+ */
+export const TONE = {
+  neutral: 'text-muted hover:bg-black/5',
+  edit: 'bg-sage-light text-primary-soft hover:bg-sage',
+  danger: 'bg-danger-soft text-danger hover:bg-danger-soft-hover',
+  dangerText: 'text-danger hover:bg-danger-soft',
+} as const
+
+type ButtonVariant = 'primary' | 'outline' | 'ghost' | 'light' | 'neutral' | 'edit' | 'danger' | 'dangerStrong'
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-primary text-white hover:bg-primary-soft',
   outline: 'border border-primary text-primary bg-white/70 hover:bg-white',
   ghost: 'text-ink hover:bg-sage-light',
   light: 'bg-white/80 text-ink hover:bg-white',
+  neutral: TONE.neutral,
+  edit: TONE.edit,
+  danger: TONE.danger,
+  /** the final button of a delete confirm */
+  dangerStrong: 'bg-danger-strong text-white hover:bg-danger',
 }
+const SIZES = { md: 'px-4 py-2 text-sm', sm: 'px-2.5 py-1 text-xs' } as const
 
 export function Button({
   variant = 'primary',
+  size = 'md',
   className,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: keyof typeof SIZES }) {
   return (
     <button
       {...props}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-control px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center justify-center gap-2 rounded-control font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        SIZES[size],
         VARIANTS[variant],
         className,
       )}
@@ -190,7 +212,7 @@ export function Button({
 
 type PillTone = 'green' | 'orange' | 'grey' | 'yellow' | 'blue'
 const PILLS: Record<PillTone, string> = {
-  green: 'bg-sage text-primary',
+  green: 'bg-sage text-primary-soft',
   orange: 'bg-accent text-white',
   grey: 'bg-[#ececec] text-muted',
   yellow: 'bg-cat-meeting text-ink',

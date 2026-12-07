@@ -329,11 +329,11 @@ function PlanDialog({ initial, canEdit, addedBy, people, projects, today, onClos
       {addedBy && <p className="mt-2 text-xs text-muted">넣은 사람: {addedBy}{!canEdit && ' · 넣은 사람 · 관리자 · L3만 고칠 수 있습니다'}</p>}
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
         {initial.id && canEdit && (
-          <Button variant="outline" className="mr-auto text-[#9a3a0e]" disabled={busy} onClick={() => (sure ? void run(() => store.deletePlanEvent(initial.id!)) : setSure(true))}>
+          <Button variant={sure ? 'dangerStrong' : 'danger'} className="mr-auto" disabled={busy} onClick={() => (sure ? void run(() => store.deletePlanEvent(initial.id!)) : setSure(true))}>
             {sure ? '한 번 더 누르면 삭제' : '삭제'}
           </Button>
         )}
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="neutral" onClick={onClose}>
           {canEdit ? '취소' : '닫기'}
         </Button>
         {canEdit && (

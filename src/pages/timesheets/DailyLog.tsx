@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { SLOTS_CHANGED } from '../../components/ReminderToast'
 import { TimeRangePicker } from '../../components/TimeRangePicker'
+import { askConfirm } from '../../components/confirm'
 import { Button, Card, ErrorNote, Loading, Pill, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { isNewProject, isSelectable } from '../../domain/projects'
@@ -35,6 +36,12 @@ import { applyItems, type AiCleanupResult, type ProposalItem } from '../../domai
 import { ApplyItemsDialog } from './ProposalDialogs'
 import { proposalsChanged, useProposals } from './TimeLogProposals'
 import { fieldNames } from './ProposalDiff'
+
+/** Task(업무)가 빈 줄을 업무 빠른 등록에 넣을 때 묻는 앱 안 확인 창 (지우는 일이 아니라 파랑 버튼) */
+function askEmptyTask() {
+  const [title, message] = EMPTY_TASK_CONFIRM.split('\n')
+  return askConfirm({ title, message, confirm: '저장', tone: 'primary' })
+}
 
 export function DailyLog() {
   const tr = useT()
@@ -273,18 +280,18 @@ export function DailyLog() {
     const s = effectiveSlot(ctx, index)
     if (!s || (!s.description.trim() && !s.label.trim() && !s.group_project_id)) return ''
     const t = { kind: s.kind, group_project_id: s.group_project_id, label: s.label, description: s.description, work_type_id: s.work_type_id }
-    if (!s.description.trim() && !window.confirm(EMPTY_TASK_CONFIRM)) return ''
+    if (!s.description.trim() && !(await askEmptyTask())) return ''
     const name = [cellText(s, 'category', ctx.byId), cellText(s, 'mid', ctx.byId, ctx.workTypeById), quickTaskName(s)].filter(Boolean).join(' · ')
     return (await createTemplate(t)) ? `${QUICK_TASKS}에 추가: ${name}` : `이미 ${QUICK_TASKS}에 있습니다: ${name}`
   }
 
-  function saveSelectedRowAsTemplate() {
+  async function saveSelectedRowAsTemplate() {
     const s = effectiveSlot(ctx, selection.active)
     if (!s || (!s.description.trim() && !s.label.trim() && !s.group_project_id)) {
       setError(new Error('선택한 행에 프로젝트나 업무 내용이 없습니다.'))
       return
     }
-    if (!s.description.trim() && !window.confirm(EMPTY_TASK_CONFIRM)) return
+    if (!s.description.trim() && !(await askEmptyTask())) return
     void createTemplate({ kind: s.kind, group_project_id: s.group_project_id, label: s.label, description: s.description, work_type_id: s.work_type_id })
   }
 
@@ -554,7 +561,7 @@ export function DailyLog() {
       testId="templates-panel"
       actions={
         canEdit && (
-          <Button variant="ghost" className="!px-2 !py-1 text-xs" onClick={saveSelectedRowAsTemplate}>
+          <Button variant="ghost" className="!px-2 !py-1 text-xs" onClick={() => void saveSelectedRowAsTemplate()}>
             <Plus size={14} /> 선택한 행 저장
           </Button>
         )

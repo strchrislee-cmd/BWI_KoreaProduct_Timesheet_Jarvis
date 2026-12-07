@@ -150,7 +150,7 @@ function NotifyPermissionBar() {
           PC 알림 켜기
         </Button>
         <Button
-          variant="ghost"
+          variant="neutral"
           className="!px-3 !py-1 text-xs"
           onClick={() => {
             setLater(true)

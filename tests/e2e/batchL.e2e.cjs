@@ -1,6 +1,7 @@
 // 2026-11-26: MID (중분류) column — now called Type (유형) — paste rules, repeated tasks with MID, row + button, Weekly Result Work,
 // admin MID list. REPORT=1 writes docs/test-reports/<date>-mid/ (see report.cjs).
 const { chromium } = require('playwright')
+const { autoConfirm } = require('./confirm.cjs')
 const { createReport } = require('./report.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
 
@@ -25,6 +26,7 @@ const report = createReport({
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE })
   const page = await ctx.newPage()
+  await autoConfirm(page)
   report.env(`Chromium ${browser.version()}`, '1440×900')
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))

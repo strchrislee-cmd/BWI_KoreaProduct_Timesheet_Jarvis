@@ -7,6 +7,7 @@
 // REPORT=1 writes docs/test-reports/<date>-card-retag/.
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
+const { autoConfirm } = require('./confirm.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
 const DAY = '2026-11-27'
 const PREV = '2026-11-26'
@@ -37,10 +38,7 @@ const report = createReport({
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   const dialogs = []
-  page.on('dialog', async (d) => {
-    dialogs.push(d.message())
-    await d.accept()
-  })
+  await autoConfirm(page, { log: dialogs })
   const state = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORE)
   await page.clock.setFixedTime(new Date(NOW))
   await page.goto(BASE + `/projects/mine?date=${DAY}`)

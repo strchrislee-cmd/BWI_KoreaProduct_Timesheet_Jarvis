@@ -1,6 +1,7 @@
 import { KeyRound, Shield, Trash2, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { PageTitle } from '../components/Shell'
+import { askConfirm, confirmThen } from '../components/confirm'
 import { Button, Card, ErrorNote, Field, Modal, Pill } from '../components/ui'
 import { useStore, useUser } from '../data/StoreContext'
 import { passwordProblem } from '../domain/password'
@@ -70,9 +71,13 @@ export function Admin() {
       setNotice(`${p.email}: 비밀번호를 바꿨습니다(메일 없음). 임시 비밀번호를 직접 전달해 주세요.`)
     })
 
-  const removeUser = (p: Profile) => {
-    const ask = `${p.name} (${p.email}) 계정을 삭제할까요?\n\n로그인 계정과 이 사람의 시간 기록·휴가·근무시간·업무 템플릿·개인 별칭이 모두 지워지고 되돌릴 수 없습니다.`
-    if (!confirm(ask)) return
+  const removeUser = async (p: Profile) => {
+    const ok = await askConfirm({
+      title: `${p.name} (${p.email}) 계정을 삭제할까요?`,
+      message: '로그인 계정과 이 사람의 시간 기록·휴가·근무시간·업무 템플릿·개인 별칭이 모두 지워지고 되돌릴 수 없습니다.',
+      confirm: '계정 삭제',
+    })
+    if (!ok) return
     void run(async () => {
       await store.deleteUser(p.id)
       profiles.reload()
@@ -183,8 +188,8 @@ export function Admin() {
                       <span className="inline-flex gap-1">
                         {store.mode === 'supabase' && (
                           <Button
-                            variant="ghost"
-                            className="!px-2.5 !py-1 text-xs"
+                            variant="edit"
+                            size="sm"
                             aria-label={`Set password of ${p.email}`}
                             onClick={() => {
                               setPwFor(p)
@@ -196,10 +201,10 @@ export function Admin() {
                           </Button>
                         )}
                         <Button
-                          variant="ghost"
-                          className="!px-2.5 !py-1 text-xs"
+                          variant="danger"
+                          size="sm"
                           aria-label={`Delete user ${p.email}`}
-                          onClick={() => removeUser(p)}
+                          onClick={() => void removeUser(p)}
                         >
                           <Trash2 size={14} /> 삭제
                         </Button>
@@ -232,20 +237,28 @@ export function Admin() {
                   <td>
                     <span className="flex justify-end gap-1">
                       {i.status === 'pending' && (
-                        <Button variant="ghost" className="!px-2.5 !py-1 text-xs" onClick={() => void invite({ email: i.email, role: i.role, can_export: i.can_export })}>
+                        <Button variant="edit" size="sm" onClick={() => void invite({ email: i.email, role: i.role, can_export: i.can_export })}>
                           다시 보내기
                         </Button>
                       )}
                       {i.status === 'pending' ? (
-                        <Button variant="ghost" className="!px-2.5 !py-1 text-xs" onClick={() => void run(async () => (await store.revokeInvitation(i.id), invitations.reload()))}>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() =>
+                            confirmThen({ title: `${i.email} 초대를 취소할까요?`, message: '보낸 초대 링크로는 더 가입할 수 없습니다.', confirm: 'Revoke', cancel: '닫기' }, () => run(async () => (await store.revokeInvitation(i.id), invitations.reload())))
+                          }
+                        >
                           Revoke
                         </Button>
                       ) : (
                         <Button
-                          variant="ghost"
-                          className="!px-2.5 !py-1 text-xs"
+                          variant="danger"
+                          size="sm"
                           aria-label={`Delete invitation ${i.email}`}
-                          onClick={() => void run(async () => (await store.deleteInvitation(i.id), invitations.reload()))}
+                          onClick={() =>
+                            confirmThen({ title: `${i.email} 초대 기록을 지울까요?`, confirm: '삭제' }, () => run(async () => (await store.deleteInvitation(i.id), invitations.reload())))
+                          }
                         >
                           삭제
                         </Button>
@@ -350,7 +363,7 @@ export function Admin() {
             </Field>
             <ErrorNote error={error} />
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setPwFor(null)}>
+              <Button type="button" variant="neutral" onClick={() => setPwFor(null)}>
                 취소
               </Button>
               <Button type="submit">저장</Button>

@@ -1,6 +1,7 @@
 import { ExternalLink, FolderInput, Link2, Lock, MoreHorizontal, Plus, Trash2, Users, X } from 'lucide-react'
 import { useState } from 'react'
-import { Button, ErrorNote, ItemCard, Modal, cx } from '../components/ui'
+import { confirmThen } from '../components/confirm'
+import { Button, ErrorNote, ItemCard, Modal, TONE, cx } from '../components/ui'
 import { useStore, useUser } from '../data/StoreContext'
 import {
   QUICK_DESC_MAX,
@@ -235,13 +236,21 @@ function QuickLinkDetail({ link, profiles, onClose, onChanged }: { link: QuickLi
               className="!px-2.5 !py-1 text-xs"
               title="같은 팀 모두에게 보이게 하고, 새로운 소식 · 팀공지에 올립니다"
               onClick={() =>
-                confirm(`‘${link.title}’ 링크를 ${(user.team ?? '').trim()} 팀 링크로 바꿀까요?\n같은 팀 모두에게 보이고, 새로운 소식 · 팀공지에 올라갑니다.`) &&
-                void run(async () => {
-                  await store.shareQuickLink(link.id)
-                  onChanged()
-                  notes.reload()
-                  newsChanged()
-                })
+                confirmThen(
+                  {
+                    title: `${(user.team ?? '').trim()} 팀 링크로 바꿀까요?`,
+                    message: `‘${link.title}’ 링크가 같은 팀 모두에게 보이고, 새로운 소식 · 팀공지에 올라갑니다.`,
+                    confirm: '팀 링크로 전환',
+                    tone: 'primary',
+                  },
+                  () =>
+                    run(async () => {
+                      await store.shareQuickLink(link.id)
+                      onChanged()
+                      notes.reload()
+                      newsChanged()
+                    }),
+                )
               }
             >
               <Users size={13} /> 팀 링크로 전환
@@ -270,7 +279,13 @@ function QuickLinkDetail({ link, profiles, onClose, onChanged }: { link: QuickLi
                   <span className="text-muted">{nameOf(n.user_id)}:</span> {n.body}
                 </span>
                 {canDeleteQuickNote(n, link, user) && (
-                  <button type="button" aria-label="Remove memo" title="메모 지우기" className="shrink-0 rounded-chip p-0.5 text-muted hover:bg-black/5" onClick={() => void run(async () => (await store.deleteQuickLinkNote(n.id), notes.reload()))}>
+                  <button
+                    type="button"
+                    aria-label="Remove memo"
+                    title="메모 지우기"
+                    className={cx('shrink-0 rounded-chip p-0.5', TONE.dangerText)}
+                    onClick={() => confirmThen({ title: '메모를 지울까요?', message: n.body, confirm: '지우기' }, () => run(async () => (await store.deleteQuickLinkNote(n.id), notes.reload())))}
+                  >
                     <X size={13} />
                   </button>
                 )}
@@ -304,15 +319,16 @@ function QuickLinkDetail({ link, profiles, onClose, onChanged }: { link: QuickLi
         <div className="flex justify-between gap-2">
           {canEdit ? (
             <Button
-              variant="ghost"
-              className="!px-2.5 !py-1.5 text-sm text-[#9a3a0e]"
+              variant="danger"
+              className="!px-2.5 !py-1.5"
               onClick={() =>
-                confirm(`‘${link.title}’ 링크를 지울까요? 히스토리 메모도 함께 지워집니다.`) &&
-                void run(async () => {
-                  await store.deleteQuickLink(link.id)
-                  onChanged()
-                  onClose()
-                })
+                confirmThen({ title: `‘${link.title}’ 링크를 지울까요?`, message: '히스토리 메모도 함께 지워집니다.', confirm: '삭제' }, () =>
+                  run(async () => {
+                    await store.deleteQuickLink(link.id)
+                    onChanged()
+                    onClose()
+                  }),
+                )
               }
             >
               <Trash2 size={14} /> 삭제
@@ -320,7 +336,7 @@ function QuickLinkDetail({ link, profiles, onClose, onChanged }: { link: QuickLi
           ) : (
             <span />
           )}
-          <Button variant="outline" className="!px-3 !py-1.5 text-sm" onClick={onClose}>
+          <Button variant="neutral" className="!px-3 !py-1.5" onClick={onClose}>
             닫기
           </Button>
         </div>

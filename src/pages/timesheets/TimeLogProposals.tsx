@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { confirmThen } from '../../components/confirm'
 import { Button, CHIP_W, COL_REST, ErrorNote, ItemCard, Loading, Modal, NAME_W, col, cx } from '../../components/ui'
 import { syncKanban } from '../../data/kanbanSync'
 import type { DataStore } from '../../data/store'
@@ -223,11 +224,17 @@ export function ProposalDialog({ p, all, nameOf, onClose, onNotice }: { p: Corre
         )}
         <div className="flex flex-wrap justify-end gap-2">
           {!received && p.status === 'open' && (
-            <Button variant="ghost" className="text-red-700" disabled={busy} onClick={() => void run(() => store.withdrawProposal(p.id), '제안을 취소했습니다')}>
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() =>
+                confirmThen({ title: '이 제안을 취소할까요?', message: '받은 사람에게서 제안이 사라집니다.', confirm: '제안 취소', cancel: '닫기' }, () => run(() => store.withdrawProposal(p.id), '제안을 취소했습니다'))
+              }
+            >
               제안 취소
             </Button>
           )}
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="neutral" onClick={onClose}>
             닫기
           </Button>
           {resend && (

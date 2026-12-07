@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BOARD_TAGS, NOTICE_POPUP_DAYS, canCheckReads, noticesHiddenToday, popupNotices, readCheck, canDeleteComment, canDeletePost, canEditPost, canPin, docText, editChanges, imagePaths, isUnread, keepsEditHistory, keepsOnboardingTag, postProblem, sanitizeDoc, sortPosts, withImageUrls } from '../src/domain/board'
+import { BACKGROUND_COLORS, BOARD_TAGS, NOTICE_POPUP_DAYS, canCheckReads, noticesHiddenToday, popupNotices, readCheck, canDeleteComment, canDeletePost, canEditPost, canPin, docText, editChanges, imagePaths, isUnread, keepsEditHistory, keepsOnboardingTag, postProblem, sanitizeDoc, sortPosts, withImageUrls } from '../src/domain/board'
 
 const p = (content: unknown[]) => ({ type: 'paragraph', content })
 const t = (text: string, marks?: unknown[]) => ({ type: 'text', text, ...(marks ? { marks } : {}) })
@@ -70,6 +70,27 @@ describe('게시판 (0027)', () => {
     expect(c[7]).toEqual({ type: 'image', attrs: { path: 'u-1/a-4.webp' } })
     // shown with its link and keeps width · align · caption
     expect(withImageUrls(doc, { 'u-1/a-1.webp': 'https://signed/1' }).content?.find((n) => n.type === 'image')).toEqual({ type: 'image', attrs: { path: 'u-1/a-1.webp', width: 55, align: 'center', caption: '시험 장비 배치', src: 'https://signed/1' } })
+  })
+
+  it('(2026-12-07) keeps • and 1. 2. lists, a line break inside a paragraph, and a text background colour (only a #colour)', () => {
+    const li = (text: string) => ({ type: 'listItem', content: [p([t(text)])] })
+    const doc = {
+      type: 'doc',
+      content: [
+        { type: 'bulletList', content: [li('하나'), li('둘')] },
+        { type: 'orderedList', attrs: { start: 1 }, content: [li('첫째'), li('둘째')] },
+        p([t('윗줄'), { type: 'hardBreak' }, t('아랫줄')]),
+        p([t('노랑 배경', [{ type: 'textStyle', attrs: { backgroundColor: '#FFF3BF', color: '#D92D20' } }]), t('나쁜 배경', [{ type: 'textStyle', attrs: { backgroundColor: 'url(x)' } }])]),
+      ],
+    }
+    const c = sanitizeDoc(doc).content!
+    expect(c[0]).toEqual({ type: 'bulletList', content: [li('하나'), li('둘')] })
+    expect(c[1]).toEqual({ type: 'orderedList', content: [li('첫째'), li('둘째')] }) // start 1 is the default, not kept
+    expect(c[2].content?.map((n) => n.type)).toEqual(['text', 'hardBreak', 'text'])
+    expect(c[3].content?.[0].marks).toEqual([{ type: 'textStyle', attrs: { color: '#D92D20', backgroundColor: '#FFF3BF' } }])
+    expect(c[3].content?.[1].marks).toBeUndefined()
+    expect(docText(sanitizeDoc(doc))).toContain('윗줄\n아랫줄')
+    expect(BACKGROUND_COLORS.every((b) => /^#[0-9A-F]{6}$/.test(b.value))).toBe(true)
   })
 
   it('a post needs a title and one to three known tags', () => {

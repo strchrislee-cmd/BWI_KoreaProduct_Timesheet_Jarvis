@@ -1,7 +1,8 @@
 import { ArrowLeft, ExternalLink, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
-import { Button, Card, ErrorNote, ItemCard, Loading, cx } from '../../components/ui'
+import { confirmThen } from '../../components/confirm'
+import { Button, Card, ErrorNote, ItemCard, Loading, TONE, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { KANBAN_LABEL, cardKey, collapseCards, dayCount, isRepeat, nextSortOrder, showsRepeatMark, type KanbanCard, type KanbanGroup, type KanbanStatus } from '../../domain/kanban'
 import { STUCK_DAYS, hoursByPerson, hoursByWeek } from '../../domain/projectHub'
@@ -344,7 +345,9 @@ export function ProjectPage() {
                 titleHint={l.url}
                 aside={
                   canRemove(l.created_by) && (
-                    <button type="button" aria-label={`Remove link ${l.title || l.url}`} className="rounded-chip p-1 text-muted hover:bg-red-50 hover:text-red-700" onClick={() => void run(() => store.deleteProjectLink(l.id))}>
+                    <button type="button" aria-label={`Remove link ${l.title || l.url}`} className={cx('rounded-chip p-1', TONE.dangerText)}
+                      onClick={() => confirmThen({ title: `‘${l.title || l.url}’ 링크를 지울까요?`, confirm: '지우기' }, () => run(() => store.deleteProjectLink(l.id)))}
+                    >
                       <Trash2 size={14} />
                     </button>
                   )

@@ -154,8 +154,8 @@ const report = createReport({
 
   // removing the item takes it out of the list; the log keeps its text
   await page.goto(BASE + `/projects/mapping?date=${DAY}`)
-  page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Remove 교육' }).click()
+  await page.getByTestId('confirm-dialog').getByRole('button', { name: '지우기' }).click()
   await page.locator('[data-testid="nonwork-row"][data-name="교육"]').waitFor({ state: 'detached' })
   const after = await state()
   report.check({

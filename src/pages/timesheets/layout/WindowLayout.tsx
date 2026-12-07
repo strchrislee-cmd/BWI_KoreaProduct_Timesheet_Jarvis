@@ -1,7 +1,7 @@
 import { GripVertical, Info, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { cx } from '../../../components/ui'
+import { TONE, cx } from '../../../components/ui'
 import { DEFAULT_LAYOUT, type LayoutPrefs } from '../../../data/preferences'
 import { PANEL_IDS, dropTarget, moveRect, resizeRect, snapRect, type PanelId, type PanelRect, type PanelRects, type SidePanelId } from '../../../lib/layout'
 import { useAutoHide } from '../../../lib/useAutoHide'
@@ -352,7 +352,7 @@ export function LayoutToast({ layout }: { layout: WindowLayout }) {
         <button type="button" className={cx(btn, 'text-muted hover:bg-black/5')} onClick={layout.reset}>
           기본 설정으로
         </button>
-        <button type="button" className={cx(btn, 'border border-primary/30 bg-white/70 text-primary hover:bg-white')} onClick={layout.cancel}>
+        <button type="button" className={cx(btn, TONE.neutral)} onClick={layout.cancel}>
           취소
         </button>
         <button type="button" className={cx(btn, 'bg-primary text-white hover:opacity-90')} onClick={layout.save}>

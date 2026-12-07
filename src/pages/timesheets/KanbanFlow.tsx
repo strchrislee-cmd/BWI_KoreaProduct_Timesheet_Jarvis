@@ -119,7 +119,7 @@ export function KanbanFlow({
                     <span
                       aria-hidden
                       data-testid="flow-now"
-                      className="pointer-events-none row-start-1 z-20 h-8 rounded-[4px] outline outline-2 outline-[#1f4d3a]"
+                      className="pointer-events-none row-start-1 z-20 h-8 rounded-[4px] outline outline-2 outline-primary"
                       style={{ gridColumn: `${slots.indexOf(pos) + 1} / span 1` }}
                     />
                   )}

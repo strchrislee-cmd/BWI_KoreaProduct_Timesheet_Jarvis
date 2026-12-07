@@ -5,7 +5,8 @@ import { ColorMenu, Swatch } from '../components/ColorMenu'
 import { FlowCanvas } from '../components/FlowCanvas'
 import { PageTitle } from '../components/Shell'
 import { TimeRangePicker } from '../components/TimeRangePicker'
-import { Button, Card, ErrorNote, Field } from '../components/ui'
+import { askConfirm, confirmThen } from '../components/confirm'
+import { Button, Card, ErrorNote, Field, TONE, cx } from '../components/ui'
 import { LocalStore } from '../data/localStore'
 import { useStore, useUser } from '../data/StoreContext'
 import { usePreferences } from '../data/usePreferences'
@@ -148,12 +149,13 @@ export function Settings() {
               <Button
                 variant="outline"
                 className="mt-3"
-                onClick={() => {
-                  if (confirm('Delete all demo data in this browser?')) {
+                onClick={() =>
+                  void askConfirm({ title: 'Delete all demo data in this browser?', confirm: 'Reset' }).then((ok) => {
+                    if (!ok) return
                     LocalStore.reset()
                     window.location.reload()
-                  }
-                }}
+                  })
+                }
               >
                 Reset demo data
               </Button>
@@ -243,7 +245,7 @@ function CategoryColorsCard() {
             <li key={c} className="flex items-center gap-1 rounded-chip border border-line py-0.5 pl-1 pr-2 font-mono text-xs">
               <span className="h-4 w-4 rounded-[4px] border border-black/15" style={{ backgroundColor: c }} />
               {c}
-              <button aria-label={`Remove saved color ${c}`} className="text-muted hover:text-ink" onClick={() => void colors.removePreset(c)}>
+              <button aria-label={`Remove saved color ${c}`} className={cx('rounded-full', TONE.dangerText)} onClick={() => void colors.removePreset(c)}>
                 <X size={12} />
               </button>
             </li>
@@ -721,7 +723,11 @@ function BackgroundCard() {
                   />
                 </label>
                 {upload && (
-                  <Button variant="ghost" className="!px-2.5 !py-1 text-xs" onClick={() => void removeUpload()}>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() => confirmThen({ title: '배경 사진을 삭제할까요?', message: '올린 사진이 지워지고 기본 배경으로 돌아갑니다.', confirm: '삭제' }, () => removeUpload())}
+                  >
                     삭제
                   </Button>
                 )}

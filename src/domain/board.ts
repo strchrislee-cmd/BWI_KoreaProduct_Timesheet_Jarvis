@@ -80,6 +80,16 @@ export const TEXT_COLORS = [
   { label: '회색', value: '#868E96' },
 ] as const
 
+/** text background colours the editor offers (2026-12-07; 없음 = none): light, so the text stays readable */
+export const BACKGROUND_COLORS = [
+  { label: '노랑', value: '#FFF3BF' },
+  { label: '초록', value: '#D3F9D8' },
+  { label: '파랑', value: '#D0EBFF' },
+  { label: '분홍', value: '#FFDEEB' },
+  { label: '보라', value: '#E5DBFF' },
+  { label: '회색', value: '#E9ECEF' },
+] as const
+
 const NODES = new Set(['doc', 'paragraph', 'text', 'heading', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'hardBreak', 'horizontalRule', 'image'])
 const MARKS = new Set(['bold', 'italic', 'underline', 'strike', 'link', 'textStyle'])
 /** a picture of this board: <user id>/<file>.<ext> in the "board" bucket (demo: the same shape) */
@@ -115,8 +125,10 @@ function cleanMarks(marks: DocNode['marks']): DocNode['marks'] {
     } else if (m.type === 'textStyle') {
       const attrs: Record<string, string> = {}
       const color = safeColor(m.attrs?.color)
+      const backgroundColor = safeColor(m.attrs?.backgroundColor)
       const fontSize = safeFontSize(m.attrs?.fontSize)
       if (color) attrs.color = color
+      if (backgroundColor) attrs.backgroundColor = backgroundColor
       if (fontSize) attrs.fontSize = fontSize
       if (Object.keys(attrs).length) out.push({ type: 'textStyle', attrs })
     } else out.push({ type: m.type })

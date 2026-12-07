@@ -67,13 +67,14 @@ let team = [ME, { ...base, id: 'u-col', email: 'colleague@example.com', name: 'c
   expect(calls[0].action === 'set_password' && calls[0].user_id === 'u-col' && calls[0].password === 'start-1234' && calls[0].auth === `Bearer ${JWT}`, 'password sent to the admin API with the admin token')
 
   // delete: cancel first, then confirm
-  let asked = ''
-  page.once('dialog', (d) => { asked = d.message(); void d.dismiss() })
+  const ask = page.getByTestId('confirm-dialog')
   await row('colleague@example.com').getByRole('button', { name: 'Delete user colleague@example.com' }).click()
+  const asked = `${await ask.getAttribute('aria-label')} ${await ask.innerText()}`
+  await ask.getByRole('button', { name: '취소' }).click()
   await page.waitForTimeout(200)
-  expect(asked.includes('colleague@example.com') && asked.includes('되돌릴 수 없습니다') && calls.length === 1, 'delete asks first and warns; cancelling sends nothing')
-  page.once('dialog', (d) => void d.accept())
+  expect(asked.includes('colleague@example.com') && asked.includes('되돌릴 수 없습니다') && calls.length === 1, 'delete asks first (in the app) and warns; cancelling sends nothing')
   await row('colleague@example.com').getByRole('button', { name: 'Delete user colleague@example.com' }).click()
+  await ask.getByRole('button', { name: '계정 삭제' }).click()
   await page.getByText('colleague@example.com 계정을 삭제했습니다.').waitFor()
   expect(calls[1].action === 'delete' && calls[1].user_id === 'u-col', 'delete sent to the admin API')
   await page.waitForTimeout(300)

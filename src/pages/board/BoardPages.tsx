@@ -3,7 +3,8 @@ import { BellRing, MessageSquare, Pencil, Pin, PinOff, Share2, Trash2 } from 'lu
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Button, Card, ErrorNote, ItemCard, Loading, Modal, cx } from '../../components/ui'
+import { confirmThen } from '../../components/confirm'
+import { Button, Card, ErrorNote, ItemCard, Loading, Modal, TONE, cx } from '../../components/ui'
 import { PageTitle } from '../../components/Shell'
 import { useStore, useUser } from '../../data/StoreContext'
 import { readPrefs } from '../../data/preferences'
@@ -36,7 +37,7 @@ import { RichEditor, RichView, useEditableDoc } from './RichEditor'
 
 const TAG_STYLE: Record<BoardTag, string> = {
   공지사항: 'bg-[#FDE2E1] text-[#9A1B14]',
-  온보딩안내서: 'bg-[#DDF3E4] text-[#1E6B3A]',
+  온보딩안내서: 'bg-success-soft text-success',
   '업데이트 히스토리': 'bg-[#DCEBFB] text-[#134E8A]',
   일반: 'bg-black/[0.06] text-ink',
 }
@@ -215,12 +216,12 @@ export function BoardPostPage() {
               </Button>
             )}
             {canEditPost(post, user) && (
-              <Link to={`/board/${post.id}/edit`} className="rounded-control border border-black/15 px-2.5 py-1 text-xs font-semibold">
+              <Link to={`/board/${post.id}/edit`} className={cx('rounded-control px-2.5 py-1 text-xs font-semibold', TONE.edit)}>
                 수정
               </Link>
             )}
             {canDeletePost(post, user) && (
-              <Button variant="outline" className="!px-2.5 !py-1 text-xs text-[#9a3a0e]" onClick={() => setConfirm(true)}>
+              <Button variant="danger" size="sm" onClick={() => setConfirm(true)}>
                 <Trash2 size={13} /> 삭제
               </Button>
             )}
@@ -256,7 +257,7 @@ export function BoardPostPage() {
                     <>
                       <span className="te-clip rounded-chip bg-black/5 px-1.5 py-0.5 font-semibold text-ink">{e.editor_id ? nameOf(e.editor_id) : '(알 수 없음)'}</span>
                       {e.changed.map((c) => (
-                        <span key={c} className="rounded-chip bg-[#DDF3E4] px-1.5 py-0.5 font-semibold text-[#1E6B3A]">
+                        <span key={c} className="rounded-chip bg-success-soft px-1.5 py-0.5 font-semibold text-success">
                           {c}
                         </span>
                       ))}
@@ -276,7 +277,14 @@ export function BoardPostPage() {
               <div className="mb-0.5 flex items-center gap-2 text-xs text-muted">
                 <b className="text-ink">{nameOf(c.author_id)}</b> {when(c.created_at)}
                 {canDeleteComment(c, user) && (
-                  <button type="button" aria-label="댓글 삭제" className="ml-auto rounded-chip px-1 hover:bg-black/5" onClick={() => void run(async () => (await store.deleteBoardComment(c.id), comments.reload(), q.reload()))}>
+                  <button
+                    type="button"
+                    aria-label="댓글 삭제"
+                    className={cx('ml-auto rounded-chip px-1 font-semibold', TONE.dangerText)}
+                    onClick={() =>
+                      confirmThen({ title: '댓글을 삭제할까요?', message: '되돌릴 수 없습니다.', confirm: '삭제' }, () => run(async () => (await store.deleteBoardComment(c.id), comments.reload(), q.reload())))
+                    }
+                  >
                     삭제
                   </button>
                 )}
@@ -310,10 +318,12 @@ export function BoardPostPage() {
             <strong>{post.title}</strong>을(를) 삭제할까요? 댓글도 함께 지워지고 되돌릴 수 없습니다.
           </p>
           <div className="mt-5 flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setConfirm(false)}>
+            <Button variant="neutral" onClick={() => setConfirm(false)}>
               취소
             </Button>
-            <Button onClick={() => void run(async () => (await store.deleteBoardPost(post.id), boardChanged(), navigate('/board')))}>삭제</Button>
+            <Button variant="dangerStrong" onClick={() => void run(async () => (await store.deleteBoardPost(post.id), boardChanged(), navigate('/board')))}>
+              삭제
+            </Button>
           </div>
         </Modal>
       )}
@@ -384,7 +394,7 @@ function ReadCheckCard({ post, people, onSent }: { post: BoardPost; people: Prof
             <div className="flex flex-wrap items-center gap-1" data-testid="read-read">
               <span className="mr-1 text-xs font-semibold text-muted">읽음 {check.read.length}</span>
               {check.read.map(({ person, at }) => (
-                <span key={person.id} className={cx(chip, 'bg-[#DDF3E4] text-[#1E6B3A]')} title={at ? `${person.name} · ${when(at)}` : person.name} data-testid="read-person">
+                <span key={person.id} className={cx(chip, 'bg-success-soft text-success')} title={at ? `${person.name} · ${when(at)}` : person.name} data-testid="read-person">
                   {person.name}
                   {at && <span className="ml-1 font-normal opacity-70">{todayLocal(new Date(at)).slice(5).replace('-', '/')}</span>}
                 </span>
@@ -478,7 +488,7 @@ function BoardForm({ post, startTag }: { post?: BoardPost; startTag: BoardTag })
             </p>
           )}
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => navigate(post ? `/board/${post.id}` : '/board')}>
+            <Button variant="neutral" onClick={() => navigate(post ? `/board/${post.id}` : '/board')}>
               취소
             </Button>
             <Button onClick={() => void save()} disabled={busy || !editor}>
@@ -493,7 +503,7 @@ function BoardForm({ post, startTag }: { post?: BoardPost; startTag: BoardTag })
           <p className="mt-1 text-xs text-muted">NO를 누르면 수정 내용 칸으로 돌아갑니다.</p>
           <div className="mt-5 flex justify-end gap-2">
             <Button onClick={() => void save(true)}>YES</Button>
-            <Button variant="outline" onClick={() => (setAskNote(false), noteInput.current?.focus())}>
+            <Button variant="neutral" onClick={() => (setAskNote(false), noteInput.current?.focus())}>
               NO
             </Button>
           </div>

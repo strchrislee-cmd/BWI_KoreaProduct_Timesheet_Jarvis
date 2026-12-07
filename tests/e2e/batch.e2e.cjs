@@ -1,5 +1,6 @@
 // Browser test for action items A1–A8 (demo mode). Run: node batch.e2e.cjs
 const { chromium } = require('playwright')
+const { autoConfirm } = require('./confirm.cjs')
 const path = require('path')
 const E = __dirname
 const BASE = 'http://localhost:4173'
@@ -52,6 +53,7 @@ async function drag(page, from, to) {
   // ═══ main context ═══
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 })
   const page = await ctx.newPage()
+  await autoConfirm(page)
   watch(page)
   await setup(page)
   await page.goto(BASE + '/timesheets?date=2026-11-16')

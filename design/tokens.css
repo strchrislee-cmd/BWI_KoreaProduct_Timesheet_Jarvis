@@ -1,0 +1,48 @@
+/*
+ * TeamEmbedded 기본 디자인 색 (v1, 2026-12-07) — 파랑 #306EFF 기준.
+ * The app reads these (src/styles.css imports this file and maps them to Tailwind colours), and so does
+ * design/index.html (the preview). Change a value here and both follow. Plain CSS: no build step needed.
+ * Rules for using them: design/README.md.
+ */
+:root {
+  /* brand: blue scale around #306EFF */
+  --te-blue-50: #eef4ff;
+  --te-blue-100: #dce7ff;
+  --te-blue-200: #b9cfff;
+  --te-blue-500: #306eff;
+  --te-blue-600: #1f5be6;
+  --te-blue-700: #1848b8;
+
+  /* neutrals (cool, to sit with the blue) */
+  --te-canvas: #f4f6fa;
+  --te-surface: #ffffff;
+  --te-ink: #1a1a1a;
+  --te-muted: #6b6b6b;
+  --te-line: #e3e7ee;
+
+  /* status */
+  --te-danger-50: #fee2e2;
+  --te-danger-100: #fecaca;
+  --te-danger-600: #dc2626;
+  --te-danger-700: #b91c1c;
+  --te-success-50: #ddf3e4;
+  --te-success-700: #1e6b3a;
+  /* orange: warnings, NEW, unmapped only */
+  --te-accent: #f26b2a;
+  --te-accent-50: #fde7da;
+  /* the now line in the 30-min log */
+  --te-now: #e5484d;
+
+  /* roles: what the app means by each colour */
+  --te-primary: var(--te-blue-500); /* 저장 · 적용 · 승인, selected tab, links */
+  --te-primary-hover: var(--te-blue-600);
+  --te-primary-dark: var(--te-blue-700); /* dark panels with white text */
+  --te-tint: var(--te-blue-100); /* secondary panels, table headers */
+  --te-tint-light: var(--te-blue-50); /* 수정 buttons, hover of quiet buttons */
+
+  /* the same colours as R, G, B for see-through uses: rgba(var(--te-primary-rgb), 0.3) */
+  --te-primary-rgb: 48, 110, 255;
+  --te-primary-dark-rgb: 24, 72, 184;
+  --te-tint-rgb: 220, 231, 255;
+  --te-shadow-rgb: 16, 24, 40;
+}

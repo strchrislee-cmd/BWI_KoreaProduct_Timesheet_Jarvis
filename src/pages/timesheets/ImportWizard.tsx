@@ -95,7 +95,9 @@ export function ImportWizard({ onClose, onDone }: { onClose: () => void; onDone:
       {done ? (
         <div className="space-y-4">
           <p className="rounded-control bg-sage px-4 py-3 font-semibold text-primary">{done}</p>
-          <Button onClick={onDone}>Close</Button>
+          <Button variant="neutral" onClick={onDone}>
+            Close
+          </Button>
         </div>
       ) : !days ? (
         <div className="space-y-3">

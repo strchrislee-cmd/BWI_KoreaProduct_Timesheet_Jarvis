@@ -3,6 +3,7 @@
 // REPORT=1 writes docs/test-reports/<date>-layout/ (see report.cjs).
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
+const { autoConfirm } = require('./confirm.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
 
 const report = createReport({
@@ -35,10 +36,7 @@ const report = createReport({
   page.on('pageerror', (e) => errors.push(e.message))
   const dialogs = []
   let answer = false
-  page.on('dialog', (d) => {
-    dialogs.push(d.message())
-    void (answer ? d.accept() : d.dismiss())
-  })
+  await autoConfirm(page, { log: dialogs, answer: () => answer })
   const cell = (i, col) => page.locator(`[data-cell="${i}:${col}"]`)
   const paste = async (i, col, tsv) => {
     await cell(i, col).click()

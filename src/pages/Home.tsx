@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { PageTitle } from '../components/Shell'
-import { Button, CHIP_W, COL_REST, Card, ErrorNote, ItemCard, Loading, NAME_W, col, cx } from '../components/ui'
+import { Button, CHIP_W, COL_REST, Card, ErrorNote, ItemCard, Loading, NAME_W, TONE, col, cx } from '../components/ui'
 import { useStore, useUser } from '../data/StoreContext'
 import { readPrefs } from '../data/preferences'
 import { DEFAULT_HOME, HOME_COLS, WIDGETS, addWidget, missingWidgets, moveWidget, removeWidget, resizeWidget, type WidgetPlace, type WidgetType } from '../domain/homeLayout'
@@ -317,7 +317,7 @@ function HomeLayoutToast({ onReset, onCancel, onSave }: { onReset: () => void; o
         <button type="button" className={cx(btn, 'text-muted hover:bg-black/5')} onClick={onReset}>
           기본 설정으로
         </button>
-        <button type="button" className={cx(btn, 'border border-primary/30 bg-white/70 text-primary hover:bg-white')} onClick={onCancel}>
+        <button type="button" className={cx(btn, TONE.neutral)} onClick={onCancel}>
           취소
         </button>
         <button type="button" className={cx(btn, 'bg-primary text-white hover:opacity-90')} onClick={onSave}>

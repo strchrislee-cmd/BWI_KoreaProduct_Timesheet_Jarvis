@@ -1,5 +1,6 @@
 import { KeyRound, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { confirmThen } from '../components/confirm'
 import { Button, Card, ErrorNote, Field } from '../components/ui'
 import { useStore } from '../data/StoreContext'
 import { koreaDayStart } from '../domain/aiCleanup'
@@ -142,8 +143,10 @@ export function AdminAi({ profiles }: { profiles: Profile[] }) {
               {hint.data && (
                 <Button
                   type="button"
-                  variant="ghost"
-                  onClick={() => window.confirm('저장된 API 키를 지울까요? AI 정리가 멈춥니다.') && void run(async () => (await store.setAiKey(null), hint.reload()), 'API 키를 지웠습니다')}
+                  variant="danger"
+                  onClick={() =>
+                    confirmThen({ title: '저장된 API 키를 지울까요?', message: 'AI 정리가 멈춥니다.', confirm: '키 지우기' }, () => run(async () => (await store.setAiKey(null), hint.reload()), 'API 키를 지웠습니다'))
+                  }
                 >
                   키 지우기
                 </Button>

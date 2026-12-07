@@ -2,7 +2,8 @@ import { Check, Info, Shuffle, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { NAMED_COLORS, hexToRgb, normalizeHex, randomColor, randomPastel, rgbToHex } from '../pages/timesheets/colors'
-import { Button, cx } from './ui'
+import { confirmThen } from './confirm'
+import { Button, TONE, cx } from './ui'
 
 /** Round color dot (optionally a button). */
 export function Swatch({ color, label, onClick, size = 16 }: { color: string; label: string; onClick?: () => void; size?: number }) {
@@ -139,7 +140,11 @@ export function ColorMenu({ title, context, onRename, onDelete, note, value, isC
         )}
       </div>
       {onDelete && (
-        <button type="button" onClick={onDelete} className="flex w-full items-center gap-2 rounded-chip px-2 py-1 text-[13px] hover:bg-black/5">
+        <button
+          type="button"
+          onClick={() => confirmThen({ title: `‘${title}’을(를) 삭제할까요?`, message: '이미 적은 기록은 그대로입니다.', confirm: '삭제' }, () => onDelete())}
+          className={cx('flex w-full items-center gap-2 rounded-chip px-2 py-1 text-[13px]', TONE.dangerText)}
+        >
           <Trash2 size={14} /> 삭제
         </button>
       )}

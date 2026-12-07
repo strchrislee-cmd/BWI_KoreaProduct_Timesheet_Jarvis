@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>기본 디자인 색</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<!-- the same file the app reads: change a colour there and this page follows -->
+<link rel="stylesheet" href="tokens.css">
+<style>
+/* VOICE work: a colour spec sheet for the team that builds TeamEmbedded
+   IDEA a printed swatch card next to the real screen it governs
+   PICTURE the 카드 상세 panel and the delete confirm, drawn with the real tokens
+   COLOUR white sheet, ink, the app blue leading, red only for deleting
+   TYPE IBM Plex Sans KR (the app's own Korean face) + JetBrains Mono for values
+   LAYOUT title and key figure across the top, the two app specimens side by side under it; phone: stacked */
+:root{color-scheme:light dark;--pg:light-dark(#ffffff,#0f1218);--pg-ink:light-dark(#1a1a1a,#eef1f6);--pg-mute:light-dark(#5f6470,#a3aab8);--pg-line:light-dark(#e3e7ee,#262c38);--pg-soft:light-dark(#f4f6fa,#161b24)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--pg);color:var(--pg-ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
+h2{font-size:24px;line-height:1.2;letter-spacing:-.01em;margin:0 0 6px}
+p{margin:0}
+.lead{color:var(--pg-mute);max-width:62ch;margin-top:12px}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:.85em;background:var(--pg-soft);padding:1px 5px;border-radius:5px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end}
+.key{display:flex;align-items:stretch;gap:0;border-radius:16px;overflow:hidden;box-shadow:0 0 0 1px var(--pg-line)}
+.key .chip{background:var(--te-primary);color:#fff;padding:18px 22px;min-width:180px}
+.key .chip b{display:block;font-size:30px;line-height:1;letter-spacing:-.02em}
+.key .facts{padding:14px 18px;font-size:14px;color:var(--pg-mute);display:grid;align-content:center;gap:2px;background:var(--pg)}
+.stage{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;margin-top:28px;background:var(--te-canvas);border-radius:16px;padding:clamp(16px,2.5vw,28px)}
+/* specimens: the app's own surfaces, light in both themes */
+.app{color:var(--te-ink);font-size:14px}
+.panel{background:var(--te-surface);border-radius:12px;padding:18px;box-shadow:0 1px 2px rgba(var(--te-shadow-rgb),.06),0 0 0 1px var(--te-line)}
+.ph{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.ph strong{font-size:17px}
+.x{color:var(--te-muted);font-size:13px}
+.tchip{display:inline-flex;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;white-space:nowrap}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hist{list-style:none;margin:14px 0;padding:0;display:grid;gap:6px}
+.hist li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--te-canvas);border-radius:10px;padding:8px 10px}
+.btn{border:0;font:inherit;font-weight:600;border-radius:10px;padding:8px 16px;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn.sm{padding:4px 10px;font-size:12px}
+.neutral{background:transparent;color:var(--te-muted)}.neutral:hover{background:rgba(0,0,0,.05)}
+.edit{background:var(--te-tint-light);color:var(--te-primary-hover)}.edit:hover{background:var(--te-tint)}
+.danger{background:var(--te-danger-50);color:var(--te-danger-700)}.danger:hover{background:var(--te-danger-100)}
+.primary{background:var(--te-primary);color:#fff}.primary:hover{background:var(--te-primary-hover)}
+.strong{background:var(--te-danger-600);color:#fff}.strong:hover{background:var(--te-danger-700)}
+.dtext{background:transparent;color:var(--te-danger-700)}.dtext:hover{background:var(--te-danger-50)}
+.btn:focus-visible{outline:2px solid var(--te-primary);outline-offset:2px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;border-top:1px solid var(--te-line);padding-top:14px}
+.dim{position:relative;border-radius:12px;background:rgba(var(--te-shadow-rgb),.28);display:grid;place-items:center;padding:clamp(16px,3vw,32px);min-height:280px}
+.dialog{background:var(--te-surface);border-radius:12px;padding:20px;width:100%;max-width:380px;box-shadow:0 12px 32px rgba(var(--te-shadow-rgb),.22)}
+.dialog h3{margin:0;font-size:18px}
+.dialog p{color:var(--te-muted);margin-top:8px;font-size:14px}
+.cap{font-size:13px;color:var(--te-muted);margin-top:10px}
+.ramp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-radius:16px;overflow:hidden;margin-top:16px}
+.ramp div{padding:72px 12px 12px;font-size:13px}
+.ramp b{display:block;font-size:14px}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:14px}
+.sw div{border-radius:12px;box-shadow:0 0 0 1px var(--pg-line);overflow:hidden;background:var(--pg)}
+.sw i{display:block;height:56px}
+.sw div>span{display:block;padding:8px 10px;font-size:13px;line-height:1.35}
+.sw small{color:var(--pg-mute)}
+.cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;align-items:start}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--pg-mute);font-size:13px;border-bottom:1px solid var(--pg-line);padding:8px 10px}
+td{border-bottom:1px solid var(--pg-line);padding:10px;vertical-align:middle}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.ok{color:var(--te-success-700)}.low{color:var(--te-danger-700)}
+.spec{background:var(--te-canvas);border-radius:12px;padding:16px;display:grid;gap:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px}
+.tab{border:0;font:inherit;font-size:14px;font-weight:600;border-radius:6px;padding:4px 12px;background:transparent;color:var(--te-muted)}
+.tab[aria-selected=true]{background:var(--te-primary);color:#fff}
+.link{color:var(--te-primary);font-weight:600;text-decoration:none}
+.foot{color:var(--pg-mute);font-size:14px;border-top:1px solid var(--pg-line)}
+@media(max-width:860px){.stage,.cols{grid-template-columns:minmax(0,1fr)}.top{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.ramp{grid-template-columns:repeat(3,minmax(0,1fr))}.ramp div{padding-top:44px}table{font-size:13px}th,td{padding:6px 4px}.key .chip{min-width:0;flex:1}}
+</style>
+</head>
+<body>
+<section class="band">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>기본 디자인 색</h1>
+        <p class="lead">TeamEmbedded의 기본 시안입니다. 버튼은 하는 일을 색으로 보여 줍니다: 닫기는 회색, 수정은 연한 파랑, 삭제는 연한 빨강, 저장은 파랑. 앱은 이 페이지와 같은 <code>tokens.css</code>를 읽습니다.</p>
+      </div>
+      <div class="key" aria-label="기준 파랑">
+        <div class="chip"><b>#306EFF</b>기준 파랑</div>
+        <div class="facts"><span>v1 · 2026-12-07</span><span>이전 녹색 #2E6B4F</span><span id="keyRatio">흰 글자 대비 4.37 : 1</span></div>
+      </div>
+    </div>
+
+    <div class="stage app">
+      <div>
+        <div class="panel">
+          <div class="ph"><strong>카드 상세</strong><span class="x">Doing · 3일째</span></div>
+          <div class="row" style="margin-top:10px">
+            <span class="tchip" style="background:#d0ebff">DEMO-A</span>
+            <span class="tchip" style="background:#e5dbff">설계</span>
+            <span style="font-weight:600">시험 장비 배치 검토</span>
+          </div>
+          <ul class="hist">
+            <li><span class="mono">12-07 10:30</span><span>Todo → Doing</span><span class="tchip" style="background:var(--te-tint);color:var(--te-primary-hover)">한서윤</span></li>
+            <li><span class="mono">12-05 16:00</span><span>카드 만듦 · Daily Log에서</span><span class="tchip" style="background:var(--te-tint);color:var(--te-primary-hover)">한서윤</span></li>
+          </ul>
+          <div class="actions">
+            <button class="btn neutral">닫기</button>
+            <button class="btn edit">수정</button>
+            <button class="btn danger">카드 삭제</button>
+            <button class="btn primary">저장</button>
+          </div>
+        </div>
+        <p class="cap">한 줄의 순서: 닫기(회색) → 수정(연한 파랑) → 삭제(연한 빨강) → 저장(파랑).</p>
+      </div>
+      <div>
+        <div class="dim">
+          <div class="dialog" role="dialog" aria-label="확인 창 예시">
+            <h3>이 카드를 삭제할까요?</h3>
+            <p>Daily Kanban · Home 업무 기록 · 내 프로젝트에서 빠지고, 프로젝트 페이지 카드 이력에는 ‘삭제됨’으로 남습니다. Daily Log 기록은 그대로입니다.</p>
+            <div class="actions" style="border:0;padding-top:18px">
+              <button class="btn neutral">취소</button>
+              <button class="btn strong">카드 삭제</button>
+            </div>
+          </div>
+        </div>
+        <p class="cap">지우는 일은 브라우저 창 대신 앱 안 확인 창으로 묻습니다. 마지막 삭제만 진한 빨강입니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>파랑 6단계</h2>
+    <p class="lead" style="margin-top:0">500이 기준입니다. 연한 파랑 바탕 위의 파랑 글자는 600을 씁니다(대비 4.5 : 1 이상).</p>
+    <div class="ramp" id="ramp">
+      <div style="background:var(--te-blue-50);color:#1a1a1a"><b>50</b><span class="mono" data-v="--te-blue-50">#eef4ff</span><br>수정 버튼 바탕</div>
+      <div style="background:var(--te-blue-100);color:#1a1a1a"><b>100</b><span class="mono" data-v="--te-blue-100">#dce7ff</span><br>보조 패널 · 칩</div>
+      <div style="background:var(--te-blue-200);color:#1a1a1a"><b>200</b><span class="mono" data-v="--te-blue-200">#b9cfff</span><br>테두리 · 선택</div>
+      <div style="background:var(--te-blue-500);color:#fff"><b>500</b><span class="mono" data-v="--te-blue-500">#306eff</span><br>저장 · 탭 · 링크</div>
+      <div style="background:var(--te-blue-600);color:#fff"><b>600</b><span class="mono" data-v="--te-blue-600">#1f5be6</span><br>hover · 연한 바탕 위 글자</div>
+      <div style="background:var(--te-blue-700);color:#fff"><b>700</b><span class="mono" data-v="--te-blue-700">#1848b8</span><br>진한 패널</div>
+    </div>
+    <div class="sw" id="sw"></div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap cols">
+    <div>
+      <h2>버튼: 하는 일을 색으로</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>하는 일</th><th>기본</th><th>작게</th><th>코드</th></tr></thead>
+          <tbody>
+            <tr><td>닫기 · 취소 · 나중에 · 건너뛰기</td><td><button class="btn neutral">닫기</button></td><td><button class="btn sm neutral">취소</button></td><td><code>variant="neutral"</code></td></tr>
+            <tr><td>수정 · 일정 잡기 · 되돌리기</td><td><button class="btn edit">수정</button></td><td><button class="btn sm edit">되돌리기</button></td><td><code>variant="edit"</code></td></tr>
+            <tr><td>삭제 · 거절 · 지우기 · 요청 취소</td><td><button class="btn danger">삭제</button></td><td><button class="btn sm danger">거절</button></td><td><code>variant="danger"</code></td></tr>
+            <tr><td>메뉴 줄 · 아이콘의 삭제</td><td><button class="btn dtext">삭제</button></td><td><button class="btn sm dtext">×</button></td><td><code>TONE.dangerText</code></td></tr>
+            <tr><td>저장 · 적용 · 승인 · 기록</td><td><button class="btn primary">저장</button></td><td><button class="btn sm primary">적용</button></td><td><code>&lt;Button&gt;</code></td></tr>
+            <tr><td>확인 창의 마지막 삭제</td><td><button class="btn strong">카드 삭제</button></td><td></td><td><code>variant="dangerStrong"</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div>
+      <h2>탭 · 칩 · 링크</h2>
+      <div class="spec app">
+        <div class="tabs" role="tablist" aria-label="탭 예시">
+          <button class="tab" role="tab" aria-selected="true">전체</button>
+          <button class="tab" role="tab" aria-selected="false">공지사항</button>
+          <button class="tab" role="tab" aria-selected="false">일반</button>
+        </div>
+        <div class="row">
+          <span class="tchip" style="background:var(--te-tint);color:var(--te-primary-hover)">팀 링크</span>
+          <span class="tchip" style="background:var(--te-success-50);color:var(--te-success-700)">완료</span>
+          <span class="tchip" style="background:var(--te-accent);color:#fff">NEW</span>
+          <span class="tchip" style="background:var(--te-danger-50);color:var(--te-danger-700)">삭제됨</span>
+        </div>
+        <div class="row"><a class="link" href="#">Daily Kanban →</a><a class="link" href="#">내 프로젝트 →</a></div>
+      </div>
+      <p class="cap" style="color:var(--pg-mute)">초록은 완료 표시에만, 주황은 경고 · NEW · 미매핑에만 씁니다.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap cols">
+    <div>
+      <h2>대비</h2>
+      <p class="lead" style="margin-top:0">작은 글자는 4.5 : 1, 굵은 큰 글자는 3 : 1이 기준입니다(WCAG AA). 아래 값은 <code>tokens.css</code>에서 바로 계산합니다.</p>
+      <div class="scroll" style="margin-top:12px"><table><thead><tr><th>글자 / 바탕</th><th style="text-align:right">대비</th><th>판정</th></tr></thead><tbody id="ct"></tbody></table></div>
+    </div>
+    <div>
+      <h2>바꾸는 법</h2>
+      <p class="lead" style="margin-top:0"><code>design/tokens.css</code>의 값을 바꾸면 앱 전체와 이 페이지가 함께 바뀝니다. 투명도에 쓰는 <code>--te-primary-rgb</code> 같은 R, G, B 값도 같이 바꾸고, <code>tokens.json</code>도 맞춥니다. 모든 글자를 4.5 : 1 이상으로 하려면 <code>--te-primary</code>를 <code>var(--te-blue-600)</code>으로 바꿉니다.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="band foot"><div class="wrap">design/ · tokens.css · tokens.json · README.md · index.html — TeamEmbedded 기본 디자인 색 v1 (2026-12-07)</div></footer>
+
+<script>
+{
+  const css = getComputedStyle(document.documentElement)
+  const v = (name) => css.getPropertyValue(name).trim().toLowerCase()
+  // the hex under each blue comes from tokens.css, so the labels never drift
+  document.querySelectorAll('[data-v]').forEach((el) => { const x = v(el.dataset.v); if (x) el.textContent = x })
+  const SW = [
+    ['--te-canvas', '바탕'], ['--te-surface', '카드 · 창'], ['--te-ink', '글자'], ['--te-muted', '보조 글자 · 닫기'], ['--te-line', '선'],
+    ['--te-danger-50', '삭제 버튼 바탕'], ['--te-danger-700', '삭제 글자'], ['--te-danger-600', '확인 창 삭제'],
+    ['--te-success-50', '완료 바탕'], ['--te-success-700', '완료 글자'], ['--te-accent', '경고 · NEW'], ['--te-now', '현재 시각 선'],
+  ]
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+  document.getElementById('sw').innerHTML = SW.map(([t, role]) => `<div><i style="background:var(${t})"></i><span><b>${esc(role)}</b><br><span class="mono">${esc(v(t) || '')}</span> <small>${esc(t)}</small></span></div>`).join('')
+  // WCAG contrast from the live token values
+  const hex = (h) => { h = h.replace('#', ''); if (h.length === 3) h = [...h].map((c) => c + c).join(''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) }
+  const lum = (h) => hex(h).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0)
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+  const PAIRS = [
+    ['흰 글자 / 기준 파랑 (저장)', '#ffffff', '--te-primary', true],
+    ['진한 파랑 / 아주 연한 파랑 (수정)', '--te-primary-hover', '--te-tint-light'],
+    ['진한 파랑 / 연한 파랑 (칩)', '--te-primary-hover', '--te-tint'],
+    ['빨강 / 연한 빨강 (삭제)', '--te-danger-700', '--te-danger-50'],
+    ['흰 글자 / 빨강 (확인 창 삭제)', '#ffffff', '--te-danger-600'],
+    ['보조 글자 / 흰색 (닫기)', '--te-muted', '--te-surface'],
+    ['기준 파랑 / 흰색 (링크)', '--te-primary', '--te-surface', true],
+  ]
+  const col = (x) => (x.startsWith('--') ? v(x) : x)
+  const rows = PAIRS.map(([label, fg, bg, bold]) => {
+    const a = col(fg), b = col(bg)
+    if (!/^#[0-9a-f]{3,6}$/.test(a) || !/^#[0-9a-f]{3,6}$/.test(b)) return ''
+    const r = ratio(a, b)
+    const verdict = r >= 4.5 ? '<span class="ok">작은 글자 통과</span>' : r >= 3 ? `<span class="low">${bold ? '굵은 글자만 통과' : '큰 글자만 통과'}</span>` : '<span class="low">부족</span>'
+    return `<tr><td>${esc(label)}</td><td class="n">${r.toFixed(2)} : 1</td><td>${verdict}</td></tr>`
+  })
+  document.getElementById('ct').innerHTML = rows.join('')
+  const k = col('--te-primary')
+  if (/^#[0-9a-f]{3,6}$/.test(k)) document.getElementById('keyRatio').textContent = `흰 글자 대비 ${ratio('#ffffff', k).toFixed(2)} : 1`
+}
+</script>
+</body>
+</html>

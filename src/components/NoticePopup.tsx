@@ -124,7 +124,7 @@ export function NoticePopup() {
           <Link to={`/board/${open.id}`} className="ml-auto font-semibold text-primary hover:underline" onClick={closeAll}>
             게시판에서 보기
           </Link>
-          <Button onClick={close}>{queue.length > 1 ? `닫기 (다음 공지 ${queue.length - 1}개)` : '닫기'}</Button>
+          <Button variant="neutral" onClick={close}>{queue.length > 1 ? `닫기 (다음 공지 ${queue.length - 1}개)` : '닫기'}</Button>
         </div>
       </div>
     </Modal>

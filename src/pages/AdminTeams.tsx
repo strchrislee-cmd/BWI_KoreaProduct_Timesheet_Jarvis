@@ -1,5 +1,6 @@
 import { MessageSquare } from 'lucide-react'
 import { useState } from 'react'
+import { confirmThen } from '../components/confirm'
 import { Button, Card, ErrorNote } from '../components/ui'
 import { useStore } from '../data/StoreContext'
 import { useAsync } from '../lib/hooks'
@@ -47,7 +48,13 @@ export function AdminTeams() {
             저장
           </Button>
           {hint.data && (
-            <Button type="button" variant="ghost" onClick={() => void run(async () => (await store.setTeamsWebhook(null), '지웠습니다'))}>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={() =>
+                confirmThen({ title: 'Teams 웹후크 주소를 지울까요?', message: 'Teams 알림이 멈춥니다.', confirm: '지우기' }, () => run(async () => (await store.setTeamsWebhook(null), '지웠습니다')))
+              }
+            >
               지우기
             </Button>
           )}

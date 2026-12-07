@@ -2,6 +2,7 @@
 // cards, SharePoint links) and the Home widgets (오늘 내 업무 · 팀 Doing · 오래 머문 카드).
 // REPORT=1 writes docs/test-reports/<date>-project-hub/ (see report.cjs).
 const { chromium } = require('playwright')
+const { autoConfirm } = require('./confirm.cjs')
 const { createReport } = require('./report.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
 const DAY = '2026-11-27'
@@ -26,6 +27,7 @@ const report = createReport({
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE })
   const page = await ctx.newPage()
+  await autoConfirm(page)
   report.env(`Chromium ${browser.version()}`, `1440×900, 가짜 시계(11/10 · ${DAY} 10:40 → 16:30), 데모 모드(관리자) + 데모 팀원(가상 이름)`)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))

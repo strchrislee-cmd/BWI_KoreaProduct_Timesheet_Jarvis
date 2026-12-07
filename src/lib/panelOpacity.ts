@@ -13,7 +13,8 @@ export function scaleAlpha(alpha: number, opacity: number, def: number): number 
 }
 
 const WHITE = '255, 255, 255'
-const SAGE = '220, 229, 218'
+/** the light blue tint of design/tokens.css (--te-tint-rgb) */
+const SAGE = 'var(--te-tint-rgb)'
 
 /** CSS backgrounds of the plain and sage glass panels for a style at an opacity (%). */
 export function panelBackgrounds(style: UiStyle, opacity: number): { glass: string; sage: string } {

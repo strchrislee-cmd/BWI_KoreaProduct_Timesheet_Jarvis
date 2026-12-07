@@ -5,6 +5,7 @@
 // REPORT=1 writes docs/test-reports/<date>-kanban-repeat/.
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
+const { autoConfirm } = require('./confirm.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
 const DAY = '2026-11-27' // a Friday
 const STORE = 'timecrumbs-demo-v1'
@@ -35,6 +36,7 @@ const report = createReport({
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('dialog', (d) => d.accept())
+  await autoConfirm(page)
   const state = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORE)
   const weeklyRow = async () => (await state()).kanbanCards.find((c) => c.id === 'rep-1')
   const press = async (locator) => {

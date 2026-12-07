@@ -1,7 +1,8 @@
 import { Download, Eye, EyeOff, FolderOpen, History, Lock, Pencil, Plus, RotateCcw, Send, Trash2, Upload, X } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { ColorMenu, Swatch } from '../../components/ColorMenu'
-import { Button, Card, ErrorNote, Modal, Pill, cx } from '../../components/ui'
+import { askConfirm } from '../../components/confirm'
+import { Button, Card, ErrorNote, Modal, Pill, TONE, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { buildProjectFile, parseProjectFile, planProjectImport, type ProjectImportPlan } from '../../domain/projectFile'
 import { diffMaster, isNewProject, manualProjectRow, moveProjectTo, projectNumbers, type MasterDiff } from '../../domain/projects'
@@ -139,7 +140,8 @@ export function ProjectsPage() {
     }
   }
 
-  async function removeAlias(id: string) {
+  async function removeAlias(id: string, alias: string) {
+    if (!(await askConfirm({ title: `별칭 ‘${alias}’을(를) 지울까요?`, message: '이 이름으로 들어온 기록은 다시 매핑해야 합니다.', confirm: '지우기' }))) return
     try {
       await store.deleteAlias(id)
       reloadMaster()
@@ -232,7 +234,7 @@ export function ProjectsPage() {
   }
 
   async function removeNonwork(item: NonworkItem) {
-    if (!confirm(`Non-Work ‘${item.name}’을(를) 목록에서 지울까요? 이미 적은 기록은 그대로 남습니다.`)) return
+    if (!(await askConfirm({ title: `Non-Work ‘${item.name}’을(를) 목록에서 지울까요?`, message: '이미 적은 기록은 그대로 남습니다.', confirm: '지우기' }))) return
     setError(null)
     try {
       await store.deleteNonworkItem(item.id)
@@ -509,7 +511,7 @@ export function ProjectsPage() {
                       전체에 공개
                     </Button>
                   )}
-                  <Button variant="ghost" className="!px-2.5 !py-1 text-xs" onClick={() => void decideShare(r, false, false)}>
+                  <Button variant="danger" size="sm" onClick={() => void decideShare(r, false, false)}>
                     거절
                   </Button>
                 </div>
@@ -678,7 +680,7 @@ export function ProjectsPage() {
                                       <span className="mr-1 text-[10px] font-bold opacity-70">{a.user_id === user.id ? '내' : '개인'}</span>
                                       {a.alias}
                                     </span>
-                                    <button aria-label={`Remove alias ${a.alias}`} className="ml-1" onClick={() => void removeAlias(a.id)}>
+                                    <button aria-label={`Remove alias ${a.alias}`} className="ml-1 rounded-full hover:bg-danger-soft hover:text-danger" onClick={() => void removeAlias(a.id, a.alias)}>
                                       <X size={12} />
                                     </button>
                                   </Pill>
@@ -689,7 +691,7 @@ export function ProjectsPage() {
                                       {a.alias}
                                     </span>
                                     {isAdmin && (
-                                      <button aria-label={`Remove alias ${a.alias}`} className="ml-1" onClick={() => void removeAlias(a.id)}>
+                                      <button aria-label={`Remove alias ${a.alias}`} className="ml-1 rounded-full hover:bg-danger-soft hover:text-danger" onClick={() => void removeAlias(a.id, a.alias)}>
                                         <X size={12} />
                                       </button>
                                     )}
@@ -800,14 +802,14 @@ export function ProjectsPage() {
                                 <Lock size={13} aria-label="삭제 불가" />
                               </span>
                             ) : p.hidden ? (
-                              <Button variant="ghost" className="whitespace-nowrap !px-2 !py-1 text-xs" aria-label={`Restore ${p.name}`} onClick={() => void restoreProject(p)}>
+                              <Button variant="edit" size="sm" className="whitespace-nowrap" aria-label={`Restore ${p.name}`} onClick={() => void restoreProject(p)}>
                                 <RotateCcw size={14} /> 되돌리기
                               </Button>
                             ) : (
                               <button
                                 aria-label={`Remove ${p.name}`}
                                 title="삭제 (숨김 · 되돌리기 가능 · 삭제 이력에 남음)"
-                                className="rounded-control p-1.5 text-muted hover:bg-black/5 hover:text-[#9a3a0e]"
+                                className={cx('rounded-control p-1.5', TONE.dangerText)}
                                 onClick={() => setConfirmDelete(p)}
                               >
                                 <Trash2 size={15} />
@@ -849,7 +851,7 @@ export function ProjectsPage() {
                             <button
                               aria-label={`Remove ${item.name}`}
                               title="Non-Work 지우기 (이미 적은 기록은 그대로)"
-                              className="rounded-control p-1.5 text-muted hover:bg-black/5 hover:text-[#9a3a0e]"
+                              className={cx('rounded-control p-1.5', TONE.dangerText)}
                               onClick={() => void removeNonwork(item)}
                             >
                               <Trash2 size={15} />
@@ -952,7 +954,7 @@ export function ProjectsPage() {
           </div>
           {!canOpenToAll(user) && <p className="mt-2 text-xs text-muted">전체 공개는 admin·L3가 합니다. 추가한 뒤 적용범위 칸의 ‘공개 요청’으로 직속 상위자에게 요청할 수 있습니다.</p>}
           <div className="mt-5 flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setScopeAsk(null)}>
+            <Button variant="neutral" onClick={() => setScopeAsk(null)}>
               취소
             </Button>
             <Button onClick={() => void addProject(scopeAsk)}>추가</Button>
@@ -1009,10 +1011,12 @@ export function ProjectsPage() {
             )}
           </ul>
           <div className="mt-5 flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setConfirmDelete(null)}>
+            <Button variant="neutral" onClick={() => setConfirmDelete(null)}>
               취소
             </Button>
-            <Button onClick={() => void removeProject(confirmDelete)}>삭제</Button>
+            <Button variant="dangerStrong" onClick={() => void removeProject(confirmDelete)}>
+              삭제
+            </Button>
           </div>
         </Modal>
       )}
@@ -1044,7 +1048,7 @@ export function ProjectsPage() {
             </div>
           </div>
           <div className="mt-5 flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setPreview(null)}>
+            <Button variant="neutral" onClick={() => setPreview(null)}>
               Cancel
             </Button>
             <Button onClick={() => void apply()} disabled={busy}>
@@ -1113,7 +1117,7 @@ function ListImportReview({
         ))}
       </div>
       <div className="mt-5 flex justify-end gap-2">
-        <Button variant="outline" onClick={onCancel}>
+        <Button variant="neutral" onClick={onCancel}>
           취소
         </Button>
         <Button onClick={onApply} disabled={busy || changes === 0}>

@@ -1,5 +1,6 @@
 // Browser smoke test of JARVIS in demo mode (localStorage). Run: node e2e.cjs
 const { chromium } = require('playwright')
+const { autoConfirm } = require('./confirm.cjs')
 const path = require('path')
 const E = __dirname
 const BASE = 'http://localhost:4173'
@@ -22,6 +23,7 @@ function expect(cond, msg) {
   page.on('console', (m) => m.type() === 'error' && !/ERR_TUNNEL_CONNECTION_FAILED/.test(m.text()) && errors.push(m.text()))
   page.on('requestfailed', (r) => !r.url().includes('cdn.jsdelivr.net') && errors.push('request failed: ' + r.url()))
   page.on('dialog', (d) => d.accept())
+  await autoConfirm(page)
   const shot = async (name) => SHOTS && (await page.screenshot({ path: path.join(SHOTS, name + '.png') }))
 
   // Home
