@@ -38,12 +38,15 @@ export function useLeaveBalances(ids: string[]) {
 
 const md = (d: string) => d.slice(5).replace('-', '/')
 
-/** "12/04 기준 12일 · 사용 1일 · 예정 1.5일", or from the hire date "근속 2년 · 03/04~03/03 15일 · 사용 1일" */
-export const balanceDetail = (b: BalanceRow) => {
+/**
+ * "12/04 기준 12일 · 사용 1일 · 예정 1.5일", or from the hire date "근속 2년 · 03/04~03/03 15일 · 사용 1일" —
+ * without `service` (Calendar → 팀원정보, 2026-12-07: 근속 has its own line there) "연차 03/04~03/03 15일 · …"
+ */
+export const balanceDetail = (b: BalanceRow, service = true) => {
   const y = b.year
   const start = b.start.manual
     ? `${md(b.start.date)} 기준 ${daysText(b.start.days)}`
-    : y && `${y.years ? `근속 ${y.years}년` : '1년 미만(매달 1일)'} · ${md(y.from)}~${md(y.to)} ${daysText(y.days)}`
+    : y && `${!y.years ? '1년 미만(매달 1일) ·' : service ? `근속 ${y.years}년 ·` : '연차'} ${md(y.from)}~${md(y.to)} ${daysText(y.days)}`
   return [start, b.used && `사용 ${daysText(b.used)}`, b.planned && `예정 ${daysText(b.planned)}`].filter(Boolean).join(' · ')
 }
 

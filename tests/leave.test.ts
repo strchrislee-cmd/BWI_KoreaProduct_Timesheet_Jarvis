@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMonths, canDeleteLeave, canSetLeaveFor, daysText, leaveBalance, leaveLength, leaveRange, leaveWhen, leaveYear, showsLeave, upcomingLeave } from '../src/domain/leave'
+import { addMonths, anniversary, canDeleteLeave, canSetLeaveFor, daysText, leaveBalance, leaveLength, leaveRange, leaveWhen, leaveYear, serviceBadge, serviceLength, serviceText, showsLeave, upcomingLeave } from '../src/domain/leave'
 import type { LeaveType } from '../src/domain/types'
 import { NEWS_KIND_LABEL, newsTabOf } from '../src/domain/news'
 import { DEFAULT_LEAVE_HOURS, LEAVE_TARGET } from '../src/domain/aggregate'
@@ -152,5 +152,33 @@ describe('연차 자동 발생 (2026-12-06, 0037: 입사일 · 근로기준법 6
 
   it('nothing to start from before the hire date (with no remaining leave by hand)', () => {
     expect(leaveBalance({ user_id: 'u', base_date: null, base_days: null, hire_date: '2027-01-04' }, [], '2026-12-08')).toBeNull()
+  })
+})
+
+describe('팀원정보: 근속 · 배지 · 입사 기념일 (2026-12-07)', () => {
+  it('근속: whole years and months, and the days with the hire date as the first', () => {
+    expect(serviceLength('2016-12-20', '2026-12-07')).toEqual({ years: 9, months: 11, days: 3640 })
+    expect(serviceLength('2026-12-07', '2026-12-07')).toEqual({ years: 0, months: 0, days: 1 })
+    expect(serviceLength('2016-12-07', '2026-12-07')).toEqual({ years: 10, months: 0, days: 3653 })
+    expect(serviceLength('2026-12-08', '2026-12-07')).toBeNull()
+  })
+  it('근속 글자', () => {
+    expect(serviceText({ years: 9, months: 11, days: 3640 })).toBe('9년 11개월 (3,640일)')
+    expect(serviceText({ years: 10, months: 0, days: 3653 })).toBe('10년 (3,653일)')
+    expect(serviceText({ years: 0, months: 3, days: 95 })).toBe('3개월 (95일)')
+    expect(serviceText({ years: 0, months: 0, days: 1 })).toBe('0개월 (1일)')
+  })
+  it('배지: 5 from five years, 10 from ten, 15 from fifteen', () => {
+    expect([0, 4, 5, 9, 10, 14, 15, 23].map(serviceBadge)).toEqual([null, null, 5, 5, 10, 10, 15, 20])
+  })
+  it('기념일: every year, from 30 days before to the day itself', () => {
+    expect(anniversary('2016-12-20', '2026-12-07')).toEqual({ years: 10, date: '2026-12-20', daysLeft: 13 })
+    expect(anniversary('2016-12-07', '2026-12-07')).toEqual({ years: 10, date: '2026-12-07', daysLeft: 0 })
+    expect(anniversary('2025-01-06', '2026-12-07')).toEqual({ years: 2, date: '2027-01-06', daysLeft: 30 })
+    expect(anniversary('2025-01-07', '2026-12-07')).toBeNull() // 31 days away
+    expect(anniversary('2016-12-06', '2026-12-07')).toBeNull() // yesterday: next is a year away
+    expect(anniversary('2026-11-20', '2026-12-07')).toBeNull() // the first one is a year away
+    expect(anniversary('2024-02-29', '2026-02-20')).toEqual({ years: 2, date: '2026-02-28', daysLeft: 8 }) // 02-29 → 02-28
+    expect(anniversary('2027-01-01', '2026-12-07')).toBeNull() // before the hire date
   })
 })

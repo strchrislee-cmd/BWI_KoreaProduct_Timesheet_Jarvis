@@ -116,9 +116,9 @@ export function isoWeek(date: string): { year: number; week: number } {
 }
 
 export function monthGrid(date: string): string[] {
-  // 6 weeks × 7 days starting on the Monday on/before the 1st of the month
+  // 6 weeks × 7 days starting on the Sunday on/before the 1st of the month (the Calendar, 2026-12-07: 일월화수목금토)
   const first = date.slice(0, 8) + '01'
-  const start = mondayOf(first)
+  const start = addDays(first, -toUtc(first).getUTCDay())
   return Array.from({ length: 42 }, (_, i) => addDays(start, i))
 }
 

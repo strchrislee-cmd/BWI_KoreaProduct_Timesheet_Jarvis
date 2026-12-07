@@ -64,11 +64,17 @@ export function canSetLeaveFor(me: Pick<Profile, 'id' | 'role' | 'team'>, target
  */
 export const showsLeave = (p: Pick<Profile, 'role'> | undefined) => p?.role !== 'admin'
 
+/** what both stores say when a leave is not mine to change (0038) */
+export const LEAVE_EDIT_PROBLEM = '이 일정은 본인, 넣은 사람, 관리자만 고칠 수 있습니다.'
+
 /** what both stores say when the person is not mine to set */
 export const LEAVE_FOR_OTHERS_PROBLEM = '같은 팀(조직도) 사람의 일정만 넣을 수 있습니다.'
 
-/** who may delete a leave: the person, whoever put it in, an admin */
+/** who may delete a leave: the person, whoever put it in, an admin — and (0038, 2026-12-07) change it */
 export const canDeleteLeave = (me: Pick<Profile, 'id' | 'role'>, l: Pick<LeaveRequest, 'user_id' | 'created_by'>) => l.user_id === me.id || l.created_by === me.id || me.role === 'admin'
+
+/** what an edit changes (0038): the kind, the dates, the hours, the reason — whose leave it is and who put it in stay */
+export type LeaveEdit = Pick<LeaveRequest, 'leave_type' | 'start_date' | 'end_date' | 'hours_per_day' | 'note'>
 
 
 /**
@@ -174,3 +180,36 @@ export function leaveBalance(b: Pick<LeaveBalance, 'user_id' | 'base_date' | 'ba
 
 /** 12 → "12일", 9.5 → "9.5일" */
 export const daysText = (n: number) => `${Math.round(n * 100) / 100}일`
+
+/**
+ * 근속 (2026-12-07, Calendar → 팀원정보): from the hire date to `today` — whole years and months, and the days with
+ * the hire date as the first. null before the hire date.
+ */
+export function serviceLength(hire: string, today: string): { years: number; months: number; days: number } | null {
+  if (today < hire) return null
+  const m = monthsBetween(hire, today)
+  return { years: Math.floor(m / 12), months: m % 12, days: dayNo(today) - dayNo(hire) + 1 }
+}
+
+/** "9년 11개월 (3,639일)", "10년 (3,653일)", "3개월 (95일)" */
+export function serviceText(s: { years: number; months: number; days: number }): string {
+  const ym = [s.years && `${s.years}년`, s.months && `${s.months}개월`].filter(Boolean).join(' ') || '0개월'
+  return `${ym} (${s.days.toLocaleString('en')}일)`
+}
+
+/** the service badge (2026-12-07): 5 from five years on, 10 from ten, 15 from fifteen, … (null before five) */
+export const serviceBadge = (years: number): number | null => (years >= 5 ? Math.floor(years / 5) * 5 : null)
+
+/**
+ * 입사 기념일 (2026-12-07): the next anniversary of the hire date when it is `within` days away or today — every year;
+ * `years` it marks. null when none is that close (or before the hire date).
+ */
+export function anniversary(hire: string, today: string, within = 30): { years: number; date: string; daysLeft: number } | null {
+  const s = serviceLength(hire, today)
+  if (!s) return null
+  const on = addMonths(hire, 12 * s.years)
+  if (s.years > 0 && on === today) return { years: s.years, date: today, daysLeft: 0 }
+  const next = addMonths(hire, 12 * (s.years + 1))
+  const daysLeft = dayNo(next) - dayNo(today)
+  return daysLeft <= within ? { years: s.years + 1, date: next, daysLeft } : null
+}

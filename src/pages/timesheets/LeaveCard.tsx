@@ -19,9 +19,10 @@ export const LEAVE_COLOR: Record<LeaveType, string> = {
  * One leave as an item card (2026-12-02; Calendar → Upcoming and the Home 휴가 widget): the reason (or the kind) ·
  * 오늘 / 진행 중 / 내일 / D-n · "…" only where it can be deleted; the person and the kind as chips · dates and length.
  * "등록: 이름" when someone else put it in (0032), on the first line (2026-12-04). Line 2 in columns that meet from
- * card to card (2026-12-04): 이름 | 종류 | 날짜 · 일수, a long one ends in "…".
+ * card to card (2026-12-04): 이름 | 종류 | 날짜 · 일수, a long one ends in "…". "…" → 일정 수정 (2026-12-07, 0038; the
+ * Calendar only: `onEdit`), for the same people as 삭제.
  */
-export function LeaveCard({ leave: l, today, person, color, registrar, onDelete, testId }: { leave: LeaveRequest; today: string; person: string; color: string; registrar?: string; onDelete?: () => Promise<void> | void; testId: string }) {
+export function LeaveCard({ leave: l, today, person, color, registrar, onDelete, onEdit, testId }: { leave: LeaveRequest; today: string; person: string; color: string; registrar?: string; onDelete?: () => Promise<void> | void; onEdit?: () => void; testId: string }) {
   const [open, setOpen] = useState(false)
   const kind = LEAVE_LABEL[l.leave_type]
   return (
@@ -40,7 +41,7 @@ export function LeaveCard({ leave: l, today, person, color, registrar, onDelete,
           {leaveWhen(l, today)}
         </span>
       }
-      menu={onDelete && { label: `More for ${l.note || kind}`, hint: '삭제', onClick: () => setOpen((v) => !v) }}
+      menu={(onDelete || onEdit) && { label: `More for ${l.note || kind}`, hint: [onEdit && '수정', onDelete && '삭제'].filter(Boolean).join(' · '), onClick: () => setOpen((v) => !v) }}
       grid={{
         cols: [NAME_W, col(CHIP_W, 35), COL_REST],
         cells: [
@@ -58,14 +59,29 @@ export function LeaveCard({ leave: l, today, person, color, registrar, onDelete,
         </span>
       }
     >
-      {open && onDelete && (
+      {open && (onDelete || onEdit) && (
         <div className="mt-1.5 flex items-center justify-end gap-2 text-xs">
           <button type="button" className="rounded-control px-2 py-0.5 font-semibold text-muted hover:bg-black/5" onClick={() => setOpen(false)}>
             닫기
           </button>
-          <button type="button" aria-label="Delete leave" className="rounded-control bg-[#fee2e2] px-2 py-0.5 font-semibold text-[#b91c1c] hover:bg-[#fecaca]" onClick={() => void onDelete()}>
-            이 일정 삭제
-          </button>
+          {onEdit && (
+            <button
+              type="button"
+              aria-label="Edit leave"
+              className="rounded-control bg-sage-light px-2 py-0.5 font-semibold text-primary hover:bg-sage"
+              onClick={() => {
+                setOpen(false)
+                onEdit()
+              }}
+            >
+              일정 수정
+            </button>
+          )}
+          {onDelete && (
+            <button type="button" aria-label="Delete leave" className="rounded-control bg-[#fee2e2] px-2 py-0.5 font-semibold text-[#b91c1c] hover:bg-[#fecaca]" onClick={() => void onDelete()}>
+              이 일정 삭제
+            </button>
+          )}
         </div>
       )}
     </ItemCard>

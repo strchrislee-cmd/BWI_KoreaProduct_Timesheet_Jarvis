@@ -1199,7 +1199,7 @@ select pg_temp.check(pg_temp.affected($$insert into leave_requests (user_id, lea
 select pg_temp.check((select created_by from list_team_leave('2027-03-01', '2027-03-31', array['00000000-0000-0000-0000-00000000000f']::uuid[]) where note = '대신 등록') = '00000000-0000-0000-0000-00000000000c', '… who put it in is kept (list_team_leave gives created_by)');
 select pg_temp.expect_error($$insert into leave_requests (user_id, leave_type, start_date, end_date, hours_per_day) values ('00000000-0000-0000-0000-000000000011', 'annual', '2027-03-10', '2027-03-10', 8)$$, 'not for someone of another team (시험팀)');
 select pg_temp.expect_error($$insert into leave_requests (user_id, leave_type, start_date, end_date, hours_per_day, created_by) values ('00000000-0000-0000-0000-00000000000f', 'annual', '2027-03-11', '2027-03-11', 8, '00000000-0000-0000-0000-00000000000f')$$, 'always as yourself (created_by is you)');
-select pg_temp.check(pg_temp.affected($$update leave_requests set note = 'x' where note = '대신 등록'$$) = 0, 'putting it in does not let you change it');
+select pg_temp.check(pg_temp.affected($$update leave_requests set note = '대신 등록' where note = '대신 등록'$$) = 1, 'who put it in may change it too (0038; before: only the person and admins)');
 reset role;
 select pg_temp.check((select count(*) from team_news where kind = 'leave' and tab = 'work' and team = '설계팀' and actor_id = '00000000-0000-0000-0000-00000000000c') = 1, '새로운 소식 → 업무: 일정 등록, for the person''s team, by who put it in');
 select pg_temp.check((select title from team_news where kind = 'leave') = (select name from profiles where id = '00000000-0000-0000-0000-00000000000f') || ' · Annual leave', '… the person and the kind');
@@ -1492,3 +1492,30 @@ select pg_temp.expect_error($$select count(*) from plan_events$$, 'anon cannot r
 select pg_temp.expect_error($$select * from board_post_reads('00000000-0000-0000-0000-0000000000c1')$$, 'anon cannot read notice reads');
 select set_config('request.jwt.claims', '', false);
 reset role;
+
+-- ── 0038 일정 수정: the person, whoever put it in, an admin; whose / who put it in / when stay; the news follows ──
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+insert into leave_requests (id, user_id, leave_type, start_date, end_date, hours_per_day, note) values ('00000000-0000-0000-0000-0000000000f8', '00000000-0000-0000-0000-00000000000f', 'annual', '2027-04-05', '2027-04-06', 8, '대신 넣은 휴가');
+select pg_temp.check(pg_temp.affected($$update leave_requests set leave_type = 'biz_trip', end_date = '2027-04-07', note = '출장으로 바꿈' where id = '00000000-0000-0000-0000-0000000000f8'$$) = 1, 'who put it in changes it');
+update leave_requests set user_id = '00000000-0000-0000-0000-00000000000c', created_by = '00000000-0000-0000-0000-00000000000f', created_at = '2020-01-01' where id = '00000000-0000-0000-0000-0000000000f8';
+reset role;
+select pg_temp.check((select user_id = '00000000-0000-0000-0000-00000000000f' and created_by = '00000000-0000-0000-0000-00000000000c' and created_at > '2026-01-01' from leave_requests where id = '00000000-0000-0000-0000-0000000000f8'), '… whose leave it is, who put it in and when stay');
+select pg_temp.check((select title from team_news where kind = 'leave' and ref_id = '00000000-0000-0000-0000-0000000000f8') = (select name from profiles where id = '00000000-0000-0000-0000-00000000000f') || ' · Business trip', 'the 새로운 소식 follows the new kind');
+select pg_temp.check((select detail from team_news where kind = 'leave' and ref_id = '00000000-0000-0000-0000-0000000000f8') = '04/05–04/07 · 출장으로 바꿈', '… and the new dates and reason');
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check(pg_temp.affected($$update leave_requests set note = '본인이 고침' where id = '00000000-0000-0000-0000-0000000000f8'$$) = 1, 'the person changes it');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-000000000011');
+select pg_temp.check(pg_temp.affected($$update leave_requests set note = '남이 고침' where id = '00000000-0000-0000-0000-0000000000f8'$$) = 0, 'someone else does not');
+reset role;
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check(pg_temp.affected($$update leave_requests set hours_per_day = 4 where id = '00000000-0000-0000-0000-0000000000f8'$$) = 1, 'an admin does');
+select pg_temp.expect_error($$update leave_requests set end_date = '2027-04-01' where id = '00000000-0000-0000-0000-0000000000f8'$$, 'an edit still ends on or after its start');
+reset role;
+select pg_temp.check((select note = '본인이 고침' and hours_per_day = 4 from leave_requests where id = '00000000-0000-0000-0000-0000000000f8'), '… the edits that were allowed are kept');
+delete from leave_requests where id = '00000000-0000-0000-0000-0000000000f8';
+select pg_temp.check((select count(*) from team_news where kind = 'leave' and ref_id = '00000000-0000-0000-0000-0000000000f8') = 0, 'deleting it takes its news away');

@@ -1,5 +1,5 @@
 import type { TeamNews } from '../domain/news'
-import { LEAVE_FOR_OTHERS_PROBLEM, type LeaveBalance } from '../domain/leave'
+import { LEAVE_EDIT_PROBLEM, LEAVE_FOR_OTHERS_PROBLEM, type LeaveBalance, type LeaveEdit } from '../domain/leave'
 import { unappliedItems } from '../domain/proposals'
 import type { KanbanCard, KanbanMove, KanbanStatus, KanbanTask, MoveReason } from '../domain/kanban'
 import type { NewRequest, WorkRequest } from '../domain/requests'
@@ -792,6 +792,12 @@ export class SupabaseStore implements DataStore {
     if (res.error && /row-level security/.test(res.error.message) && leave.user_id !== (await this.userId()))
       throw new Error(`${LEAVE_FOR_OTHERS_PROBLEM} 같은 팀인데도 안 되면 DB 변경 0032를 실행해야 합니다.`)
     must(res)
+  }
+  async updateLeave(id: string, edit: LeaveEdit) {
+    const { leave_type, start_date, end_date, hours_per_day, note } = edit
+    const res = await this.sb.from('leave_requests').update({ leave_type, start_date, end_date, hours_per_day, note }).eq('id', id).select('id')
+    // not mine to change (before 0038 whoever put it in could not either: only the person and admins)
+    if (!must<{ id: string }[]>(res).length) throw new Error(LEAVE_EDIT_PROBLEM)
   }
   async deleteLeave(id: string) {
     must(await this.sb.from('leave_requests').delete().eq('id', id))

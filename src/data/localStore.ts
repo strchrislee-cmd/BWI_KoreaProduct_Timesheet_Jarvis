@@ -44,7 +44,7 @@ import { mergedInto, type CardMerge } from '../domain/cardMerges'
 import { EDIT_NOTE_MAX, NOTICE_TAG, ONBOARDING_TAG, canCheckReads, canDeletePost, canEditPost, canPin, canDeleteComment, editChanges, keepsEditHistory, keepsOnboardingTag, postProblem, type BoardComment, type BoardPost, type BoardPostEdit, type BoardTag } from '../domain/board'
 import { canEditPlan, cleanPlan, planProblem, type PlanEvent, type PlanEventInput } from '../domain/planner'
 import type { NewsKind, TeamNews } from '../domain/news'
-import { LEAVE_FOR_OTHERS_PROBLEM, LEAVE_LABEL, canDeleteLeave, canSetLeaveFor, leaveRange, type LeaveBalance } from '../domain/leave'
+import { LEAVE_EDIT_PROBLEM, LEAVE_FOR_OTHERS_PROBLEM, LEAVE_LABEL, canDeleteLeave, canSetLeaveFor, leaveRange, type LeaveBalance, type LeaveEdit } from '../domain/leave'
 import { unappliedItems } from '../domain/proposals'
 
 // Demo mode: same behaviour as the Supabase schema, persisted in localStorage.
@@ -1464,6 +1464,18 @@ export class LocalStore implements DataStore {
     const old = this.state.planEvents.find((x) => x.id === id)
     if (old && !canEditPlan(old, this.me())) throw new Error('일정은 넣은 사람 · 관리자 · L3만 지울 수 있습니다.')
     this.mutate((s) => (s.planEvents = s.planEvents.filter((x) => x.id !== id)))
+  }
+  async updateLeave(id: string, edit: LeaveEdit) {
+    // as 0038: the person, whoever put it in, an admin; whose it is and who put it in stay; the news follows
+    if (edit.end_date < edit.start_date) throw new Error('End date is before start date')
+    const l = this.state.leaves.find((x) => x.id === id)
+    if (!l || !canDeleteLeave(this.me(), l)) throw new Error(LEAVE_EDIT_PROBLEM)
+    this.mutate((s) => {
+      const row = s.leaves.find((x) => x.id === id)!
+      Object.assign(row, { leave_type: edit.leave_type, start_date: edit.start_date, end_date: edit.end_date, hours_per_day: edit.hours_per_day, note: edit.note })
+      const name = s.profiles.find((p) => p.id === row.user_id)?.name ?? ''
+      for (const n of s.teamNews) if (n.kind === 'leave' && n.ref_id === id) Object.assign(n, { title: `${name} · ${LEAVE_LABEL[row.leave_type]}`, detail: [leaveRange(row), row.note.trim()].filter(Boolean).join(' · ') })
+    })
   }
   async deleteLeave(id: string) {
     const l = this.state.leaves.find((x) => x.id === id)

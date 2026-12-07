@@ -1075,6 +1075,21 @@ end $$;
 
 
 --
+-- Name: leave_requests_keep(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.leave_requests_keep() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+  new.user_id := old.user_id;
+  new.created_by := old.created_by;
+  new.created_at := old.created_at;
+  return new;
+end $$;
+
+
+--
 -- Name: leave_requests_news(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1086,6 +1101,7 @@ declare
   t text;
   who text;
   kind_label text;
+  line text;
 begin
   if tg_op = 'DELETE' then
     delete from public.team_news where ref_id = old.id and kind = 'leave';
@@ -1094,23 +1110,24 @@ begin
   if new.created_by is null or new.created_by = new.user_id then
     return new;
   end if;
-  t := public.team_of(new.user_id);
-  if t is null then
-    return new;
-  end if;
   who := (select name from public.profiles where id = new.user_id);
   kind_label := case new.leave_type
     when 'annual' then 'Annual leave' when 'half_am' then 'Half-day AM' when 'half_pm' then 'Half-day PM'
     when 'sick' then 'Sick leave' when 'company' then 'Company leave' when 'biz_trip' then 'Business trip'
     when 'parental' then 'Parental leave' when 'gemba_walk' then 'Gemba walk' else new.leave_type::text end;
+  line := to_char(new.start_date, 'MM/DD') || case when new.end_date <> new.start_date then '–' || to_char(new.end_date, 'MM/DD') else '' end
+    || case when btrim(new.note) <> '' then ' · ' || new.note else '' end;
+  if tg_op = 'UPDATE' then
+    update public.team_news set title = coalesce(who, '') || ' · ' || kind_label, detail = line
+      where ref_id = new.id and kind = 'leave';
+    return new;
+  end if;
+  t := public.team_of(new.user_id);
+  if t is null then
+    return new;
+  end if;
   insert into public.team_news (tab, kind, team, actor_id, title, detail, ref_id)
-  values (
-    'work', 'leave', t, new.created_by,
-    coalesce(who, '') || ' · ' || kind_label,
-    to_char(new.start_date, 'MM/DD') || case when new.end_date <> new.start_date then '–' || to_char(new.end_date, 'MM/DD') else '' end
-      || case when btrim(new.note) <> '' then ' · ' || new.note else '' end,
-    new.id
-  );
+  values ('work', 'leave', t, new.created_by, coalesce(who, '') || ' · ' || kind_label, line, new.id);
   return new;
 end $$;
 
@@ -3424,10 +3441,17 @@ CREATE TRIGGER kanban_moves_news AFTER INSERT ON public.kanban_moves FOR EACH RO
 
 
 --
+-- Name: leave_requests leave_requests_keep; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER leave_requests_keep BEFORE UPDATE ON public.leave_requests FOR EACH ROW EXECUTE FUNCTION public.leave_requests_keep();
+
+
+--
 -- Name: leave_requests leave_requests_news; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER leave_requests_news AFTER INSERT OR DELETE ON public.leave_requests FOR EACH ROW EXECUTE FUNCTION public.leave_requests_news();
+CREATE TRIGGER leave_requests_news AFTER INSERT OR DELETE OR UPDATE ON public.leave_requests FOR EACH ROW EXECUTE FUNCTION public.leave_requests_news();
 
 
 --
@@ -4382,7 +4406,7 @@ CREATE POLICY leave_select ON public.leave_requests FOR SELECT TO authenticated 
 -- Name: leave_requests leave_update; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY leave_update ON public.leave_requests FOR UPDATE TO authenticated USING (((user_id = auth.uid()) OR public.is_admin())) WITH CHECK (((user_id = auth.uid()) OR public.is_admin()));
+CREATE POLICY leave_update ON public.leave_requests FOR UPDATE TO authenticated USING (((user_id = auth.uid()) OR (created_by = auth.uid()) OR public.is_admin())) WITH CHECK (((user_id = auth.uid()) OR (created_by = auth.uid()) OR public.is_admin()));
 
 
 --
@@ -5167,6 +5191,14 @@ GRANT ALL ON FUNCTION public.kanban_cards_project_no() TO service_role;
 
 REVOKE ALL ON FUNCTION public.kanban_moves_news() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.kanban_moves_news() TO service_role;
+
+
+--
+-- Name: FUNCTION leave_requests_keep(); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.leave_requests_keep() TO authenticated;
+GRANT ALL ON FUNCTION public.leave_requests_keep() TO service_role;
 
 
 --

@@ -30,7 +30,7 @@ import type { TeamNews } from '../domain/news'
 import type { CardMerge } from '../domain/cardMerges'
 import type { BoardComment, BoardPost, BoardPostEdit, BoardRead, BoardTag } from '../domain/board'
 import type { PlanEvent, PlanEventInput } from '../domain/planner'
-import type { LeaveBalance } from '../domain/leave'
+import type { LeaveBalance, LeaveEdit } from '../domain/leave'
 
 /**
  * Everything the UI needs from persistence. Two implementations:
@@ -184,6 +184,8 @@ export interface DataStore {
   /** everyone's leave is open to all (0018): type, dates and hours; the note only your own (admins: all) */
   listTeamLeave(userIds: string[], from: string, to: string): Promise<LeaveRequest[]>
   addLeave(leave: Omit<LeaveRequest, 'id'>): Promise<void>
+  /** (0038) the person, whoever put it in, an admin: change a leave's kind, dates, hours and reason (the news follows) */
+  updateLeave(id: string, edit: LeaveEdit): Promise<void>
   /** 잔여휴가 (0036): everyone's, open to all */
   listLeaveBalances(): Promise<LeaveBalance[]>
   /** admins and L3s: someone's remaining days on a day (days null: clear it) */
