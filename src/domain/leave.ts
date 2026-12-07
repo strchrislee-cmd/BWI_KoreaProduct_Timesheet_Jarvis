@@ -114,26 +114,43 @@ function monthsBetween(from: string, to: string): number {
   return n
 }
 
-/** a leave year from the hire date: its days (`from`…`to`), the leave it gives, the whole years worked by `from` */
+/** 연차 기간 (2026-12-07): the company's leave year starts on 07-01 and ends on 06-30 (not on the hire date) */
+export const LEAVE_YEAR_START_MONTH = 7
+
+/** the 07-01 that starts the leave year `d` is in */
+const leaveYearStart = (d: string) => makeDate(Number(d.slice(0, 4)) - (Number(d.slice(5, 7)) < LEAVE_YEAR_START_MONTH ? 1 : 0), LEAVE_YEAR_START_MONTH, 1)
+
+/** the leave year `today` is in: the days whose leave counts (`from`…`to`), the leave it gives, which year it is */
 export interface LeaveYear {
   from: string
   to: string
   days: number
-  /** 0: the first year (근속 1년 미만) */
+  /** leave years since the one the person was hired in: 0 the year of the hire, 1 the next (n+1년차) */
   years: number
+  /** years 1: the leave for the part of the year of the hire worked (15 × days / 365), in `days` with the months */
+  prorated?: number
 }
 
 /**
- * 연차 자동 발생 (2026-12-06, 근로기준법 60조): the leave year `today` is in, from the hire date. In the first year a
- * day for each whole month worked (at most 11); from one year on, 15 days a year, one more every two years from the
- * third (at most 25). Each year runs from the anniversary of the hire date. null before the hire date.
+ * 연차 자동 발생 (2026-12-06; 2026-12-07 the company's 07-01 leave year instead of the hire date): the leave year
+ * `today` is in. The year of the hire (hire date … 06-30): a day for each whole month worked. The next (07-01 …):
+ * those month days (at most 11) plus 15 × the days worked in the year of the hire / 365, with the leave counted from
+ * the hire date (so month days left from the year of the hire carry on). After that 15 days, one more every two
+ * years (at most 25), counting the year of the hire as the first (2019-11 hire: 2026-07-01 … 18 days).
+ * null before the hire date.
  */
 export function leaveYear(hire: string, today: string): LeaveYear | null {
   if (today < hire) return null
-  const months = monthsBetween(hire, today)
-  if (months < 12) return { from: hire, to: addDays(addMonths(hire, 12), -1), days: Math.min(11, months), years: 0 }
-  const n = Math.floor(months / 12)
-  return { from: addMonths(hire, 12 * n), to: addDays(addMonths(hire, 12 * (n + 1)), -1), days: Math.min(25, 15 + Math.floor((n - 1) / 2)), years: n }
+  const start = leaveYearStart(today)
+  const to = addDays(addMonths(start, 12), -1)
+  const n = Number(start.slice(0, 4)) - Number(leaveYearStart(hire).slice(0, 4))
+  const months = Math.min(11, monthsBetween(hire, today))
+  if (n === 0) return { from: hire, to, days: months, years: 0 }
+  if (n === 1) {
+    const prorated = Math.round(((15 * (dayNo(start) - dayNo(hire))) / 365) * 100) / 100
+    return { from: hire, to, days: Math.round((months + prorated) * 100) / 100, years: 1, prorated }
+  }
+  return { from: start, to, days: Math.min(25, 15 + Math.floor((n - 1) / 2)), years: n }
 }
 
 /** 잔여휴가 now, and where it starts from */

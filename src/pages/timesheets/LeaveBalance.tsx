@@ -7,7 +7,7 @@ import { cx } from '../../components/ui'
 
 // 잔여휴가 (2026-12-04, 0036): admins and L3s put in, in the Org Chart, each person's remaining days on a day; the
 // Calendar shows it now — minus the Annual leave / half days / Company leave put in after that day — to everyone.
-// (2026-12-06, 0037) or the 입사일: the leave of the current leave year is worked out from it (근로기준법).
+// (2026-12-06, 0037) or the 입사일: the leave of the current leave year (2026-12-07: 07-01 … 06-30) is worked out from it.
 
 export type BalanceRow = LeaveBalance & BalanceNow
 
@@ -39,14 +39,15 @@ export function useLeaveBalances(ids: string[]) {
 const md = (d: string) => d.slice(5).replace('-', '/')
 
 /**
- * "12/04 기준 12일 · 사용 1일 · 예정 1.5일", or from the hire date "근속 2년 · 03/04~03/03 15일 · 사용 1일" —
- * without `service` (Calendar → 팀원정보, 2026-12-07: 근속 has its own line there) "연차 03/04~03/03 15일 · …"
+ * "12/04 기준 12일 · 사용 1일 · 예정 1.5일", or from the hire date "4년차 · 07/01~06/30 16일 · 사용 1일" (the year
+ * of the hire "입사 첫해(매달 1일) · …", the next "매달 1일 + 비례 1.93일 · 05/15~06/30 7.93일") — without `service`
+ * (Calendar → 팀원정보, 2026-12-07: 근속 has its own line there) "연차 07/01~06/30 16일 · …"
  */
 export const balanceDetail = (b: BalanceRow, service = true) => {
   const y = b.year
   const start = b.start.manual
     ? `${md(b.start.date)} 기준 ${daysText(b.start.days)}`
-    : y && `${!y.years ? '1년 미만(매달 1일) ·' : service ? `근속 ${y.years}년 ·` : '연차'} ${md(y.from)}~${md(y.to)} ${daysText(y.days)}`
+    : y && `${!y.years ? '입사 첫해(매달 1일) ·' : y.years === 1 ? `매달 1일 + 비례 ${daysText(y.prorated ?? 0)} ·` : service ? `${y.years + 1}년차 ·` : '연차'} ${md(y.from)}~${md(y.to)} ${daysText(y.days)}`
   return [start, b.used && `사용 ${daysText(b.used)}`, b.planned && `예정 ${daysText(b.planned)}`].filter(Boolean).join(' · ')
 }
 
@@ -66,7 +67,7 @@ export function BalanceInputs({ person, row, saved, today, onSave, onHire }: { p
         key={`h-${hire}`}
         type="date"
         aria-label={`Hire date of ${person.name}`}
-        title="입사일을 넣으면 근로기준법대로 올해(입사 기념일부터 1년) 연차가 자동으로 계산됩니다"
+        title="입사일을 넣으면 이번 연차 기간(7월 1일 ~ 6월 30일)의 연차가 자동으로 계산됩니다"
         className="field !h-7 !w-auto !py-0 text-xs"
         defaultValue={hire}
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}

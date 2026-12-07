@@ -1,8 +1,10 @@
 // 2026-12-06 (0037): 공지 읽음 확인 — on a 공지사항 post its author, admins and L3s see who has read it and who has
 // not, and "안 읽은 사람에게 다시 알림" makes it pop up again (for 7 days) for the people who have not read it.
 // 연차 자동 발생 — admins and L3s put a person's 입사일 in the Org Chart; the annual leave of the current leave year is
-// worked out from it (근로기준법 60조: under a year 1 day a month up to 11; then 15, +1 every two years up to 25), minus
-// the leave in that year; a remaining leave put in by hand inside the current leave year counts instead.
+// worked out from it (2026-12-07: the company's leave year 07-01 … 06-30 — the year of the hire 1 day a month; the next
+// the month days + 15 × days worked in the year of the hire / 365, counted from the hire date; then 15, +1 every two
+// years counting the year of the hire as the first, up to 25), minus the leave in that year; a remaining leave put in
+// by hand inside the current leave year counts instead.
 // Demo mode, made-up names and posts. REPORT=1 writes docs/test-reports/<date>-read-check-hire/ (see report.cjs).
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
@@ -15,12 +17,12 @@ const report = createReport({
   title: '공지 읽음 확인 · 다시 알림 · 입사일로 연차 자동 발생',
   suite: 'tests/e2e/readcheck.e2e.cjs',
   request:
-    '편의: 공지 읽음 확인, 연차 자동 발생. (결정) 읽음 확인은 공지사항 글의 작성자 · 관리자 · L3가 읽은 사람/안 읽은 사람을 보고, 다시 알림을 누르면 안 읽은 사람에게 7일 동안 팝업이 다시 뜸. 연차는 근로기준법대로 입사일 기준(1년 미만 매달 1일 최대 11일, 1년부터 15일, 3년차부터 2년마다 +1, 최대 25일). 입사일은 Org Chart에서 관리자 · L3가 입력. 올해 연차 기간 안의 기준일로 직접 넣은 잔여휴가가 있으면 그 값이 우선.',
+    '편의: 공지 읽음 확인, 연차 자동 발생. (결정) 읽음 확인은 공지사항 글의 작성자 · 관리자 · L3가 읽은 사람/안 읽은 사람을 보고, 다시 알림을 누르면 안 읽은 사람에게 7일 동안 팝업이 다시 뜸. 연차는 근로기준법대로 입사일 기준(1년 미만 매달 1일 최대 11일, 1년부터 15일, 3년차부터 2년마다 +1, 최대 25일). 입사일은 Org Chart에서 관리자 · L3가 입력. 올해 연차 기간 안의 기준일로 직접 넣은 잔여휴가가 있으면 그 값이 우선. (2026-12-07 변경) "회사는 7/1 기준으로 초기화" → 연차 기간 7/1 ~ 6/30, 근속 가산은 입사한 기간을 1년차로.',
   criteria: [
     '공지사항 글 화면에 읽음 확인(읽음 n / 전체, 안 읽은 사람 이름순, 읽은 사람 읽은 순). 작성자는 빼고 셈.',
     '다시 알림: 누르면 안내 문구와 다시 알림 시각. 안 읽은 사람이 앱을 열면 그 공지가 팝업으로 다시 뜸(읽은 사람에게는 안 뜸). 팝업으로 보면 읽음 처리되고 다음 접속엔 안 뜸.',
     'L1 · L2(작성자 아님)와 공지사항이 아닌 글에는 읽음 확인이 없음.',
-    'Org Chart(관리자 · L3): 입사일을 넣으면 지금 연차 기간의 일수에서 그 기간에 쓴 · 예정 연차를 뺀 남은 일수. 1년 미만은 매달 1일.',
+    'Org Chart(관리자 · L3): 입사일을 넣으면 지금 연차 기간의 일수에서 그 기간에 쓴 · 예정 연차를 뺀 남은 일수. (2026-12-07) 연차 기간은 회사 기준 7/1 ~ 6/30: 입사한 기간은 매달 1일, 다음 기간은 매달 1일 + 비례(15 × 입사한 기간 근무일수 / 365, 입사일부터 셈), 그 뒤 15일 + 입사한 기간을 1년차로 2년마다 1일.',
     '직접 넣은 잔여휴가(기준일이 지금 연차 기간 안)가 있으면 그 값이 우선. Calendar 잔여휴가에도 같은 값과 근거. 입사일을 지우면 계산도 사라짐.',
   ],
 })
@@ -177,13 +179,13 @@ const report = createReport({
   const jia1 = await now(jia)
   const savedDh = (await state()).leaveBalances.find((b) => b.user_id === dh.id)
   const c5 = report.check({
-    name: 'Org Chart: 입사일 → 지금 연차 기간의 남은 연차 (근속 2년 15일 / 1년 미만 매달 1일)',
-    expected: "윤도현(2024-03-04) '→ 13.5일', '근속 2년 · 03/04~03/03 15일 · 사용 1일 · 예정 0.5일'(03/02 연차는 지난 기간이라 빼지 않음) · 서지아(2026-05-15) '→ 6일', '1년 미만(매달 1일) · 05/15~05/14 6일' · 저장: 입사일만(잔여 없음)",
+    name: 'Org Chart: 입사일 → 지금 연차 기간(7/1 ~ 6/30)의 남은 연차 (4년차 16일 / 입사 다음 기간 매달 1일 + 비례)',
+    expected: "윤도현(2024-03-04) '→ 14.5일', '4년차 · 07/01~06/30 16일 · 사용 1일 · 예정 0.5일'(03/02 연차는 지난 기간이라 빼지 않음) · 서지아(2026-05-15) '→ 7.93일', '매달 1일 + 비례 1.93일 · 05/15~06/30 7.93일'(6개월 + 15 × 47 / 365) · 저장: 입사일만(잔여 없음)",
     actual: `윤도현 '${dh1.text}', '${dh1.title}' · 서지아 '${jia1.text}', '${jia1.title}' · 저장: 입사 ${savedDh?.hire_date} · 잔여 ${savedDh?.base_days ?? '없음'}`,
     how: 'Hire date of … 입력 → balance-now 글자 · title, localStorage leaveBalances',
-    pass: dh1.text === '→ 13.5일' && dh1.title === '근속 2년 · 03/04~03/03 15일 · 사용 1일 · 예정 0.5일' && jia1.text === '→ 6일' && jia1.title === '1년 미만(매달 1일) · 05/15~05/14 6일' && savedDh?.hire_date === '2024-03-04' && savedDh?.base_days == null,
+    pass: dh1.text === '→ 14.5일' && dh1.title === '4년차 · 07/01~06/30 16일 · 사용 1일 · 예정 0.5일' && jia1.text === '→ 7.93일' && jia1.title === '매달 1일 + 비례 1.93일 · 05/15~06/30 7.93일' && savedDh?.hire_date === '2024-03-04' && savedDh?.base_days == null,
   })
-  await report.shot(page, { caption: 'Org Chart: 입사일 → 근로기준법대로 올해 연차 자동 계산', marks: [{ target: inputsOf(dh), n: c5, label: '입사일 · 남은 연차' }] })
+  await report.shot(page, { caption: 'Org Chart: 입사일 → 이번 연차 기간(7/1 ~ 6/30) 연차 자동 계산', marks: [{ target: inputsOf(dh), n: c5, label: '입사일 · 남은 연차' }] })
 
   // a remaining leave by hand, dated inside the current leave year, counts instead
   await page.getByLabel(`Remaining leave date of ${dh.name}`).fill('2026-12-04')
@@ -216,10 +218,10 @@ const report = createReport({
   const calJia = await cal(jia)
   const c6 = report.check({
     name: 'Calendar 팀원정보(2026-12-07, 전 잔여휴가): 같은 값과 근거 (직접 넣은 값 · 입사일 계산) + 입사일 · 근속',
-    expected: `${dh.name} 잔여 9.5일 · 입사 2024-03-04 · 근속 2년 9개월 (1,009일) · 12/04 기준 10일 · 예정 0.5일 / ${jia.name} 잔여 6일 · 입사 2026-05-15 · 근속 6개월 (207일) · 1년 미만(매달 1일) · 05/15~05/14 6일`,
+    expected: `${dh.name} 잔여 9.5일 · 입사 2024-03-04 · 근속 2년 9개월 (1,009일) · 12/04 기준 10일 · 예정 0.5일 / ${jia.name} 잔여 7.93일 · 입사 2026-05-15 · 근속 6개월 (207일) · 매달 1일 + 비례 1.93일 · 05/15~06/30 7.93일`,
     actual: `${calDh} / ${calJia}`,
     how: 'Calendar 팀원 체크 → leave-balance-row 글자',
-    pass: calDh === `${dh.name} 잔여 9.5일 입사 2024-03-04 · 근속 2년 9개월 (1,009일) 12/04 기준 10일 · 예정 0.5일` && calJia === `${jia.name} 잔여 6일 입사 2026-05-15 · 근속 6개월 (207일) 1년 미만(매달 1일) · 05/15~05/14 6일`,
+    pass: calDh === `${dh.name} 잔여 9.5일 입사 2024-03-04 · 근속 2년 9개월 (1,009일) 12/04 기준 10일 · 예정 0.5일` && calJia === `${jia.name} 잔여 7.93일 입사 2026-05-15 · 근속 6개월 (207일) 매달 1일 + 비례 1.93일 · 05/15~06/30 7.93일`,
   })
   await report.shot(page, { caption: 'Calendar → 팀원정보: 입사일 · 근속, 입사일로 계산한 연차와 직접 넣은 잔여휴가', marks: [{ target: rowOf(jia).locator('xpath=ancestor::ul[1]'), n: c6, label: '잔여휴가' }] })
   await page.goto(BASE + `/team/org?date=${DAY}`)
