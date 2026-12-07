@@ -1,13 +1,14 @@
 // Gantt → History (2026-12-06; named Gantt Chart until the same day): a person's Daily Log as bars — one row per project, time along the
-// top in buckets of 1 · 2 · 4 hours, a day, a week or a month. Pure helpers, tested in tests/gantt.test.ts.
+// top in buckets of 30 minutes (2026-12-07), 1 · 2 · 4 hours, a day, a week or a month. Pure helpers, tested in tests/gantt.test.ts.
 import { isNonworkTask, isTaskSlot } from './kanban'
 import { SLOT_HOURS, addDays, isoWeek, makeDate, mondayOf, slotToTime, weekdayIndex } from './time'
 import type { TimeSlot } from './types'
 
-export type GanttScale = '1h' | '2h' | '4h' | 'day' | 'week' | 'month'
+export type GanttScale = '30m' | '1h' | '2h' | '4h' | 'day' | 'week' | 'month'
 
 /** `slots`: half hours in a bucket (hour scales); `full`: the hours a bucket holds when it is all worked */
 export const GANTT_SCALES: { id: GanttScale; label: string; slots: number | null; full: number }[] = [
+  { id: '30m', label: '30분', slots: 1, full: 0.5 },
   { id: '1h', label: '1시간', slots: 2, full: 1 },
   { id: '2h', label: '2시간', slots: 4, full: 2 },
   { id: '4h', label: '4시간', slots: 8, full: 4 },
@@ -28,7 +29,7 @@ export interface GanttBucket {
   /** hour scales: the half hours of `date` it covers, [slotFrom, slotTo) */
   slotFrom: number
   slotTo: number
-  /** under the header: 09 · 3 · 11/30 · 12월 */
+  /** under the header: 09 · :30 · 3 · 11/30 · 12월 */
   label: string
   /** a second small line (the weekday of a day) */
   sub: string
@@ -97,7 +98,7 @@ export function ganttBuckets(scale: GanttScale, from: string, to: string, slots:
     for (let d = from; d <= to; d = addDays(d, 1)) {
       const group = `${md(d)} (${WEEKDAY_KO[weekdayIndex(d)]})`
       for (let s = start; s < stop; s += n) {
-        out.push({ date: d, end: d, slotFrom: s, slotTo: s + n, label: slotToTime(s).slice(0, 2), sub: '', group, title: `${group} ${slotToTime(s)}–${s + n >= 48 ? '24:00' : slotToTime(s + n)}`, weekend: weekdayIndex(d) >= 5 })
+        out.push({ date: d, end: d, slotFrom: s, slotTo: s + n, label: s % 2 ? ':30' : slotToTime(s).slice(0, 2), sub: '', group, title: `${group} ${slotToTime(s)}–${s + n >= 48 ? '24:00' : slotToTime(s + n)}`, weekend: weekdayIndex(d) >= 5 })
       }
     }
     return out

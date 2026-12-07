@@ -5,6 +5,7 @@
 // whole when nothing follows; a card on hover), flow lines in time order that slide with the rows.
 // (2026-12-07) The name column's width: drag the line after it (saved; double-click: back), and the flow lines get
 // rounded corners — out of a record's end, a few px over, down, into the next one (inside one day: the left ends).
+// (2026-12-07, 2nd) A 30-minute scale before 1 hour: one column per half hour (header 09 · :30 · 10 …).
 // Planner (0037) has its own suite (planner.e2e.cjs); here only its tab. Demo mode, made-up records. REPORT=1 writes docs/test-reports/<date>-gantt-history/.
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
@@ -17,7 +18,7 @@ const report = createReport({
   title: 'Gantt: History(시간 단위 · 프로젝트 순서 · 애니메이션 · Type · Task 글자 · 연결선 · 이름 칸 너비) · Planner 탭',
   suite: 'tests/e2e/gantt.e2e.cjs',
   request:
-    'Project 탭에 Gantt Chart 기능 추가. Planner와 History 두 가지. History는 프로젝트별로 내 업무 흐름을 1시간 · 2시간 · 4시간 · 일 · 주 · 월 단위로. 가로축은 시계열, 세로축은 프로젝트, 세로축의 프로젝트는 위아래로 이동 가능. 기준 시간대별 애니메이션 버튼을 누르면 특정 시간 간격으로 지정 범위부터 최근 날짜까지 업무 기록을 따라 흘러가게. (결정) 이번에는 History만, Planner는 "준비 중"으로 두고 다음에. / (같은 날 2차) Gantt Chart 이름을 Gantt로. Chart Item이 시간별로 어디로 연결되는지 연결선도 표시, 세로축 위치가 바뀌면 바뀐 위치로 연결선이 따라가게. 시간만 표시하지 말고 Type과 Task도 같이, 뒤에 데이터가 없으면 글자를 자르지 말고 전체를 표시, 뒤에 데이터가 있으면 데이터 기준으로 자르고 마우스 오버하면 카드로. (결정) 시간 순서 흐름, 같은 Task면 한 번만, 가장 오래 한 것 + 외 N, Planner도 같은 규칙. / (2026-12-07) 1번 항목(프로젝트 이름 칸)은 길이 조절이 가능하게 — 우측으로 더 길게 넘겨서 봐야 할 수도. 2번 항목(연결선)은 너무 90도로 떨어짐 — 작은 r이라도 넣고, r만큼 몇 픽셀 우측으로 간격이 있어도 좋으니 더 자연스럽고 예쁘게.',
+    'Project 탭에 Gantt Chart 기능 추가. Planner와 History 두 가지. History는 프로젝트별로 내 업무 흐름을 1시간 · 2시간 · 4시간 · 일 · 주 · 월 단위로. 가로축은 시계열, 세로축은 프로젝트, 세로축의 프로젝트는 위아래로 이동 가능. 기준 시간대별 애니메이션 버튼을 누르면 특정 시간 간격으로 지정 범위부터 최근 날짜까지 업무 기록을 따라 흘러가게. (결정) 이번에는 History만, Planner는 "준비 중"으로 두고 다음에. / (같은 날 2차) Gantt Chart 이름을 Gantt로. Chart Item이 시간별로 어디로 연결되는지 연결선도 표시, 세로축 위치가 바뀌면 바뀐 위치로 연결선이 따라가게. 시간만 표시하지 말고 Type과 Task도 같이, 뒤에 데이터가 없으면 글자를 자르지 말고 전체를 표시, 뒤에 데이터가 있으면 데이터 기준으로 자르고 마우스 오버하면 카드로. (결정) 시간 순서 흐름, 같은 Task면 한 번만, 가장 오래 한 것 + 외 N, Planner도 같은 규칙. / (2026-12-07) 1번 항목(프로젝트 이름 칸)은 길이 조절이 가능하게 — 우측으로 더 길게 넘겨서 봐야 할 수도. 2번 항목(연결선)은 너무 90도로 떨어짐 — 작은 r이라도 넣고, r만큼 몇 픽셀 우측으로 간격이 있어도 좋으니 더 자연스럽고 예쁘게. / (2026-12-07) Gantt 단위를 30분 단위도 만들어주세요',
   criteria: [
     'Projects 탭에 Gantt(내 프로젝트와 Mapping 사이), 그 안에 Planner · History 탭, History가 먼저 열림.',
     'History: 세로는 프로젝트(기간 안에서 처음 기록한 순서, Non-Work 제외), 가로는 시간. 기본은 최근 2주 · 일 단위. 이어진 칸은 한 막대, 칸마다 진하기.',
@@ -25,7 +26,7 @@ const report = createReport({
     '연결선: 시간 순서로 다음 기록이 다른 프로젝트 줄이면 앞 칸 → 다음 칸. 줄을 옮기면 선이 새 위치로 따라가고, 움직임이 있을 때는 줄과 함께 미끄러짐.',
     '(2026-12-07) 연결선 모양: 막대 끝에서 나와 몇 px 옆에서 둥글게(r) 꺾여 내려가고(올라가고), 다음 막대 앞 끝으로 둥글게 들어가거나(→) 바로 다음 칸이면 막대 위 · 아래로(↓ · ↑). 같은 날(칸) 안에서는 막대 왼쪽 끝으로 나가 다음 막대 왼쪽 끝으로(→). 선의 양 끝은 늘 막대에 붙음.',
     '(2026-12-07) 이름 칸 너비: 이름 칸 오른쪽 선을 끌어 넓히면 긴 이름이 다 보임, 내 설정에 저장(새로고침해도 그대로), 키보드 ← → 로 20px씩, 더블클릭하면 처음 너비. 옆으로 스크롤해도 선은 이름 칸 옆에 그대로.',
-    '단위 1시간 · 2시간 · 4시간 · 일 · 주 · 월로 바꾸면 가로 칸이 그 단위로. 시간 단위는 기록이 있는 시간대만.',
+    '단위 30분(2026-12-07) · 1시간 · 2시간 · 4시간 · 일 · 주 · 월로 바꾸면 가로 칸이 그 단위로. 시간 단위는 기록이 있는 시간대만. 30분은 칸 머리에 09 · :30 · 10 …',
     '줄 앞 손잡이를 끌어 프로젝트를 위아래로 옮기고, 새로고침해도 그 순서.',
     '재생: 기간의 처음부터 기록이 있는 칸만 차례로(지나간 칸까지만 보임, 지금 칸과 프로젝트 표시) 가장 최근 기록까지. 일시정지 · 이어서 재생 · 전체 보기, 간격 0.2–2초.',
   ],
@@ -241,7 +242,7 @@ const report = createReport({
   await page.waitForTimeout(300)
   const w4 = await wNow()
   const saved4 = (await state()).profiles.find((p) => p.id === 'demo-admin').preferences.ganttNameWidth
-  report.check({
+  const c2e = report.check({
     name: '이름 칸 너비: 새로고침해도 그대로, 키보드 ←로 20px 줄이기, 더블클릭하면 처음 너비(저장값도 지움)',
     expected: `새로고침 ${w0 + 200}px → ← ${w0 + 180}px → 더블클릭 ${w0}px, 저장 null`,
     actual: `새로고침 ${w2}px → ← ${w3}px → 더블클릭 ${w4}px, 저장 ${saved4}`,
@@ -251,19 +252,29 @@ const report = createReport({
 
   // ── 3. every scale ──
   const seen = {}
-  for (const sc of ['1h', '2h', '4h', 'day', 'week', 'month']) {
+  for (const sc of ['30m', '1h', '2h', '4h', 'day', 'week', 'month']) {
     await page.locator(`button[data-scale="${sc}"]`).click()
     await page.waitForFunction((v) => document.querySelector('[data-testid="gantt"]')?.dataset.scale === v, sc)
     const heads = (await page.getByTestId('gantt-head').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
     const general = (await rows()).find((r) => r.key === G)
     seen[sc] = `${await attr('data-buckets')}칸 ${heads.slice(0, 3).join(',')}… 일반[${general.bars.slice(0, 2).join(',')}]`
-    if (sc === '1h') await report.shot(page, { caption: '1시간 단위: 날짜마다 기록이 있는 시간대(09–18시)만', marks: [{ target: page.locator('button[data-scale="1h"]'), n: c2 + 2, label: '단위' }] })
+    if (sc === '30m') {
+      // scrolled to the first record (the period starts on a weekend with none)
+      await page.getByTestId('gantt').evaluate((el) => {
+        const left = Math.min(...[...el.querySelectorAll('[data-testid="gantt-bar"]')].map((b) => b.getBoundingClientRect().left))
+        el.scrollLeft += left - el.getBoundingClientRect().left - 300
+      })
+      await report.shot(page, { caption: '30분 단위: 칸 하나가 30분(09 · :30 · 10 …), 기록이 있는 시간대만 (첫 기록으로 스크롤)', marks: [{ target: page.locator('button[data-scale="30m"]'), n: c2e + 1, label: '30분' }] })
+      await page.getByTestId('gantt').evaluate((el) => (el.scrollLeft = 0))
+    }
+    if (sc === '1h') await report.shot(page, { caption: '1시간 단위: 날짜마다 기록이 있는 시간대(09–18시)만', marks: [{ target: page.locator('button[data-scale="1h"]'), n: c2e + 1, label: '단위' }] })
   }
   // three months by the month: the October record comes in
   await page.getByRole('button', { name: '3달', exact: true }).click()
   await page.waitForFunction(() => document.querySelector('[data-testid="gantt"]')?.dataset.buckets === '4')
   const months = `${(await page.getByTestId('gantt-head').allInnerTexts()).map((t) => t.trim()).join(',')} 일반[${(await rows()).find((r) => r.key === G).bars.join(',')}]`
   const want = {
+    '30m': '252칸 09,:30,10… 일반[54+4,72+2]',
     '1h': '126칸 09,10,11… 일반[27+2,36+1]',
     '2h': '70칸 08,10,12… 일반[15+2,20+1]',
     '4h': '42칸 08,12,16… 일반[9+1,12+1]',
@@ -272,7 +283,7 @@ const report = createReport({
     month: '2칸 11월,12월… 일반[0+2]',
   }
   report.check({
-    name: '단위 1시간 · 2시간 · 4시간 · 일 · 주 · 월, 기간 3달',
+    name: '단위 30분 · 1시간 · 2시간 · 4시간 · 일 · 주 · 월, 기간 3달',
     expected: `${Object.entries(want).map(([k, v]) => `${k}: ${v}`).join(' / ')} / 3달 · 월: 9월,10월,11월,12월 일반[1+3]`,
     actual: `${Object.entries(seen).map(([k, v]) => `${k}: ${v}`).join(' / ')} / 3달 · 월: ${months}`,
     how: 'data-scale 버튼 → data-buckets, gantt-head, 일반업무 줄의 gantt-bar',

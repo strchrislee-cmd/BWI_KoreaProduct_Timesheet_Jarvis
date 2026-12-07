@@ -17,7 +17,7 @@ import { displayName } from './projectUi'
 import { useTimesheets } from './TimesheetsLayout'
 
 /** a bucket's width in px */
-const COL_W: Record<GanttScale, number> = { '1h': 30, '2h': 34, '4h': 44, day: 34, week: 64, month: 84 }
+const COL_W: Record<GanttScale, number> = { '30m': 30, '1h': 30, '2h': 34, '4h': 44, day: 34, week: 64, month: 84 }
 const ROW_H = 34
 const HEAD_H = 46
 /** the space above and below a bar in its row */

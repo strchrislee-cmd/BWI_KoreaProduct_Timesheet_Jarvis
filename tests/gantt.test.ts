@@ -17,8 +17,8 @@ const slot = (date: string, index: number, project: string | null, extra: Partia
 })
 
 describe('Gantt Chart → History (2026-12-06)', () => {
-  it('offers 1 · 2 · 4 hours, a day, a week and a month', () => {
-    expect(GANTT_SCALES.map((s) => s.id)).toEqual(['1h', '2h', '4h', 'day', 'week', 'month'])
+  it('offers 30 minutes, 1 · 2 · 4 hours, a day, a week and a month', () => {
+    expect(GANTT_SCALES.map((s) => s.id)).toEqual(['30m', '1h', '2h', '4h', 'day', 'week', 'month'])
     expect(isGanttScale('week')).toBe(true)
     expect(isGanttScale('year')).toBe(false)
   })
@@ -36,6 +36,18 @@ describe('Gantt Chart → History (2026-12-06)', () => {
     // nothing logged: 09:00–18:00
     expect(ganttBuckets('1h', '2026-12-03', '2026-12-03').map((b) => b.label)).toEqual(['09', '10', '11', '12', '13', '14', '15', '16', '17'])
     expect(ganttBuckets('1h', '2026-12-04', '2026-12-03')).toEqual([])
+  })
+
+  it('30 minutes (2026-12-07): one bucket per half hour, from the first record to the last one', () => {
+    const slots = [slot('2026-12-03', 19, 'a'), slot('2026-12-03', 21, 'a')]
+    const m = ganttBuckets('30m', '2026-12-03', '2026-12-03', slots)
+    expect(m.map((b) => b.label)).toEqual([':30', '10', ':30'])
+    expect(m.map((b) => `${b.slotFrom}-${b.slotTo}`)).toEqual(['19-20', '20-21', '21-22'])
+    expect(m[0].title).toBe('12/3 (목) 09:30–10:00')
+    expect(ganttBuckets('30m', '2026-12-03', '2026-12-03').length).toBe(18)
+    // each half hour in its own bucket, half an hour each
+    const r = ganttRows(slots, m)
+    expect([...r[0].cells]).toEqual([[0, 0.5], [2, 0.5]])
   })
 
   it('days, weeks (from Monday) and months (from the 1st), with the header above', () => {
