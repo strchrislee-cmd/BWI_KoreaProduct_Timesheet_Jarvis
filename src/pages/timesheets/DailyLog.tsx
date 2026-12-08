@@ -12,10 +12,12 @@ import type { TaskTemplate, TimeSlot } from '../../domain/types'
 import { useAsync, useFillToViewport, useIsMobile, useMinuteClock } from '../../lib/hooks'
 import { useT } from '../../lib/i18n'
 import { sortItems } from '../../lib/ordering'
-import { categoryColor, templateColor } from './colors'
+import { categoryColor, chipBg, templateColor } from './colors'
 import { DailyGrid, type GridColors, type GridOptionsApi } from './grid/DailyGrid'
 import { applyTemplate, cellText, effectiveSlot, type CellChange, type GridContext } from './grid/gridModel'
-import { pastTaskNames } from '../../domain/kanban'
+import { cardKey, collapseCards, pastTaskNames, type KanbanCard, type KanbanGroup } from '../../domain/kanban'
+import { mergeRows, mergeSlots } from '../../domain/cardMerges'
+import { RowCardMenu } from './RowCardMenu'
 import { ImportWizard } from './ImportWizard'
 import { TemplatesTable } from './TemplatesTable'
 import { TodayDonut } from './TodayDonut'
@@ -29,7 +31,7 @@ import { PlanHint } from './planUi'
 import { syncKanban } from '../../data/kanbanSync'
 import { EMPTY_TASK_CONFIRM, QUICK_SLOTS, QUICK_TASKS, quickTaskFor, quickTaskName, slotOf } from '../../domain/quickTasks'
 import { QuickSlotTabs } from './QuickSlotTabs'
-import { withPersonalColors } from '../../domain/workTypes'
+import { WORK_TYPE_GRAY, withPersonalColors } from '../../domain/workTypes'
 import { orgRows } from '../../domain/org'
 import { TeamPicker, TeamSheets, type SheetBase } from './TeamSheets'
 import { applyItems, type AiCleanupResult, type ProposalItem } from '../../domain/aiCleanup'
@@ -117,6 +119,48 @@ export function DailyLog() {
   // Types in this user's own colours (Daily Log dropdown → … on a Type); the team colours stay in Projects
   const myWorkTypes = useMemo(() => withPersonalColors(workTypes, prefs.categoryColors), [workTypes, prefs.categoryColors])
   const workTypeById = useMemo(() => new Map(myWorkTypes.map((w) => [w.id, w])), [myWorkTypes])
+
+  // the … in front of a row (2026-12-08): the row's Kanban card — the Project · Type card the board shows it under
+  // (card merges counted) — with the same menu as on the Daily Kanban (이동 · 상세 보기 · 카드 삭제)
+  const mergesQ = useAsync(() => store.listCardMerges(), [store])
+  const merges = useMemo(() => mergesQ.data ?? [], [mergesQ.data])
+  const cardRows = useMemo(() => mergeRows(cardsQ.data ?? [], merges), [cardsQ.data, merges])
+  const cardGroups = useMemo(() => collapseCards(cardRows), [cardRows])
+  const cardOfRow = (i: number): KanbanGroup | undefined => {
+    const s = slots.get(i)
+    if (!s || s.kind !== 'work') return undefined
+    const key = cardKey(mergeSlots([s], merges)[0])
+    const g = cardGroups.find((c) => cardKey(c) === key)
+    // named by the row's Task (the card's title is its latest Task)
+    return g && { ...g, description: s.description.trim() || g.description }
+  }
+  const [rowCard, setRowCard] = useState<{ index: number; anchor: DOMRect } | null>(null)
+  const closeRowCard = useCallback(() => setRowCard(null), [])
+  useEffect(() => setRowCard(null), [date, engineer.id])
+  const openCard = rowCard ? cardOfRow(rowCard.index) : undefined
+  const projectLabel = (c: KanbanCard) => {
+    const p = c.group_project_id ? byId.get(c.group_project_id) : undefined
+    return p ? displayName(p) : c.label ? `⚠ ${c.label}` : ''
+  }
+  const cardChips = (c: KanbanCard) => {
+    const p = c.group_project_id ? byId.get(c.group_project_id) : undefined
+    const name = projectLabel(c)
+    const w = c.work_type_id ? workTypeById.get(c.work_type_id) : undefined
+    return (
+      <>
+        {name && (
+          <span data-chip="project" className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(categoryColor('work', p, prefs)) }} title={name}>
+            {name}
+          </span>
+        )}
+        {w && (
+          <span data-chip="type" className="te-clip rounded-chip px-1.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chipBg(w.color ?? WORK_TYPE_GRAY) }} title={w.name}>
+            {w.name}
+          </span>
+        )}
+      </>
+    )
+  }
   const newProjects = projects.filter((p) => !p.hidden && isNewProject(p, latestImport))
 
   // Lunch (Settings → Work hours, default 12:00–13:00) shows as 점심 unless something else is saved.
@@ -480,9 +524,34 @@ export function DailyLog() {
             onUndo={undo}
             onCreateTemplate={(t) => void createTemplate(t)}
             onRowToTemplate={rowToTemplate}
+            hasRowCard={(i) => !!cardOfRow(i)}
+            onRowCard={engineer.id === user.id ? (i, anchor) => setRowCard((r) => (r?.index === i ? null : { index: i, anchor })) : undefined}
             onSelectionChange={onSelectionChange}
           />
         </div>
+      )}
+      {rowCard && (
+        <RowCardMenu
+          key={rowCard.index}
+          card={openCard}
+          rows={cardRows}
+          groups={cardGroups}
+          merges={merges}
+          anchor={rowCard.anchor}
+          chips={openCard && cardChips(openCard)}
+          project={openCard ? projectLabel(openCard) : ''}
+          byId={byId}
+          typeName={(id) => (id ? (workTypeById.get(id)?.name ?? '') : '')}
+          owner="나"
+          date={date}
+          onClose={closeRowCard}
+          onChanged={(rowsToo) => {
+            cardsQ.reload()
+            mergesQ.reload()
+            if (rowsToo) q.reload()
+          }}
+          onError={setError}
+        />
       )}
       {/* Gantt Planner (2026-12-06): this person's events of the day, as a faint strip at the right edge */}
       {!isMobile && <PlanHint who={engineer.id} day={date} visible={planAuthors} projects={projects} />}

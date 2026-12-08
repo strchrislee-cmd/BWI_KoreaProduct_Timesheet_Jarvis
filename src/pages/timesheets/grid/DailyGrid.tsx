@@ -41,8 +41,10 @@ import {
 let lastCopied = ''
 const sameText = (a: string, b: string) => !!b && a.replace(/\r\n/g, '\n').trimEnd() === b.replace(/\r\n/g, '\n').trimEnd()
 
-/** the narrow column in front of Time with each row's + (add to repeated tasks) */
+/** the narrow column after Content with each row's ↵ (continue the row above) */
 const GUTTER = 24
+/** the column in front of Time with each row's + (add to repeated tasks) and, 2026-12-08, … (the row's Kanban card) */
+const LEAD = 44
 /** dropdown list height: at most this (px), less when the table has no room, never below LIST_MIN */
 const LIST_MAX = 288
 const LIST_MIN = 120
@@ -124,6 +126,9 @@ export interface DailyGridProps {
   onCreateTemplate: (t: Pick<TaskTemplate, 'kind' | 'group_project_id' | 'label' | 'description' | 'work_type_id'>) => void
   /** the + in front of a row: save its category, MID and sub category as a repeated task; resolves to a status line */
   onRowToTemplate?: (index: number) => Promise<string>
+  /** the … in front of a row (2026-12-08): whether the row has a Kanban card, and opening that card's menu under the … */
+  hasRowCard?: (index: number) => boolean
+  onRowCard?: (index: number, anchor: DOMRect) => void
   onSelectionChange: (indexes: number[], active: number) => void
 }
 
@@ -149,6 +154,8 @@ export function DailyGrid({
   onUndo,
   onCreateTemplate,
   onRowToTemplate,
+  hasRowCard,
+  onRowCard,
   onSelectionChange,
 }: DailyGridProps) {
   const tr = useT()
@@ -166,8 +173,8 @@ export function DailyGrid({
   const popRef = useRef<HTMLDivElement>(null)
   const cellRefs = useRef(new Map<string, HTMLDivElement>())
   const size = live ?? layout
-  // + column · Time · Project · Type · Task · Content · ↵ column (2026-12-01)
-  const gridColumns = `${GUTTER}px ${size.timeWidth}px ${size.categoryWidth}px ${size.midWidth}px minmax(140px, 1fr) minmax(160px, 1.4fr) ${GUTTER}px`
+  // + … column · Time · Project · Type · Task · Content · ↵ column (2026-12-01; … 2026-12-08)
+  const gridColumns = `${LEAD}px ${size.timeWidth}px ${size.categoryWidth}px ${size.midWidth}px minmax(140px, 1fr) minmax(160px, 1.4fr) ${GUTTER}px`
   /** ↵: for each empty row, the saved row above it to continue */
   const sources = readOnly ? new Map<number, TimeSlot>() : continueSources(rows, ctx)
 
@@ -629,7 +636,7 @@ export function DailyGrid({
     <div>
       <div className={cx('relative select-none text-[13px]', readOnly ? 'cursor-default' : 'cursor-cell')} role="grid" aria-label="30-min log">
         <div className="sticky top-0 z-10 grid rounded-t-control bg-sage-light/90 font-semibold backdrop-blur" style={{ gridTemplateColumns: gridColumns }}>
-          {/* the + column, with the same line as between the other columns */}
+          {/* the + … column, with the same line as between the other columns */}
           <div aria-hidden className="border-r border-dashed border-black/10" />
           {(['Time', 'Project', 'Type', 'Task', 'Content'] as const).map((h, k) => (
             <div key={h} className={cx('relative px-2.5 py-2', k > 0 && 'border-l border-dashed border-black/10')}>
@@ -662,7 +669,8 @@ export function DailyGrid({
               className={cx('group/row relative grid border-t border-dashed border-black/15', lunchDefault && 'text-muted')}
               style={{ gridTemplateColumns: gridColumns, backgroundColor: 'var(--cell-bg, #fff)' }}
             >
-              <div className="flex items-center justify-center border-r border-dashed border-black/10" style={rowStyle} data-row-add>
+              {/* + in the first half, … in the second (each keeps its place when the other is not there) */}
+              <div className="grid grid-cols-2 place-items-center border-r border-dashed border-black/10 px-0.5" style={rowStyle} data-row-add>
                 {onRowToTemplate && !readOnly && s && !lunchDefault && (s.label || s.group_project_id || s.description) && (
                   <button
                     aria-label={`Add ${slotToTime(i)} to quick tasks`}
@@ -675,6 +683,22 @@ export function DailyGrid({
                     onClick={() => void onRowToTemplate(i).then(setStatus)}
                   >
                     <Plus size={14} />
+                  </button>
+                )}
+                {onRowCard && !readOnly && hasRowCard?.(i) && (
+                  <button
+                    aria-label={`Card menu for ${slotToTime(i)}`}
+                    aria-haspopup="menu"
+                    data-card-menu
+                    title="이 행의 칸반 카드: 이동 · 상세 보기 · 카드 삭제"
+                    className="col-start-2 flex h-5 w-5 items-center justify-center rounded-chip text-muted opacity-40 hover:bg-white hover:text-primary group-hover/row:opacity-100"
+                    onMouseDown={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                    }}
+                    onClick={(e) => onRowCard(i, e.currentTarget.getBoundingClientRect())}
+                  >
+                    <MoreHorizontal size={14} />
                   </button>
                 )}
               </div>
@@ -789,7 +813,7 @@ export function DailyGrid({
                   aria-hidden
                   data-testid="now-line"
                   className="pointer-events-none absolute right-0 z-0 h-0 border-t-2 border-now"
-                  style={{ top: `${now!.frac * 100}%`, left: GUTTER + size.timeWidth }}
+                  style={{ top: `${now!.frac * 100}%`, left: LEAD + size.timeWidth }}
                 >
                   <span className="absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-now" />
                   <span className="absolute -top-[9px] rounded-chip bg-now px-1.5 font-mono text-[10px] font-bold leading-4 text-white" style={{ right: GUTTER + 4 }}>

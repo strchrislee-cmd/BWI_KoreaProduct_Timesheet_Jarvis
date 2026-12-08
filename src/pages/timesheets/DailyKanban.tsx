@@ -2,7 +2,7 @@ import { MoreHorizontal, Plus } from 'lucide-react'
 import { Link } from 'react-router'
 import { useEffect, useMemo, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { Button, Card, ErrorNote, Loading, TONE, cx } from '../../components/ui'
+import { Button, Card, ErrorNote, Loading, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { syncKanban } from '../../data/kanbanSync'
 import { DOING_WIDTH } from '../../data/preferences'
@@ -46,7 +46,7 @@ import { useTimesheets } from './TimesheetsLayout'
 import { useColorPrefs } from './useColorPrefs'
 import { KanbanFlow } from './KanbanFlow'
 import { taskIdText } from '../../domain/taskIds'
-import { CardDetail, MOVE_ORDER, MoveNoteDialog, confirmCardDelete } from './CardDetail'
+import { CardDetail, CardMenuItems, MoveNoteDialog, confirmCardDelete } from './CardDetail'
 
 /** what a column is for (tooltip on its title) */
 const COLUMN_HINT: Record<KanbanStatus, string> = {
@@ -484,25 +484,7 @@ export function DailyKanban() {
   /** the … menu's items, for the card as it is now (`now`: say where it is now — a replay and Kanban Flow show another time) */
   const menuItems = (c: Block, showNow: boolean) => {
     const now = current(c)
-    return (
-      <>
-        <div className="px-2 py-1 text-[11px] font-semibold text-muted">
-          이동{showNow && <span data-testid="menu-now"> · 지금 {KANBAN_LABEL[now.status]}</span>}
-        </div>
-        {MOVE_ORDER.filter((s) => s !== now.status).map((s) => (
-          <button key={s} type="button" role="menuitem" className="block w-full rounded-chip px-2 py-1 text-left hover:bg-black/5" onClick={() => askMove(now, s)}>
-            → {KANBAN_LABEL[s]}
-          </button>
-        ))}
-        <div className="my-1 border-t border-black/10" />
-        <button type="button" role="menuitem" className="block w-full rounded-chip px-2 py-1 text-left hover:bg-black/5" onClick={() => (closeMenus(), setDetail(now))}>
-          상세 보기
-        </button>
-        <button type="button" role="menuitem" className={cx('block w-full rounded-chip px-2 py-1 text-left font-semibold', TONE.danger)} onClick={() => (closeMenus(), confirmCardDelete(() => deleteCard(now)))}>
-          카드 삭제
-        </button>
-      </>
-    )
+    return <CardMenuItems status={now.status} showNow={showNow} onMove={(s) => askMove(now, s)} onDetail={() => (closeMenus(), setDetail(now))} onDelete={() => (closeMenus(), confirmCardDelete(() => deleteCard(now)))} />
   }
   /** … : your own card → a menu (이동 > columns, 상세 보기, 삭제); someone else's → its details */
   const moreButton = (c: Block, className: string) => (

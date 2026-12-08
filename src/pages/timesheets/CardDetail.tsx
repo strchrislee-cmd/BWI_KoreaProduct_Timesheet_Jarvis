@@ -29,6 +29,33 @@ export const confirmCardDelete = (action: () => unknown) =>
     action,
   )
 
+/**
+ * The … menu of your own card (Daily Kanban board, Kanban Flow and, 2026-12-08, a Daily Log row): 이동 → the columns
+ * (not the one it is in), then 상세 보기 and 카드 삭제. `showNow`: say which column it is in now (where it is shown at
+ * another time, or not as a card at all).
+ */
+export function CardMenuItems({ status, showNow, onMove, onDetail, onDelete }: { status: KanbanStatus; showNow: boolean; onMove: (s: KanbanStatus) => void; onDetail: () => void; onDelete: () => void }) {
+  return (
+    <>
+      <div className="px-2 py-1 text-[11px] font-semibold text-muted">
+        이동{showNow && <span data-testid="menu-now"> · 지금 {KANBAN_LABEL[status]}</span>}
+      </div>
+      {MOVE_ORDER.filter((s) => s !== status).map((s) => (
+        <button key={s} type="button" role="menuitem" className="block w-full rounded-chip px-2 py-1 text-left hover:bg-black/5" onClick={() => onMove(s)}>
+          → {KANBAN_LABEL[s]}
+        </button>
+      ))}
+      <div className="my-1 border-t border-black/10" />
+      <button type="button" role="menuitem" className="block w-full rounded-chip px-2 py-1 text-left hover:bg-black/5" onClick={onDetail}>
+        상세 보기
+      </button>
+      <button type="button" role="menuitem" className={cx('block w-full rounded-chip px-2 py-1 text-left font-semibold', TONE.danger)} onClick={onDelete}>
+        카드 삭제
+      </button>
+    </>
+  )
+}
+
 export function CardDetail({
   card,
   from,
