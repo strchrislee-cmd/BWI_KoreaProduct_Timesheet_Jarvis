@@ -1,0 +1,145 @@
+{
+  "id": "date-bar",
+  "title": "날짜 칸: ‹ 날짜 › · 달력 버튼 · ‹ W50 › · Today",
+  "suite": "tests/e2e/datebar.e2e.cjs",
+  "request": "Weekly Result 에 보면, 맨 앞에 날짜가 있는 부분에 < 2026-12-08 > 로 날짜별로 이동하게 해주시고, 그옆에 달력 버튼을 누르면 날짜를 특정해서 이동할 수 있게 해주시고, < W50 > 으로 주별로 이동할 수 있게해주시고, Today 를 누르면 오늘로 이동할 수 있게 해주세요. 해당 UI 를 조금 더 버튼 스럽게 표현해주세요 클릭할 수 있게끔요",
+  "criteria": [
+    "순서: ‹ 날짜 (요일) › · 달력 · ‹ W주 › · Today. 화살표 · 날짜 · 달력 · Today는 흰 바탕 · 테두리 · 그림자가 있는 28px 버튼.",
+    "‹ › 날짜는 하루씩, ‹ › W는 한 주(7일)씩 옮기고 주 번호가 따라 바뀜. 주소(?date=)도 같이 바뀜.",
+    "달력 버튼은 날짜 칸의 달력(브라우저 날짜 고르기)을 엶. 날짜 칸 안의 기본 달력 아이콘은 숨김(버튼이 따로 있으니).",
+    "Today는 오늘로 가고, 오늘이면 흐리게 꺼짐.",
+    "휴대폰(390px): 한 줄에 들어가고 가로로 넘치지 않음(요일 · 달력 버튼은 숨김, 날짜를 누르면 휴대폰 달력이 열림)."
+  ],
+  "date": "2026-12-08",
+  "commit": "f5d40a5 + 커밋 전 변경",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×900 (휴대폰 390×844), 시계 2026-12-08 10:00 고정, 데모 모드"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "순서 ‹ 날짜 › · 달력 · ‹ W › · Today, 버튼 모양",
+      "expected": "왼쪽부터 이전 날 · 날짜 · 다음 날 · 달력 · 이전 주 · W50 · 다음 주 · Today, 모두 28px · 테두리 1px · 그림자 · 흰 바탕",
+      "actual": "Previous day@179(28px 1px 그림자 흰) · Date@211(28px 1px 그림자 흰) · Next day@353(28px 1px 그림자 흰) · Open calendar@385(28px 1px 그림자 흰) · Previous week@426(28px 1px 그림자 흰) · Next week@494(28px 1px 그림자 흰) · Go to today@526(28px 1px 그림자 흰) · W@458",
+      "how": "날짜 칸 부모의 자식들 left 오름차순 + getComputedStyle",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 2,
+      "name": "날짜 칸 안의 기본 달력 아이콘은 숨김",
+      "expected": "날짜 칸에 date-field · 규칙 display: none",
+      "actual": "date-field=true · display: none",
+      "how": ".date-field::-webkit-calendar-picker-indicator 규칙 + 클래스",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 3,
+      "name": "‹ › 날짜: 하루씩",
+      "expected": "12-08 → 12-07 → (다음 두 번) 12-09, 주소도 같이",
+      "actual": "2026-12-07(주소 2026-12-07) → 2026-12-09(주소 2026-12-09)",
+      "how": "Previous day · Next day 누른 뒤 날짜 칸 값과 ?date=",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 4,
+      "name": "‹ › W: 한 주씩, 주 번호가 따라 바뀜",
+      "expected": "12-09(W50) → 12-16(W51) → (이전 두 번) 12-02(W49)",
+      "actual": "2026-12-09(W50) → 2026-12-16(W51) → 2026-12-02(W49)",
+      "how": "Next week · Previous week 누른 뒤 날짜 칸 값 · 주 표시",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 5,
+      "name": "달력 버튼 → 날짜 고르기가 열리고, 고른 날짜로 이동",
+      "expected": "showPicker 1번(날짜 칸) · 고른 2026-11-20(W47)으로",
+      "actual": "showPicker [\"Date\"] · 2026-11-20(W47, 주소 2026-11-20)",
+      "how": "HTMLInputElement.showPicker 호출 기록 + 날짜 칸에 값 넣기",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 6,
+      "name": "Today → 오늘, 오늘이면 꺼짐",
+      "expected": "다른 날엔 켜짐(파랑) → 누르면 2026-12-08(W50) · 꺼짐",
+      "actual": "켜짐=true(rgb(48, 110, 255)) → 2026-12-08(W50) · 꺼짐=true",
+      "how": "Go to today 버튼 disabled · 날짜 칸 값",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 7,
+      "name": "Daily Log · Daily Kanban · Gantt에도 같은 날짜 칸",
+      "expected": "세 화면 모두 달력 · 다음 주 버튼 1개씩",
+      "actual": "/work:1/1 · /work/kanban:1/1 · /projects/gantt:1/1",
+      "how": "각 화면에서 버튼 수",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 8,
+      "name": "휴대폰(390px): 한 줄, 넘치지 않음",
+      "expected": "버튼이 모두 한 줄 · 칸 안에서 끝남 · 페이지 가로 넘침 없음 · 요일과 달력 버튼은 숨김",
+      "actual": "칸 12–378, 마지막 버튼 끝 373, 줄 1개, 페이지 폭 390/390, 달력 보임=false · 요일 보임=false",
+      "how": "날짜 칸 자식들의 위치 · scrollWidth",
+      "pass": true,
+      "shot": 3
+    },
+    {
+      "n": 9,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "날짜 칸: ‹ 날짜 (요일) › · 달력 · ‹ W50 › · Today (오늘이라 꺼짐)",
+      "marks": [
+        {
+          "n": 1,
+          "label": "날짜 칸"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "‹ W › 로 한 주씩: 12-02 (W49), Today가 켜짐",
+      "marks": [
+        {
+          "n": 4,
+          "label": "주"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "file": "shot-03.jpg",
+      "width": 390,
+      "height": 844,
+      "caption": "휴대폰: ‹ 날짜 › · ‹ W50 › · Today 한 줄",
+      "marks": [
+        {
+          "n": 8,
+          "label": "휴대폰"
+        }
+      ]
+    }
+  ],
+  "passed": 9,
+  "total": 9
+}

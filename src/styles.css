@@ -150,6 +150,11 @@ body {
   }
 }
 
+/* the date bar's field (2026-12-08): the calendar is a button of its own next to it */
+.date-field::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
 /* horizontally scrollable rows (tabs on phones) without a visible scrollbar */
 .no-scrollbar {
   scrollbar-width: none;

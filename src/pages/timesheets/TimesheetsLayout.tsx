@@ -1,5 +1,5 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { createContext, useContext, useEffect, useMemo } from 'react'
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
+import { createContext, useContext, useEffect, useMemo, useRef } from 'react'
 import { NavLink, Outlet, useLocation, useSearchParams } from 'react-router'
 import { TITLE_CLASS } from '../../components/Shell'
 import { ErrorNote, Loading, cx } from '../../components/ui'
@@ -54,8 +54,11 @@ export function useTimesheets(): TimesheetsValue {
 }
 
 // The native date field is wider than its text; size it to the browser's date format
-// (11/16/2026, 2026. 11. 16., …) plus the calendar icon, so the header stays on one line.
-const DATE_FIELD_WIDTH = `calc(${new Intl.DateTimeFormat(undefined).format(new Date(2026, 10, 16)).length}ch + 2rem)`
+// (11/16/2026, 2026. 11. 16., …), so the header stays on one line. Its own calendar icon is hidden
+// (.date-field): the calendar is a button of its own next to it.
+const DATE_FIELD_WIDTH = `calc(${new Intl.DateTimeFormat(undefined).format(new Date(2026, 10, 16)).length}ch + 1.25rem)`
+/** a button of the date bar (2026-12-08: ‹ date › · calendar · ‹ W50 › · Today), white and outlined so it looks clickable */
+const DATE_BTN = 'flex h-7 shrink-0 items-center justify-center rounded-chip border border-black/10 bg-white/80 shadow-sm hover:bg-white hover:text-primary active:translate-y-px'
 
 export type MenuGroup = 'work' | 'team' | 'projects'
 
@@ -170,30 +173,57 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
   }, [reload])
 
   const { week } = isoWeek(date)
+  const dateField = useRef<HTMLInputElement>(null)
+  /** the browser's own date picker, from the calendar button (older browsers: the field gets the focus) */
+  const openCalendar = () => {
+    const el = dateField.current
+    try {
+      el?.showPicker()
+    } catch {
+      el?.focus()
+    }
+  }
 
   return (
     <div>
       {/* title, date and tabs on one line (all controls 36px high) to leave room for the 30-min log */}
       <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-2">
         <h1 className={TITLE_CLASS}>{tr(title)}</h1>
-        <div className="glass glass-sage flex h-9 items-center gap-0.5 rounded-control px-1 text-sm font-semibold max-md:w-full max-md:justify-between">
-          <button aria-label="Previous day" className="rounded-chip p-1 hover:bg-white" onClick={() => value?.setDate(addDays(date, -1))}>
+        <div className="glass glass-sage flex h-9 items-center gap-1 rounded-control px-1 text-sm font-semibold max-md:w-full max-md:justify-between">
+          <button aria-label="Previous day" title="하루 전" className={cx(DATE_BTN, 'w-7')} onClick={() => value?.setDate(addDays(date, -1))}>
             <ChevronLeft size={16} />
           </button>
           <input
+            ref={dateField}
             type="date"
             aria-label="Date"
             value={date}
             onChange={(e) => e.target.value && value?.setDate(e.target.value)}
-            className="h-7 bg-transparent px-1 outline-none"
+            className={cx(DATE_BTN, 'date-field px-1.5 outline-none hover:text-ink')}
             style={{ width: DATE_FIELD_WIDTH }}
           />
-          <span className="pr-1">· {shortLabel(date).slice(0, 3)} · W{week}</span>
-          <button aria-label="Next day" className="rounded-chip p-1 hover:bg-white" onClick={() => value?.setDate(addDays(date, 1))}>
+          <span className="text-xs font-medium text-muted max-sm:hidden" data-testid="date-weekday">
+            {shortLabel(date).slice(0, 3)}
+          </span>
+          <button aria-label="Next day" title="하루 뒤" className={cx(DATE_BTN, 'w-7')} onClick={() => value?.setDate(addDays(date, 1))}>
+            <ChevronRight size={16} />
+          </button>
+          {/* phones: tapping the date opens the phone's own picker, so the bar fits without this button */}
+          <button aria-label="Open calendar" title="달력에서 날짜 고르기" className={cx(DATE_BTN, 'w-7 max-sm:hidden')} onClick={openCalendar}>
+            <CalendarDays size={15} />
+          </button>
+          <span aria-hidden className="mx-0.5 h-5 w-px bg-black/10" />
+          <button aria-label="Previous week" title="한 주 전" className={cx(DATE_BTN, 'w-7')} onClick={() => value?.setDate(addDays(date, -7))}>
+            <ChevronLeft size={16} />
+          </button>
+          <span className="min-w-8 text-center tabular-nums" data-testid="date-week">
+            W{week}
+          </span>
+          <button aria-label="Next week" title="한 주 뒤" className={cx(DATE_BTN, 'w-7')} onClick={() => value?.setDate(addDays(date, 7))}>
             <ChevronRight size={16} />
           </button>
           <button
-            className={cx('rounded-chip px-1.5 py-0.5 text-xs font-bold', date === todayLocal() ? 'text-muted' : 'bg-white/70 text-primary hover:bg-white')}
+            className={cx(DATE_BTN, 'px-2 text-xs font-bold', date === todayLocal() ? 'cursor-default text-muted opacity-60 shadow-none hover:bg-white/80 hover:text-muted active:translate-y-0' : 'text-primary')}
             aria-label="Go to today"
             disabled={date === todayLocal()}
             onClick={() => value?.setDate(todayLocal())}
