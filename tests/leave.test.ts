@@ -88,9 +88,15 @@ describe('잔여휴가 (2026-12-04, 0036)', () => {
   })
 
   it('takes off Company leave (회사 지정일) too', () => {
-    // 12/08 (Tue) used, 12/24–12/27 Thu + Fri planned (the weekend is not)
-    const r = leaveBalance(b, [l('2026-12-08', '2026-12-08', 'company'), l('2026-12-24', '2026-12-27', 'company')], '2026-12-09')
+    // 12/08 (Tue) used, 12/22–12/23 Tue + Wed planned
+    const r = leaveBalance(b, [l('2026-12-08', '2026-12-08', 'company'), l('2026-12-22', '2026-12-23', 'company')], '2026-12-09')
     expect(r).toMatchObject({ remaining: 9, used: 1, planned: 2 })
+  })
+
+  it('does not take off public holidays (2026-12-08), as it does not take off weekends', () => {
+    // 12/24–12/28 Thu, Fri 크리스마스, the weekend, Mon → 2 days; 2027-02-05–02-10 Fri, 설날 Sat–Mon, 대체공휴일 Tue, Wed → 2
+    const r = leaveBalance(b, [l('2026-12-24', '2026-12-28'), l('2027-02-05', '2027-02-10')], '2026-12-09')
+    expect(r).toMatchObject({ remaining: 8, used: 0, planned: 4 })
   })
 
   it('leaves the other types and other people alone', () => {

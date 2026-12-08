@@ -10,7 +10,7 @@ TeamEmbedded를 30분 기록 앱에서 팀 관리 프로그램으로 키우는 �
 | B. Daily Kanban 개편 | Doing 영역 · 칸반리스트 영역, Project · Type 카드(세 줄, n일째), 이동 기록과 이유, 기간 영역, 지난 날짜에서 옮기기, 사용 설명서 | 완료 |
 | C1. 메뉴 묶기 | 내 업무(Daily Log · Daily Kanban · Weekly Result) / 팀(Org Chart · Group Timesheet · Leave) / 프로젝트(Projects). Dock 7개, 휴대폰 5개 + 더보기, 예전 주소 자동 이동 | 완료 |
 | C2. 자동 테스트(CI) | GitHub에 올릴 때마다 타입 검사 · 단위 · DB 테스트(`.github/workflows/ci.yml`). 브라우저 테스트는 손으로 | 완료 |
-| C3. 백업 | 관리자 화면에서 전체 데이터 JSON 내려받기. Supabase 무료 플랜은 자동 백업을 내려받을 수 없어 정기적으로 직접 보관 | 완료 |
+| C3. 백업 | 관리자 화면에서 전체 데이터 JSON 내려받기. Supabase 무료 플랜은 자동 백업을 내려받을 수 없어 정기적으로 직접 보관. 2026-12-08부터 매일 새벽 3시 자동 JSON 백업(Storage `backups`, 최근 7일 + 4주 월요일) | 완료 |
 | C4. 로드맵 | 이 문서 | 완료 |
 | (선택) 시험용 DB | Supabase 두 번째 프로젝트에서 DB 변경을 운영 전에 시험(대시보드 작업 필요) | 보류 |
 

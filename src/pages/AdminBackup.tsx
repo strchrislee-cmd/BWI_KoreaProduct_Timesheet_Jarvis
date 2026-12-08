@@ -46,8 +46,8 @@ export function AdminBackup() {
         )}
         <ErrorNote error={error} />
         <p className="rounded-control bg-black/[0.04] px-3 py-2 text-xs text-muted">
-          Supabase 무료 플랜은 자동 백업을 내려받을 수 없습니다(Pro 플랜부터 매일 백업, 7일 보관). 정기적으로(예: 매주) 여기서 내려받아 회사 드라이브에 보관하세요. 무료 프로젝트는
-          7일 동안 사용이 적으면 일시 중지될 수 있습니다.
+          매일 새벽 3시에 같은 내용이 자동으로 Supabase의 비공개 저장소(Storage → backups)에 쌓입니다(2026-12-08, 최근 7일 + 4주 동안 월요일). 그 저장소는 같은
+          프로젝트 안에 있으니, 가끔(예: 매달) 여기서 내려받아 회사 드라이브에도 보관하세요. 무료 프로젝트는 7일 동안 사용이 적으면 일시 중지될 수 있습니다.
         </p>
       </div>
     </Card>

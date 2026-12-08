@@ -286,7 +286,7 @@ export function LeavePage() {
                 {!editing && who !== user.id && <p className="text-xs font-semibold text-primary">{settable.find((p) => p.id === who)?.name}의 일정으로 바로 들어갑니다 · 카드에 '등록: {user.name}' · 팀의 새로운 소식(업무)에 남습니다</p>}
                 {editing && <p className="text-xs font-semibold text-primary">{people4form[0].name}의 일정을 고칩니다 · 사람은 바꿀 수 없습니다(지우고 새로 넣기)</p>}
                 <p className="text-xs text-muted">
-                  일수는 주말 포함 모든 날을 셉니다.{GROUP_TIMESHEET && <> Fills “00.Timelog--Leave” on weekdays (company leave / business trip go to their own rows) in the group timesheet.</>} 휴가 종류 · 날짜 · 사유는
+                  일수는 주말 · 공휴일 포함 모든 날을 셉니다(잔여휴가에서는 주말 · 공휴일을 빼고 셉니다).{GROUP_TIMESHEET && <> Fills “00.Timelog--Leave” on weekdays (company leave / business trip go to their own rows) in the group timesheet.</>} 휴가 종류 · 날짜 · 사유는
                   모두에게 보입니다. 관리자는 팀이 아니라서 목록 · 달력에 나오지 않습니다. 넣은 일정은 Upcoming의 … → 수정 · 삭제(본인 · 넣은 사람 · 관리자).
                 </p>
               </div>

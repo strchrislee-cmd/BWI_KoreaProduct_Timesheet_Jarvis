@@ -1,6 +1,7 @@
 // How long a leave is (2026-12-02, the Home 휴가 widget): every day from the first to the last, weekends included
 // (2026-12-04; it counted weekdays only before); a leave of fewer than 8 hours a day (반차 and the like) reads in hours.
 import { addDays, makeDate } from './time'
+import { holidayNames } from './holidays'
 import type { LeaveRequest, LeaveType, Profile } from './types'
 
 export const LEAVE_LABEL: Record<LeaveType, string> = {
@@ -93,9 +94,10 @@ export interface LeaveBalance {
 /** the leave that comes off 잔여휴가: Annual leave, the half days and Company leave (2026-12-04; Sick leave, … do not) */
 export const BALANCE_TYPES: readonly LeaveType[] = ['annual', 'half_am', 'half_pm', 'company']
 
-const isWeekday = (d: string) => {
+/** a day that 잔여휴가 counts: a weekday that is not a public holiday (holidays since 2026-12-08) */
+const isWorkday = (d: string) => {
   const w = new Date(`${d}T00:00:00Z`).getUTCDay()
-  return w !== 0 && w !== 6
+  return w !== 0 && w !== 6 && holidayNames(d).length === 0
 }
 
 /** `d` plus `n` months, the same day or the month's last (02-29 + 12 months → 02-28) */
@@ -168,7 +170,7 @@ export interface BalanceNow {
  * 잔여휴가 now: where it starts — the days put in by hand on base_date, or (0037) with a hire date the days of the
  * current leave year (unless the days put in by hand are dated inside that year) — minus the Annual leave / half
  * days / Company leave put in the Calendar after it (by hand: after base_date; by hire date: in the leave year) —
- * weekdays only, a day of fewer than 8 hours by its hours (반차 0.5). `used`: up to today; `planned`: after today.
+ * weekdays only and not public holidays, a day of fewer than 8 hours by its hours (반차 0.5). `used`: up to today; `planned`: after today.
  * null: nothing to start from (no remaining leave put in, and before the hire date).
  */
 export function leaveBalance(b: Pick<LeaveBalance, 'user_id' | 'base_date' | 'base_days' | 'hire_date'>, leaves: Pick<LeaveRequest, 'user_id' | 'leave_type' | 'start_date' | 'end_date' | 'hours_per_day'>[], today: string): BalanceNow | null {
@@ -185,7 +187,7 @@ export function leaveBalance(b: Pick<LeaveBalance, 'user_id' | 'base_date' | 'ba
     const per = Math.min(1, l.hours_per_day / FULL_DAY_HOURS)
     const end = last && l.end_date > last ? last : l.end_date
     for (let d = l.start_date > first ? l.start_date : first, n = 0; d <= end && n < 800; d = addDays(d, 1), n++) {
-      if (!isWeekday(d)) continue
+      if (!isWorkday(d)) continue
       if (d <= today) used += per
       else planned += per
     }
