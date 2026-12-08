@@ -300,9 +300,9 @@ export class LocalStore implements DataStore {
   private cardNews(s: DemoState, c: KanbanCard, kind: NewsKind) {
     const team = this.teamOf(c.user_id)
     if (!team) return
-    // one news for the moves of a Project · Type within 2 minutes (as the database's trigger, 0029)
+    // one news for the moves of a task (Project · Type · Task) within 2 minutes (as the database's trigger, 0041)
     const since = new Date(Date.now() - 2 * 60_000).toISOString()
-    const same = (x: KanbanCard | undefined) => !!x && x.group_project_id === c.group_project_id && (x.work_type_id ?? null) === (c.work_type_id ?? null) && (c.group_project_id !== null || x.label.trim() === c.label.trim())
+    const same = (x: KanbanCard | undefined) => !!x && x.group_project_id === c.group_project_id && (x.work_type_id ?? null) === (c.work_type_id ?? null) && (c.group_project_id !== null || x.label.trim() === c.label.trim()) && x.description.trim() === c.description.trim()
     if (kind !== 'start' && s.teamNews.some((n) => n.kind === kind && n.actor_id === c.user_id && n.created_at > since && same(s.kanbanCards.find((x) => x.id === n.card_id)))) return
     this.addNews(s, { kind, team, actor_id: c.user_id, title: c.description.trim() || '(내용 없음)', detail: this.cardPlace(c), ref_id: c.id, card_id: c.id })
   }

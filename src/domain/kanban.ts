@@ -38,7 +38,7 @@ export interface KanbanCard {
   done_at: string | null
   /** the Task ID number (0017; shown as T-0001 until 0019) */
   task_no?: number | null
-  /** the number within its project (0019): the Task ID is the project code + this, e.g. ANDO-0003 */
+  /** the number within its project (0019): the Task ID is the project code + this, e.g. NOVA-0003 */
   project_no?: number | null
   /** 카드 삭제 (0030): gone from your own screens, kept on the project page as 삭제됨 */
   deleted_at?: string | null

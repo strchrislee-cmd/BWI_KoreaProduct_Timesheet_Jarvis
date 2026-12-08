@@ -21,7 +21,7 @@ function masterWorkbook() {
     ws.getCell(startRow, 3).value = new Date(Date.UTC(2026, 10, 2))
     ws.getRow(startRow + 1).values = ['No.', 'Project', 'Alex', 'Min', 'D-sum']
     const rows: [number | '', string, number?][] = [
-      [1, 'Line Andon System Implementation'],
+      [1, 'Line Nova System Implementation'],
       [2, '2041--Utility Work Lamps', 1.5],
       [3, '2053A--Trail Accessory Range - ezT3'],
       [4, '2041--Utility Work Lamps'], // duplicate → ignored
@@ -43,7 +43,7 @@ describe('master sheet parser', () => {
   it('reads numbered rows of the first block only', async () => {
     const rows = parseMasterWorkbook(await roundTrip(masterWorkbook()))
     expect(rows).toEqual([
-      { name: 'Line Andon System Implementation', code: null, kind: 'project' },
+      { name: 'Line Nova System Implementation', code: null, kind: 'project' },
       { name: '2041--Utility Work Lamps', code: '2041', kind: 'project' },
       { name: '2053A--Trail Accessory Range - ezT3', code: '2053A', kind: 'project' },
       { name: '00.Timelog--Leave(휴가 및 휴무)', code: null, kind: 'timelog' },

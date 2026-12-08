@@ -1,4 +1,4 @@
--- 2026-11-29 · Task ID = project code + number within the project (ANDO-0003), renaming a task
+-- 2026-11-29 · Task ID = project code + number within the project (NOVA-0003), renaming a task
 -- (also in the Daily Log; merged into a task of the same name), and 직책 (job title) in the Org Chart.
 -- Run once in the Supabase SQL Editor; safe to run again.
 
@@ -10,7 +10,7 @@ exception when duplicate_object then null; end $$;
 create unique index if not exists group_projects_id_code_key on public.group_projects (id_code);
 
 -- the code a project gets by default: the number its name starts with ("2041--…" → 2041), 일반업무 GEN,
--- 회의 MTG, else the first 4 letters / digits of its (English) name ("Andon Jidoka System" → ANDO)
+-- 회의 MTG, else the first 4 letters / digits of its (English) name ("Nova Sensor Module" → NOVA)
 create or replace function public.default_id_code(p_name text, p_kind text, p_system_key text)
 returns text language sql immutable set search_path = public as $$
   select case
@@ -23,7 +23,7 @@ returns text language sql immutable set search_path = public as $$
   end
 $$;
 
--- a code not used yet: the default, else its first 4 characters + 2, 3, … (ANDO → ANDO2)
+-- a code not used yet: the default, else its first 4 characters + 2, 3, … (NOVA → NOVA2)
 create or replace function public.unique_id_code(p_base text, p_except uuid default null)
 returns text language plpgsql set search_path = public as $$
 declare

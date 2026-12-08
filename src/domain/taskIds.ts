@@ -1,5 +1,5 @@
 // Task ID (2026-11-29, DB 0019): the project's ID code + the task's number within the project,
-// e.g. ANDO-0003, 2041-0007; tasks not mapped to a project share ETC. Before 0019 the old T-0012 shows.
+// e.g. NOVA-0003, 2041-0007; tasks not mapped to a project share ETC. Before 0019 the old T-0012 shows.
 import type { GroupProject } from './types.js'
 
 export const UNMAPPED_ID_CODE = 'ETC'

@@ -679,7 +679,7 @@ reset role;
 select pg_temp.check((select count(*) from group_projects where id_code is null) = 0, 'every project has an ID code (the ones there already too)');
 select pg_temp.check((select id_code from group_projects where system_key = 'general') = 'GEN' and (select id_code from group_projects where system_key = 'meeting') = 'MTG', '일반업무 GEN, 회의 MTG');
 select pg_temp.check((select id_code from group_projects where name like '00.Timelog--Training%') = 'TRAI', 'a Timelog row: the first 4 letters after 00.Timelog--');
-select pg_temp.check(default_id_code('2041--Utility Work Lamps', 'project', null) = '2041' and default_id_code('Andon Jidoka System', 'project', null) = 'ANDO' and default_id_code('품질 회의', 'project', null) = 'PRJ', 'default codes: the leading number, else the first 4 letters, else PRJ');
+select pg_temp.check(default_id_code('2041--Utility Work Lamps', 'project', null) = '2041' and default_id_code('Nova Sensor Module', 'project', null) = 'NOVA' and default_id_code('품질 회의', 'project', null) = 'PRJ', 'default codes: the leading number, else the first 4 letters, else PRJ');
 select pg_temp.check((select count(*) from kanban_cards where project_no is null) = 0, 'every task row has a number in its project (the ones there already too)');
 set role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-00000000000a');
@@ -715,9 +715,9 @@ reset role;
 set role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-00000000000c');
 select pg_temp.expect_error($$select rename_task('00000000-0000-0000-0000-0000000000a1', '   ')$$, 'a task is not renamed to nothing');
-select pg_temp.check(rename_task('00000000-0000-0000-0000-0000000000a1', ' 안돈 회의 ') = '00000000-0000-0000-0000-0000000000a1', 'renaming (내용 없음) keeps the same task row');
-select pg_temp.check((select description from kanban_cards where id = '00000000-0000-0000-0000-0000000000a1') = '안돈 회의', '… with the new name');
-select pg_temp.check((select count(*) from time_slots where user_id = auth.uid() and work_date = '2026-11-27' and description = '안돈 회의') = 3, '… and my Daily Log half hours of that Project · Type · Task too');
+select pg_temp.check(rename_task('00000000-0000-0000-0000-0000000000a1', ' 노바 회의 ') = '00000000-0000-0000-0000-0000000000a1', 'renaming (내용 없음) keeps the same task row');
+select pg_temp.check((select description from kanban_cards where id = '00000000-0000-0000-0000-0000000000a1') = '노바 회의', '… with the new name');
+select pg_temp.check((select count(*) from time_slots where user_id = auth.uid() and work_date = '2026-11-27' and description = '노바 회의') = 3, '… and my Daily Log half hours of that Project · Type · Task too');
 select pg_temp.check((select description from time_slots where user_id = auth.uid() and work_date = '2026-11-27' and slot_index = 23) = '', 'another project''s half hour with no Task stays as it was');
 select pg_temp.check(rename_task('00000000-0000-0000-0000-0000000000a1', '발표자료 작성') = '00000000-0000-0000-0000-0000000000a2', 'renaming to a task that exists in the same Project · Type merges into it');
 select pg_temp.check(not exists (select 1 from kanban_cards where id = '00000000-0000-0000-0000-0000000000a1'), '… the renamed row is gone');
@@ -1109,18 +1109,22 @@ select pg_temp.check(pg_temp.affected($$update quick_links set team = null where
 insert into quick_links (id, team, title, url) values ('00000000-0000-0000-0000-0000000000f1', '설계팀', '시험 장비 예약', 'https://booking.example.com');
 insert into board_posts (id, title, tags) values ('00000000-0000-0000-0000-0000000000f2', '12월 정기 점검 안내', array['공지사항']);
 insert into board_posts (id, title, tags) values ('00000000-0000-0000-0000-0000000000f3', '점심 메뉴', array['일반']);
--- a new card (its first move), then the card moved to Done; a second task row of the same Project · Type moved with it
+-- a new card (its first move), then the card moved to Done; another task of the same Project · Type moved to Done right
+-- after (its own news since 0041), then the first card moved to Done again within 2 minutes (no second news)
 insert into kanban_cards (id, user_id, label, description, status) values ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-00000000000c', '품질', '', 'doing');
 insert into kanban_moves (card_id, user_id, from_status, to_status, reason) values ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-00000000000c', null, 'doing', 'log');
 update kanban_cards set description = '시험 보고서' where id = '00000000-0000-0000-0000-0000000000f4';
 insert into kanban_cards (id, user_id, label, description, status) values ('00000000-0000-0000-0000-0000000000f5', '00000000-0000-0000-0000-00000000000c', '품질', '시험 성적서', 'doing');
 insert into kanban_moves (card_id, user_id, from_status, to_status, reason) values ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-00000000000c', 'doing', 'done', 'manual');
 insert into kanban_moves (card_id, user_id, from_status, to_status, reason) values ('00000000-0000-0000-0000-0000000000f5', '00000000-0000-0000-0000-00000000000c', 'doing', 'done', 'manual');
+insert into kanban_moves (card_id, user_id, from_status, to_status, reason) values ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-00000000000c', 'done', 'doing', 'manual');
+insert into kanban_moves (card_id, user_id, from_status, to_status, reason) values ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-00000000000c', 'doing', 'done', 'manual');
 insert into work_requests (id, to_id, task) values ('00000000-0000-0000-0000-0000000000f6', '00000000-0000-0000-0000-00000000000f', '시험 지원');
 select pg_temp.check((select string_agg(kind, ',' order by kind) from team_news where tab = 'team') = 'link,notice,shared', '팀공지: a team link turned, a team link added, a 공지사항 post (not other posts)');
-select pg_temp.check((select string_agg(kind, ',' order by kind) from team_news where tab = 'work' and ref_id in ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-0000000000f5', '00000000-0000-0000-0000-0000000000f6')) = 'done,request,start', '업무: a new task, Done (once for the card''s task rows), a request sent');
+select pg_temp.check((select string_agg(kind, ',' order by kind) from team_news where tab = 'work' and ref_id in ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-0000000000f5', '00000000-0000-0000-0000-0000000000f6')) = 'done,done,request,start', '업무: a new task, Done for each task, a request sent');
+select pg_temp.check((select string_agg(title, ',' order by title) from team_news where kind = 'done') = '시험 보고서,시험 성적서', '… Done: one news per task (Project · Type · Task, 0041), the same task moved again within 2 minutes adds none');
 select pg_temp.check((select title = '시험 보고서' and detail = '품질' from team_news where kind = 'start'), 'a new task''s news follows the card''s name (a card taking over a row being written)');
-select pg_temp.check((select team = '설계팀' and actor_id = auth.uid() from team_news where kind = 'done'), 'work news is for the team of the person who did it');
+select pg_temp.check((select bool_and(team = '설계팀' and actor_id = auth.uid()) from team_news where kind = 'done'), 'work news is for the team of the person who did it');
 select pg_temp.check((select team is null from team_news where kind = 'notice'), 'a 공지사항 post is news for everyone');
 select pg_temp.expect_error($$insert into team_news (tab, kind, title) values ('team', 'notice', '가짜')$$, 'nobody writes news by hand (only the triggers)');
 select pg_temp.expect_error($$update team_news set title = 'x'$$, 'news is not changed by hand');

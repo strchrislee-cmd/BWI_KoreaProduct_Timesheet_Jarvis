@@ -555,7 +555,7 @@ export function ProjectsPage() {
                 <th>{tr('Local aliases')}</th>
                 <th>{tr('Status')}</th>
                 <th title="누가 쓰는지: 나만 · 하위 조직(그 사람과 Org Chart에서 그 아래) · 전체">적용범위</th>
-                <th className="w-20" title="Task ID 앞부분 (예: ANDO-0003). 더블클릭해서 바꿈 (전체 프로젝트는 admin·L3)">ID 코드</th>
+                <th className="w-20" title="Task ID 앞부분 (예: NOVA-0003). 더블클릭해서 바꿈 (전체 프로젝트는 admin·L3)">ID 코드</th>
                 {showActions && <th className="w-28" />}
               </tr>
             </thead>

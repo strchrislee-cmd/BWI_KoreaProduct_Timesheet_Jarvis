@@ -74,7 +74,7 @@ export interface GroupProject {
   created_at: string
   /** 담당자 (PM), chosen by admins (0016; null: none) */
   owner_id?: string | null
-  /** the Task ID code (0019), e.g. ANDO; admins change it in Mapping */
+  /** the Task ID code (0019), e.g. NOVA; admins change it in Mapping */
   id_code?: string | null
   /** who it is for (0020): 나만 · 하위 조직 · 전체 (missing: 전체), see src/domain/projectScope.ts */
   scope?: 'me' | 'below' | 'all'

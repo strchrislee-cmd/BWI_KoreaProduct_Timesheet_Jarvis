@@ -1060,13 +1060,14 @@ begin
   if t is null then
     return new;
   end if;
-  -- moving a board card moves every task row of its Project · Type: one news for them
+  -- one news for the same task (Project · Type · Task) within 2 minutes
   if k <> 'start' and exists (
     select 1 from public.team_news n join public.kanban_cards x on x.id = n.card_id
     where n.kind = k and n.actor_id = c.user_id and n.created_at > now() - interval '2 minutes'
       and x.group_project_id is not distinct from c.group_project_id
       and x.work_type_id is not distinct from c.work_type_id
       and (c.group_project_id is not null or btrim(x.label) = btrim(c.label))
+      and btrim(x.description) = btrim(c.description)
   ) then
     return new;
   end if;

@@ -31,8 +31,8 @@
     {
       "n": 2,
       "name": "카드 상세: (내용 없음)을 더블클릭해서 고치면 Daily Log 칸도 같이",
-      "expected": "Task ID 옆 '(내용 없음)' → '안돈 회의' (같은 번호), 09:00 · 09:30 칸의 Task도 '안돈 회의', 10:00 칸은 그대로",
-      "actual": "[MTG-0002 발표자료 작성 / MTG-0001 안돈 회의], 09:00 '안돈 회의', 09:30 '안돈 회의', 10:00 '발표자료 작성'",
+      "expected": "Task ID 옆 '(내용 없음)' → '노바 회의' (같은 번호), 09:00 · 09:30 칸의 Task도 '노바 회의', 10:00 칸은 그대로",
+      "actual": "[MTG-0002 발표자료 작성 / MTG-0001 노바 회의], 09:00 '노바 회의', 09:30 '노바 회의', 10:00 '발표자료 작성'",
       "how": "detail-task-id 더블클릭 → Rename 글상자 → Enter, localStorage slots",
       "pass": true,
       "shot": 1
@@ -40,7 +40,7 @@
     {
       "n": 3,
       "name": "같은 이름으로 바꾸면 하나로 합침",
-      "expected": "'안돈 회의' → '발표자료 작성': Task 한 개만 남고(Doing), 09:00–11:00 네 칸 모두 '발표자료 작성'",
+      "expected": "'노바 회의' → '발표자료 작성': Task 한 개만 남고(Doing), 09:00–11:00 네 칸 모두 '발표자료 작성'",
       "actual": "[MTG-0002 발표자료 작성], 회의 Task 행 1개(doing), 칸 [발표자료 작성, 발표자료 작성, 발표자료 작성, 발표자료 작성]",
       "how": "Rename → 이미 있는 이름, localStorage kanbanCards · slots",
       "pass": true,
@@ -58,8 +58,8 @@
     {
       "n": 5,
       "name": "Home에서 고친 이름이 카드 · Daily Log · 위젯에",
-      "expected": "제목 더블클릭 → '안돈 발표자료': 카드 Task, 네 칸, 업무 기록 줄 모두 '안돈 발표자료'",
-      "actual": "카드 '안돈 발표자료', 칸 [안돈 발표자료, 안돈 발표자료, 안돈 발표자료, 안돈 발표자료], 줄 '안돈 발표자료'",
+      "expected": "제목 더블클릭 → '노바 발표자료': 카드 Task, 네 칸, 업무 기록 줄 모두 '노바 발표자료'",
+      "actual": "카드 '노바 발표자료', 칸 [노바 발표자료, 노바 발표자료, 노바 발표자료, 노바 발표자료], 줄 '노바 발표자료'",
       "how": "detail-title 더블클릭 → Enter, localStorage, work-record data-title",
       "pass": true,
       "shot": null
@@ -76,8 +76,8 @@
     {
       "n": 7,
       "name": "바꾼 코드가 Task ID에",
-      "expected": "'MEET-0002 안돈 발표자료'처럼 MEET로 시작",
-      "actual": "[MEET-0002 안돈 발표자료]",
+      "expected": "'MEET-0002 노바 발표자료'처럼 MEET로 시작",
+      "actual": "[MEET-0002 노바 발표자료]",
       "how": "detail-task-id 글자",
       "pass": true,
       "shot": null
@@ -94,8 +94,8 @@
     {
       "n": 9,
       "name": "프로젝트 페이지: 카드 이력, 카드 옆 … → 카드 상세",
-      "expected": "제목 '카드 이력', … → 카드 상세 '안돈 발표자료'(이동 버튼 있음)",
-      "actual": "제목 카드 이력, 상세 '안돈 발표자료', 이동 버튼 6개",
+      "expected": "제목 '카드 이력', … → 카드 상세 '노바 발표자료'(이동 버튼 있음)",
+      "actual": "제목 카드 이력, 상세 '노바 발표자료', 이동 버튼 6개",
       "how": "heading '카드 이력', Options for … → card-detail, Card menu",
       "pass": true,
       "shot": 5
@@ -134,7 +134,7 @@
       "file": "shot-01.jpg",
       "width": 1440,
       "height": 900,
-      "caption": "카드 상세: Task ID 옆 이름을 더블클릭해서 고침 ((내용 없음) → 안돈 회의)",
+      "caption": "카드 상세: Task ID 옆 이름을 더블클릭해서 고침 ((내용 없음) → 노바 회의)",
       "marks": [
         {
           "n": 2,

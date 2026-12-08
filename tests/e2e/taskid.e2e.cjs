@@ -96,26 +96,26 @@ const report = createReport({
   })
 
   // ── 2. rename (내용 없음) — the Daily Log too; the detail follows the renamed card ──
-  await rename(page.getByTestId('detail-task-id').filter({ hasText: '(내용 없음)' }), '안돈 회의')
+  await rename(page.getByTestId('detail-task-id').filter({ hasText: '(내용 없음)' }), '노바 회의')
   const s1 = await state()
   const after1 = await chips()
   const c2 = report.check({
     name: '카드 상세: (내용 없음)을 더블클릭해서 고치면 Daily Log 칸도 같이',
-    expected: "Task ID 옆 '(내용 없음)' → '안돈 회의' (같은 번호, 상세 창은 열린 채 고친 카드), 09:00 · 09:30 칸의 Task도 '안돈 회의', 10:00 칸은 그대로",
+    expected: "Task ID 옆 '(내용 없음)' → '노바 회의' (같은 번호, 상세 창은 열린 채 고친 카드), 09:00 · 09:30 칸의 Task도 '노바 회의', 10:00 칸은 그대로",
     actual: `[${after1.join(' / ')}], 09:00 '${descAt(s1, 18)}', 09:30 '${descAt(s1, 19)}', 10:00 '${descAt(s1, 20)}'`,
     how: 'detail-task-id 더블클릭 → Rename 글상자 → Enter, localStorage slots',
-    pass: after1.length === 1 && after1[0] === `${emptyIds[0].slice(0, 8)} 안돈 회의` && descAt(s1, 18) === '안돈 회의' && descAt(s1, 19) === '안돈 회의' && descAt(s1, 20) === '발표자료 작성',
+    pass: after1.length === 1 && after1[0] === `${emptyIds[0].slice(0, 8)} 노바 회의` && descAt(s1, 18) === '노바 회의' && descAt(s1, 19) === '노바 회의' && descAt(s1, 20) === '발표자료 작성',
   })
   await page.mouse.move(700, 10)
-  await report.shot(page, { caption: '카드 상세: Task ID 옆 이름을 더블클릭해서 고침 ((내용 없음) → 안돈 회의)', marks: [{ target: page.getByTestId('detail-task-ids'), n: c2, label: 'Task 이름 고치기' }, { target: page.getByTestId('detail-history'), n: c2, label: '기록도 같이' }] })
+  await report.shot(page, { caption: '카드 상세: Task ID 옆 이름을 더블클릭해서 고침 ((내용 없음) → 노바 회의)', marks: [{ target: page.getByTestId('detail-task-ids'), n: c2, label: 'Task 이름 고치기' }, { target: page.getByTestId('detail-history'), n: c2, label: '기록도 같이' }] })
 
   // ── 3. a name that exists merges ──
-  await rename(page.getByTestId('detail-task-id').filter({ hasText: '안돈 회의' }), '발표자료 작성')
+  await rename(page.getByTestId('detail-task-id').filter({ hasText: '노바 회의' }), '발표자료 작성')
   const s2 = await state()
   const after2 = await chips()
   report.check({
     name: '같은 이름으로 바꾸면 하나로 합침',
-    expected: "'안돈 회의' → '발표자료 작성': 두 카드가 한 장, Task 한 개만 남고(Doing), 상세 창은 합친 카드, 09:00–11:00 네 칸 모두 '발표자료 작성'",
+    expected: "'노바 회의' → '발표자료 작성': 두 카드가 한 장, Task 한 개만 남고(Doing), 상세 창은 합친 카드, 09:00–11:00 네 칸 모두 '발표자료 작성'",
     actual: `[${after2.join(' / ')}], 회의 Task 행 ${mine(s2, meeting.id).length}개(${mine(s2, meeting.id).map((c) => c.status).join(',')}), 칸 [${[18, 19, 20, 21].map((i) => descAt(s2, i)).join(', ')}]`,
     how: 'Rename → 이미 있는 이름, localStorage kanbanCards · slots',
     pass: after2.length === 1 && after2[0].endsWith('발표자료 작성') && mine(s2, meeting.id).length === 1 && mine(s2, meeting.id)[0].status === 'doing' && [18, 19, 20, 21].every((i) => descAt(s2, i) === '발표자료 작성'),
@@ -130,7 +130,7 @@ const report = createReport({
   await page.mouse.move(700, 10)
   const c4 = report.check({ name: 'Home 업무 기록 줄의 … → 카드 상세', expected: "카드 상세 창, 제목 '발표자료 작성'", actual: `제목 '${await page.getByTestId('detail-title').innerText()}'`, how: 'More for … 버튼, card-detail · detail-title', pass: (await page.getByTestId('detail-title').innerText()) === '발표자료 작성' })
   await report.shot(page, { caption: 'Home 업무 기록 … → 카드 상세 (제목을 더블클릭해서 고침)', marks: [{ target: page.getByTestId('detail-title'), n: c4, label: '더블클릭' }] })
-  await rename(page.getByTestId('detail-title'), '안돈 발표자료')
+  await rename(page.getByTestId('detail-title'), '노바 발표자료')
   await page.keyboard.press('Escape')
   await page.getByTestId('work-record').first().waitFor()
   await page.waitForTimeout(400)
@@ -138,10 +138,10 @@ const report = createReport({
   const homeRow = await page.getByTestId('work-record').first().getAttribute('data-title')
   report.check({
     name: 'Home에서 고친 이름이 카드 · Daily Log · 위젯에',
-    expected: "제목 더블클릭 → '안돈 발표자료': 카드 Task, 네 칸, 업무 기록 줄 모두 '안돈 발표자료'",
+    expected: "제목 더블클릭 → '노바 발표자료': 카드 Task, 네 칸, 업무 기록 줄 모두 '노바 발표자료'",
     actual: `카드 '${mine(s3, meeting.id)[0]?.description}', 칸 [${[18, 19, 20, 21].map((i) => descAt(s3, i)).join(', ')}], 줄 '${homeRow}'`,
     how: 'detail-title 더블클릭 → Enter, localStorage, work-record data-title',
-    pass: mine(s3, meeting.id)[0]?.description === '안돈 발표자료' && [18, 19, 20, 21].every((i) => descAt(s3, i) === '안돈 발표자료') && homeRow === '안돈 발표자료',
+    pass: mine(s3, meeting.id)[0]?.description === '노바 발표자료' && [18, 19, 20, 21].every((i) => descAt(s3, i) === '노바 발표자료') && homeRow === '노바 발표자료',
   })
 
   // ── 5. admins change a project's ID code in Mapping ──
@@ -170,9 +170,9 @@ const report = createReport({
   await report.shot(page, { caption: '매핑: ID 코드 칸(Task ID 앞부분), 관리자가 더블클릭해서 바꿈', marks: [{ target: meetingRow.getByTestId('id-code'), n: c6, label: 'MEET' }] })
   await page.goto(BASE + `/work/kanban?date=${DAY}`)
   await page.getByTestId('kanban-board').waitFor()
-  await openDetail('안돈 발표자료')
+  await openDetail('노바 발표자료')
   const after5 = await chips()
-  report.check({ name: '바꾼 코드가 Task ID에', expected: "'MEET-0002 안돈 발표자료'처럼 MEET로 시작", actual: `[${after5.join(' / ')}]`, how: 'detail-task-id 글자', pass: after5.length === 1 && /^MEET-\d{4} 안돈 발표자료$/.test(after5[0]) })
+  report.check({ name: '바꾼 코드가 Task ID에', expected: "'MEET-0002 노바 발표자료'처럼 MEET로 시작", actual: `[${after5.join(' / ')}]`, how: 'detail-task-id 글자', pass: after5.length === 1 && /^MEET-\d{4} 노바 발표자료$/.test(after5[0]) })
 
   // ── 6. Org Chart: 직책 next to the team ──
   await page.goto(BASE + `/team/org?date=${DAY}`)
@@ -190,13 +190,13 @@ const report = createReport({
 
   // ── 7. project page: 카드 이력, … → card detail, move to Done from there ──
   await page.goto(BASE + `/projects/${meeting.id}?date=${DAY}`)
-  const projCard = page.locator('[data-testid="project-card"][data-title="안돈 발표자료"]')
+  const projCard = page.locator('[data-testid="project-card"][data-title="노바 발표자료"]')
   await projCard.waitFor()
   const heading = await page.getByRole('heading', { name: '카드 이력' }).count()
   await projCard.getByRole('button', { name: /^Options for/ }).click()
   await page.getByTestId('card-detail').waitFor()
   await page.mouse.move(700, 10)
-  const c8 = report.check({ name: '프로젝트 페이지: 카드 이력, 카드 옆 … → 카드 상세', expected: "제목 '카드 이력', … → 카드 상세 '안돈 발표자료'(이동 버튼 있음)", actual: `제목 ${heading ? '카드 이력' : '없음'}, 상세 '${await page.getByTestId('detail-title').innerText()}', 이동 버튼 ${await page.getByRole('menu', { name: 'Card menu' }).getByRole('menuitem').count()}개`, how: "heading '카드 이력', Options for … → card-detail, Card menu", pass: heading === 1 && (await page.getByTestId('detail-title').innerText()) === '안돈 발표자료' && (await page.getByRole('menu', { name: 'Card menu' }).getByRole('menuitem', { name: '→ Done', exact: true }).count()) === 1 })
+  const c8 = report.check({ name: '프로젝트 페이지: 카드 이력, 카드 옆 … → 카드 상세', expected: "제목 '카드 이력', … → 카드 상세 '노바 발표자료'(이동 버튼 있음)", actual: `제목 ${heading ? '카드 이력' : '없음'}, 상세 '${await page.getByTestId('detail-title').innerText()}', 이동 버튼 ${await page.getByRole('menu', { name: 'Card menu' }).getByRole('menuitem').count()}개`, how: "heading '카드 이력', Options for … → card-detail, Card menu", pass: heading === 1 && (await page.getByTestId('detail-title').innerText()) === '노바 발표자료' && (await page.getByRole('menu', { name: 'Card menu' }).getByRole('menuitem', { name: '→ Done', exact: true }).count()) === 1 })
   await report.shot(page, { caption: '프로젝트 페이지 카드 이력: … → 카드 상세 (내 카드는 옮기기 · 이름 고치기)', marks: [{ target: page.getByRole('menu', { name: 'Card menu' }), n: c8, label: '→ Done' }] })
   await page.getByRole('menu', { name: 'Card menu' }).getByRole('menuitem', { name: '→ Done', exact: true }).click()
   await page.getByTestId('move-note').waitFor()
