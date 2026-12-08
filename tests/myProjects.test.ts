@@ -24,7 +24,7 @@ const card = (id: string, p: Partial<KanbanCard>): KanbanCard => ({
 describe('내 프로젝트 (2026-12-01)', () => {
   it('one entry per project with cards: count per column, hours, cards with no Daily Log record; latest first', () => {
     const rows = [
-      // 센서 보드 개발: a card per Project · Type
+      // 센서 보드 개발: a card per Project · Type · Task (2026-12-08)
       card('a1', { work_type_id: 'meet', description: '주간 회의', status: 'wait', updated_at: '2026-11-30T03:00:00Z' }),
       card('a2', { work_type_id: 'meet', description: '', status: 'wait', created_at: '2026-11-28T01:00:00Z' }),
       card('b', { work_type_id: null, description: '', status: 'wait', updated_at: '2026-11-30T01:00:00Z' }),
@@ -42,16 +42,17 @@ describe('내 프로젝트 (2026-12-01)', () => {
     const out = myProjects(rows, slots, [])
     expect(out.map((p) => p.key)).toEqual(['p', '~사내 교육'])
     const [p, x] = out
-    expect(p.counts).toEqual({ backlog: 0, todo: 0, wait: 2, doing: 0, donecheck: 0, done: 1, repeat: 0 })
+    expect(p.counts).toEqual({ backlog: 0, todo: 0, wait: 3, doing: 0, donecheck: 0, done: 1, repeat: 0 })
     expect(p.hours).toBe(1.5)
-    // Project · (no Type): no half hour anywhere → no record
-    expect(p.noRecord).toBe(1)
+    // Project · (no Type) and 회의 with no Task: no half hour anywhere → no record
+    expect(p.noRecord).toBe(2)
     expect(p.cards.find((c) => c.g.memberIds.includes('b'))?.hours).toBe(0)
-    // the card of 회의 holds both its task rows; its first day is its oldest row's
+    // 회의 · 주간 회의 and 회의 with no Task are two cards: the same Project · Type, another Task
     const meet = p.cards.find((c) => c.g.memberIds.includes('a1'))!
-    expect(meet.g.memberIds.sort()).toEqual(['a1', 'a2'])
+    expect(meet.g.memberIds).toEqual(['a1'])
     expect(meet.hours).toBe(1)
-    expect(meet.first).toBe('2026-11-28')
+    expect(meet.first).toBe('2026-11-29')
+    expect(p.cards.find((c) => c.g.memberIds.includes('a2'))).toMatchObject({ hours: 0, first: '2026-11-28' })
     expect(x).toMatchObject({ group_project_id: null, label: '사내 교육', noRecord: 0, hours: 0.5, counts: { doing: 1 } })
     expect(projectKeyOf({ group_project_id: null, label: ' 사내 교육 ' })).toBe('~사내 교육')
   })

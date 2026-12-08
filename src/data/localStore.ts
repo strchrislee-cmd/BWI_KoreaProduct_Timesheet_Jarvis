@@ -300,7 +300,7 @@ export class LocalStore implements DataStore {
   private cardNews(s: DemoState, c: KanbanCard, kind: NewsKind) {
     const team = this.teamOf(c.user_id)
     if (!team) return
-    // moving a board card moves every task row of its Project · Type: one news for them
+    // one news for the moves of a Project · Type within 2 minutes (as the database's trigger, 0029)
     const since = new Date(Date.now() - 2 * 60_000).toISOString()
     const same = (x: KanbanCard | undefined) => !!x && x.group_project_id === c.group_project_id && (x.work_type_id ?? null) === (c.work_type_id ?? null) && (c.group_project_id !== null || x.label.trim() === c.label.trim())
     if (kind !== 'start' && s.teamNews.some((n) => n.kind === kind && n.actor_id === c.user_id && n.created_at > since && same(s.kanbanCards.find((x) => x.id === n.card_id)))) return
@@ -387,7 +387,7 @@ export class LocalStore implements DataStore {
       person(5, '강민호', 'KMH', 'l1', '시험팀', `${DEMO_TEAM}2`),
     ]
     const key = (k: string) => this.state.projects.find((p) => p.system_key === k)!.id
-    // the Type too (the board has one card per Project · Type)
+    // the Type too (the board has one card per Project · Type · Task)
     const type = (name: string) => this.state.workTypes.find((w) => w.name === name)?.id ?? null
     const log: [number, number, number, string, string, string][] = [
       // person, first slot, last slot, project, Type, Task

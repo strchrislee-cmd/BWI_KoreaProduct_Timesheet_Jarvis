@@ -12,8 +12,8 @@ import { CardDetail, CardMenuItems, MoveNoteDialog, confirmCardDelete } from './
 /**
  * A Daily Log row's Kanban card (2026-12-08): the … in front of the row opens the same menu as the card's … on the
  * Daily Kanban — 이동 → a column, 상세 보기 (the card detail, where it can be moved too) and 카드 삭제. The card is the
- * row's Project · Type card; it is named by the row's Task. Rendered while the row's … is open; `card` is missing for
- * a moment while the log reloads after a change of its Project · Type (the menu stays where it was).
+ * row's task card (Project · Type · Task). Rendered while the row's … is open; `card` is missing for
+ * a moment while the log reloads after a change of its Project · Type or Task (the menu stays where it was).
  */
 export function RowCardMenu({
   card,
@@ -78,7 +78,7 @@ export function RowCardMenu({
   const first = card.memberIds.map((id) => todayLocal(new Date(rowById.get(id)?.created_at ?? card.created_at))).sort()[0] ?? today
   const n = dayCount(first, today)
 
-  /** move a card: every task row of its Project · Type goes (as on the Daily Kanban); each move is recorded */
+  /** move a card: every task row of it goes (a merged card has several; as on the Daily Kanban); each move is recorded */
   async function move(to: KanbanStatus, note: string) {
     try {
       for (const id of card!.memberIds) {

@@ -108,7 +108,7 @@ export function ProjectPage() {
       </span>
     ) : null
   }
-  /** move my card: every task row of its Project · Type goes, each move recorded (as on the Daily Kanban) */
+  /** move my card: every task row of it goes, each move recorded (as on the Daily Kanban) */
   const moveCard = (g: KanbanGroup, to: KanbanStatus, note: string) =>
     run(async () => {
       const mine = await store.listKanban(user.id)
@@ -244,6 +244,8 @@ export function ProjectPage() {
             open.g.user_id === user.id
               ? async (rowId, name) => {
                   await store.renameTask(rowId, name)
+                  // the Task is part of the card (2026-12-08): the detail follows the renamed card
+                  setOpenKey(`${user.id}#${cardKey({ ...open.g, description: name })}`)
                   data.reload()
                 }
               : undefined
@@ -253,7 +255,7 @@ export function ProjectPage() {
               ? async (projectId, label, typeId) => {
                   await store.retagTasks(open.g.memberIds, projectId, label, typeId)
                   // another project: the card leaves this page (the detail closes)
-                  setOpenKey(`${user.id}#${cardKey({ group_project_id: projectId, label: '', work_type_id: typeId })}`)
+                  setOpenKey(`${user.id}#${cardKey({ group_project_id: projectId, label: '', work_type_id: typeId, description: open.g.description })}`)
                   data.reload()
                 }
               : undefined

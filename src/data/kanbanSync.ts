@@ -36,10 +36,9 @@ export function syncKanban(store: DataStore, userId: string, daySlots: TimeSlot[
     for (const r of plan.retarget) {
       const card = pool.find((c) => c.id === r.id)
       if (!card) continue
-      // a draft taken over into a Repeat card's Project · Type becomes part of it (or stops being one)
-      const repeat = !!r.repeat
-      await store.updateKanbanTask(r.id, repeat !== !!card.repeat ? { ...r.task, repeat } : r.task)
-      const moved = { ...card, ...r.task, group_project_id: card.group_project_id, repeat }
+      // a draft taken over is a new task: not a Repeat card (one made before 2026-12-08 may still be marked)
+      await store.updateKanbanTask(r.id, card.repeat ? { ...r.task, repeat: false } : r.task)
+      const moved = { ...card, ...r.task, group_project_id: card.group_project_id, repeat: false }
       if (card.status !== r.status) {
         const sortOrder = nextSortOrder(pool, r.status)
         await store.moveKanbanCard(moved, r.status, sortOrder, 'log')
@@ -48,8 +47,8 @@ export function syncKanban(store: DataStore, userId: string, daySlots: TimeSlot[
     }
     for (const n of plan.create) {
       const sortOrder = nextSortOrder(pool, n.status)
-      const id = await store.addKanbanCard({ ...n.task, user_id: userId, status: n.status, sort_order: sortOrder, ...(n.repeat ? { repeat: true } : {}) }, 'log')
-      pool = [...pool, { ...n.task, id, user_id: userId, status: n.status, sort_order: sortOrder, created_at: '', updated_at: '', done_at: null, repeat: !!n.repeat }]
+      const id = await store.addKanbanCard({ ...n.task, user_id: userId, status: n.status, sort_order: sortOrder }, 'log')
+      pool = [...pool, { ...n.task, id, user_id: userId, status: n.status, sort_order: sortOrder, created_at: '', updated_at: '', done_at: null, repeat: false }]
     }
     return true
   })

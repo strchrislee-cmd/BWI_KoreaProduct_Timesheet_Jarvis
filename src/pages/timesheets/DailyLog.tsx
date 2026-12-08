@@ -120,8 +120,8 @@ export function DailyLog() {
   const myWorkTypes = useMemo(() => withPersonalColors(workTypes, prefs.categoryColors), [workTypes, prefs.categoryColors])
   const workTypeById = useMemo(() => new Map(myWorkTypes.map((w) => [w.id, w])), [myWorkTypes])
 
-  // the … in front of a row (2026-12-08): the row's Kanban card — the Project · Type card the board shows it under
-  // (card merges counted) — with the same menu as on the Daily Kanban (이동 · 상세 보기 · 카드 삭제)
+  // the … in front of a row (2026-12-08): the row's Kanban card — its task's card on the board (Project · Type · Task,
+  // card merges counted) — with the same menu as on the Daily Kanban (이동 · 상세 보기 · 카드 삭제)
   const mergesQ = useAsync(() => store.listCardMerges(), [store])
   const merges = useMemo(() => mergesQ.data ?? [], [mergesQ.data])
   const cardRows = useMemo(() => mergeRows(cardsQ.data ?? [], merges), [cardsQ.data, merges])
@@ -130,9 +130,7 @@ export function DailyLog() {
     const s = slots.get(i)
     if (!s || s.kind !== 'work') return undefined
     const key = cardKey(mergeSlots([s], merges)[0])
-    const g = cardGroups.find((c) => cardKey(c) === key)
-    // named by the row's Task (the card's title is its latest Task)
-    return g && { ...g, description: s.description.trim() || g.description }
+    return cardGroups.find((c) => cardKey(c) === key)
   }
   const [rowCard, setRowCard] = useState<{ index: number; anchor: DOMRect } | null>(null)
   const closeRowCard = useCallback(() => setRowCard(null), [])

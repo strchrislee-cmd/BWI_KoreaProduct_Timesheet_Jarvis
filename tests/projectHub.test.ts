@@ -23,7 +23,7 @@ const card = (id: string, p: Partial<KanbanCard> = {}): KanbanCard => ({
   group_project_id: 'p1',
   label: '',
   work_type_id: null,
-  description: 'Task',
+  description: '설계', // the slots' Task: the same Project · Type · Task is the same card (2026-12-08)
   status: 'wait',
   sort_order: 0,
   created_at: '2026-11-01T09:00:00Z',

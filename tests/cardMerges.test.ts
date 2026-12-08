@@ -42,19 +42,20 @@ describe('다른 카드와 합치기 (0025)', () => {
     card('x', { group_project_id: 'q', work_type_id: 'sup', description: '다른 프로젝트' }),
   ]
 
-  it('the board shows the merged card as the card it was merged into: one card, both Types’ task rows', () => {
+  it('the board shows the merged Type as the Type it was merged into: the same Task is one card (2026-12-08: other Tasks stay apart)', () => {
     const before = collapseCards(rows)
-    expect(before.filter((g) => g.group_project_id === 'p')).toHaveLength(2)
+    expect(before.filter((g) => g.group_project_id === 'p')).toHaveLength(3)
     const shown = mergeRows(rows, [merge('sup', 'dev')])
     const groups = collapseCards(shown).filter((g) => g.group_project_id === 'p')
-    expect(groups).toHaveLength(1)
-    expect(groups[0]).toMatchObject({ work_type_id: 'dev', status: 'doing', description: '개발 | 센서 보드' }) // the row in Doing leads
-    expect(groups[0].memberIds.sort()).toEqual(['r4', 'r7', 'r8'])
+    expect(groups.map((g) => [g.work_type_id, g.description, g.status, [...g.memberIds].sort().join(',')])).toEqual([
+      ['dev', '개발 | 센서 보드', 'doing', 'r7,r8'], // the row in Doing leads
+      ['dev', '테스트요청', 'wait', 'r4'],
+    ])
     // the rows remember their own Type; rows of other projects are untouched
     expect(shown.find((r) => r.id === 'r8')).toMatchObject({ work_type_id: 'dev', own_type: 'sup' })
     expect(shown.find((r) => r.id === 'x')).toBe(rows[3])
     // what merging names: a row stored with the card's own Type
-    expect(ownRowId(groups[0], shown)).toMatch(/^r[47]$/)
+    expect(ownRowId(groups[0], shown)).toBe('r7')
   })
 
   it('undone merges, other people and other projects do not count; chains follow (A → B → C)', () => {
@@ -69,9 +70,10 @@ describe('다른 카드와 합치기 (0025)', () => {
 
   it("the card detail: the merged card's half hours count, each marked with the Type it was logged with", () => {
     const day = [slot(18, { group_project_id: 'p', work_type_id: 'dev', description: '개발 | 센서 보드' }), slot(24, { group_project_id: 'p', work_type_id: 'sup', description: '개발 | 센서 보드' })]
-    expect(cardHistory(day, cardKey({ group_project_id: 'p', label: '', work_type_id: 'dev' }))).toHaveLength(1)
+    const k = cardKey({ group_project_id: 'p', label: '', work_type_id: 'dev', description: '개발 | 센서 보드' })
+    expect(cardHistory(day, k)).toHaveLength(1)
     const shown = mergeSlots(day, [merge('sup', 'dev')])
-    const h = cardHistory(shown, cardKey({ group_project_id: 'p', label: '', work_type_id: 'dev' }))
+    const h = cardHistory(shown, k)
     expect(h.map((x) => [x.from, x.ownType])).toEqual([
       [24, 'sup'],
       [18, undefined],
@@ -86,8 +88,10 @@ describe('다른 카드와 합치기 (0025)', () => {
     expect(mergedInto(merges, { user_id: 'u', group_project_id: 'p', label: '', work_type_id: 'old' })).toBeUndefined()
     const groups = collapseCards([...rows, card('t', { work_type_id: 'test', description: '시험' })])
     const sup = groups.find((g) => g.work_type_id === 'sup' && g.group_project_id === 'p')!
-    expect(mergeTargets(sup, groups, []).map((g) => g.work_type_id).sort()).toEqual(['dev', 'test']) // same project, another Type
-    expect(mergeTargets(sup, groups, [merge('test', 'dev')]).map((g) => g.work_type_id)).toEqual(['dev']) // not a card merged elsewhere
+    // same project, another Type; one per Type (a merge moves the whole Type): the card with the same Task stands for it
+    expect(mergeTargets(sup, groups, []).map((g) => g.id).sort()).toEqual(['r7', 't'])
+    expect(mergeTargets({ ...sup, description: '새 일' }, groups, []).map((g) => g.work_type_id).sort()).toEqual(['dev', 'test'])
+    expect(mergeTargets(sup, groups, [merge('test', 'dev')]).map((g) => g.id)).toEqual(['r7']) // not a card merged elsewhere
   })
 })
 

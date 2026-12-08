@@ -457,7 +457,7 @@ function WorkLogWidget({ d, today, onChanged }: { d: HomeData; today: string; on
   const { prefs } = useColorPrefs()
   const projectChip = useProjectChip()
   const [period, setPeriod] = useState<WorkPeriod>('week')
-  /** the card whose detail is open (found again by its Project · Type after a rename) */
+  /** the card whose detail is open (its card key: Project · Type · Task, set again after a rename or a move) */
   const [openKey, setOpenKey] = useState<string | null>(null)
   const local = (iso: string) => todayLocal(new Date(iso))
   /** my card rows as the board shows them (a merged card under the card it was merged into, 0025) */
@@ -526,12 +526,14 @@ function WorkLogWidget({ d, today, onChanged }: { d: HomeData; today: string; on
           onClose={() => setOpenKey(null)}
           onRename={async (rowId, name) => {
             await store.renameTask(rowId, name)
+            // the Task is part of the card (2026-12-08): the detail follows the renamed card
+            setOpenKey(cardKey({ ...open, description: name }))
             onChanged()
           }}
           onRetag={async (projectId, label, typeId) => {
             await store.retagTasks(open.memberIds, projectId, label, typeId)
-            // the detail follows the card to its new Project · Type
-            setOpenKey(cardKey({ group_project_id: projectId, label: '', work_type_id: typeId }))
+            // the detail follows the card to its new Project · Type (same Task)
+            setOpenKey(cardKey({ group_project_id: projectId, label: '', work_type_id: typeId, description: open.description }))
             onChanged()
           }}
           merges={d.merges}

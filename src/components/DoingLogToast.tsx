@@ -39,7 +39,7 @@ export function DoingLogToast({ date, slot, onClose }: { date: string; slot: num
   const workTypes = form.data.data?.[4] ?? []
   const byId = new Map(projects.map((p) => [p.id, p]))
   const typeName = new Map(workTypes.map((w) => [w.id, w.name]))
-  // the card in Doing (one per Project · Type; its Task is the one worked on last)
+  // the card in Doing (one per Project · Type · Task)
   const doing = collapseCards(kanban.data ?? []).find((c) => c.status === 'doing')
   const projectText = (c: KanbanCard) => {
     const p = c.group_project_id ? byId.get(c.group_project_id) : undefined

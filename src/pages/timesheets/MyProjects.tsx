@@ -202,7 +202,7 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
   const all = project.key === ALL_PROJECTS
   const initial = new URLSearchParams(search).get('status')
   const [filter, setFilter] = useState<Filter>(isFilter(initial) ? initial : 'all')
-  /** ticked cards, by their Project · Type (stays the same after a move) */
+  /** ticked cards, by their card key (Project · Type · Task; stays the same after a move) */
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [target, setTarget] = useState<KanbanStatus>('done')
   const [pending, setPending] = useState<{ cards: KanbanGroup[]; to: KanbanStatus } | null>(null)
@@ -238,7 +238,7 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
       reload()
     }
   }
-  /** each card: every task row of its Project · Type goes (as on the board), each move recorded with the reason */
+  /** each card: every task row of it goes (as on the board), each move recorded with the reason */
   const moveAll = (list: KanbanGroup[], to: KanbanStatus, note: string) =>
     run(async () => {
       let pool = await store.listKanban(user.id)
@@ -338,12 +338,14 @@ function ProjectCards({ project, byId, rows, merges, reload }: { project: MyProj
           typeName={typeName}
           onRename={async (rowId, name) => {
             await store.renameTask(rowId, name)
+            // the Task is part of the card (2026-12-08): the detail follows the renamed card
+            setOpenKey(cardKey({ ...open.g, description: name }))
             reload()
           }}
           onRetag={async (projectId, label, typeId) => {
             await store.retagTasks(open.g.memberIds, projectId, label, typeId)
             // the detail follows the card (on one project's page a card moved to another project leaves it)
-            setOpenKey(cardKey({ group_project_id: projectId, label: '', work_type_id: typeId }))
+            setOpenKey(cardKey({ group_project_id: projectId, label: '', work_type_id: typeId, description: open.g.description }))
             reload()
           }}
         />

@@ -104,7 +104,7 @@ export function CardDetail({
   /** card merges you can see (0025): a card merged into this one counts here, and its records are listed */
   merges?: CardMerge[]
   typeName?: (id: string | null) => string
-  /** your own card: 다른 카드와 합치기 — the cards it can be merged into (same project, another Type) */
+  /** your own card: 다른 카드와 합치기 — the cards it can be merged into (same project, one per other Type) */
   mergeTargets?: { id: string; type: string | null; title: string }[]
   onMerge?: (targetId: string) => Promise<void>
   onUndoMerge?: (mergeId: string) => Promise<void>
@@ -435,7 +435,7 @@ export function CardDetail({
                 </div>
                 {mergeTo && (
                   <p className="text-xs text-muted" data-testid="merge-explain">
-                    이 카드(<b>{typeName(card.work_type_id ?? null) || 'Type 없음'}</b>)를 <b>{typeName(mergeTargets.find((t) => t.id === mergeTo)?.type ?? null) || 'Type 없음'}</b> 카드에 합칩니다. Daily Log 기록과 Type은 그대로이고, 보드 · 업무 기록 · 카드 상세에서 한 장으로 보입니다. 프로젝트 이력에는 Type별 카드가 따로 남고, 합친 기록이 남습니다.
+                    이 카드의 Type(<b>{typeName(card.work_type_id ?? null) || 'Type 없음'}</b>)을 <b>{typeName(mergeTargets.find((t) => t.id === mergeTo)?.type ?? null) || 'Type 없음'}</b>에 합칩니다. 이 프로젝트의 그 Type 카드가 모두 옮겨 가고, Task가 같은 카드끼리 보드 · 업무 기록 · 카드 상세에서 한 장으로 보입니다. Daily Log 기록과 Type은 그대로이고, 프로젝트 이력에는 Type별 카드가 따로 남고, 합친 기록이 남습니다.
                   </p>
                 )}
                 <div className="flex gap-1">

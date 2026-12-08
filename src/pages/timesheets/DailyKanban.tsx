@@ -90,8 +90,8 @@ const missingTable = (e: Error | null | undefined) => !!e && /kanban_(cards|move
 type Block = BoardBlock<KanbanGroup>
 
 /**
- * Daily Kanban: one card per Project · Type, titled by the task worked on last (its tasks and contents
- * over time are its history, under … ). Doing is a tall column on the left; Backlog · ToDo · Wait ·
+ * Daily Kanban: one card per Project · Type · Task (2026-12-08; before, one per Project · Type), its contents
+ * over time are its history, under … . Doing is a tall column on the left; Backlog · ToDo · Wait ·
  * DoneCheck · Done are rows of small cards on the right. Follows the Daily Log (what is logged now is
  * Doing, the one before Wait); cards are dragged between columns or moved with … .
  * Period: 그날 (the day's cards, replayed half hour by half hour) · 1주 · 1달 (every card active in it,
@@ -126,7 +126,7 @@ export function DailyKanban() {
   const byId = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects])
   const types = useMemo(() => withPersonalColors(workTypes, prefs.categoryColors), [workTypes, prefs.categoryColors])
   const typeById = useMemo(() => new Map(types.map((w) => [w.id, w])), [types])
-  /** the owner's card rows (one per task, as stored) and the cards on the board (one per Project · Type) */
+  /** the owner's card rows (one per task, as stored) and the cards on the board (one per task; a merged card has several rows) */
   const rawCards = useMemo(() => q.data ?? [], [q.data])
   const cards = useMemo(() => mergeRows(rawCards, merges), [rawCards, merges])
   const rowById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards])
@@ -170,14 +170,14 @@ export function DailyKanban() {
     () => Promise.all(people.map(async (id) => ({ id, slots: await store.listSlots(id, date, date), moves: await store.listKanbanMoves(id, dayStart.toISOString()) }))),
     [store, date, dayStart, people.join('|'), cards],
   )
-  /** Kanban Flow: what was Doing task by task (unchanged by the board's Project · Type cards) */
+  /** Kanban Flow: what was Doing task by task (the stored rows, without card merges) */
   const flowReplays = useMemo(
     () => new Map((dayQ.data ?? []).map((d) => [d.id, replayDay(allRows.filter((c) => c.user_id === d.id), d.moves, d.slots, dayStart, d.id)])),
     [dayQ.data, allRows, dayStart],
   )
   /** the day's half hours as the board counts them (a merged card's under the card it was merged into) */
   const boardDays = useMemo(() => (dayQ.data ?? []).map((d) => ({ ...d, slots: mergeSlots(d.slots, merges) })), [dayQ.data, merges])
-  /** the board: the same day, one card per Project · Type (a row's moves count for its card) */
+  /** the board: the same day, one card per task (a merged card's rows' moves count for it) */
   const boardReplays = useMemo(() => {
     const groupOf = new Map(allGroups.flatMap((g) => g.memberIds.map((id) => [id, g.id] as const)))
     return new Map(
@@ -323,6 +323,8 @@ export function DailyKanban() {
   /** change a task's name (my Daily Log too; a name that exists merges); the card detail stays open */
   async function renameTask(rowId: string, name: string) {
     await store.renameTask(rowId, name)
+    // the Task is part of the card (2026-12-08): the effect below then finds the renamed card by its new name
+    setDetail((d) => (d && d.memberIds.includes(rowId) ? { ...d, description: name } : d))
     q.reload()
   }
   /** move my card to another Project · Type (0035); the detail follows it there (the effect below) */
@@ -332,7 +334,7 @@ export function DailyKanban() {
     q.reload()
     mergesQ.reload()
   }
-  // after a rename the open card detail follows its card (same person and Project · Type)
+  // after a rename the open card detail follows its card (same person and Project · Type · Task)
   useEffect(() => {
     setDetail((d) => {
       if (!d || d.user_id !== engineer.id) return d
@@ -351,7 +353,7 @@ export function DailyKanban() {
     q.reload()
   }
 
-  /** move a card: every task row of its Project · Type goes; each move is recorded (time, from → to, the reason if written) */
+  /** move a card: every task row of it goes (a merged card has several); each move is recorded (time, from → to, the reason if written) */
   const moveCard = (g: KanbanGroup, to: KanbanStatus, note = '') =>
     run(async () => {
       for (const id of g.memberIds) {

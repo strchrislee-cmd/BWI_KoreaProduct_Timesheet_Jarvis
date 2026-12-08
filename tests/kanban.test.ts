@@ -218,9 +218,11 @@ describe('Daily Kanban from the Daily Log', () => {
     expect(dayBoard(undefined, 20, true)).toEqual([])
   })
 
-  it('the board: one card per Project · Type, titled by the task worked on last', () => {
-    expect(cardKey({ group_project_id: 'p1', label: '별칭', work_type_id: 't1' })).toBe(cardKey({ group_project_id: 'p1', label: '', work_type_id: 't1' }))
-    expect(cardKey({ group_project_id: null, label: '품질', work_type_id: null })).not.toBe(cardKey({ group_project_id: null, label: '설계', work_type_id: null }))
+  it('the board: one card per Project · Type · Task (2026-12-08); only the same task makes one card', () => {
+    expect(cardKey({ group_project_id: 'p1', label: '별칭', work_type_id: 't1', description: '도면' })).toBe(cardKey({ group_project_id: 'p1', label: '', work_type_id: 't1', description: '도면' }))
+    expect(cardKey({ group_project_id: null, label: '품질', work_type_id: null, description: '' })).not.toBe(cardKey({ group_project_id: null, label: '설계', work_type_id: null, description: '' }))
+    // the same Project · Type with another Task is another card (before 2026-12-08 they were one)
+    expect(cardKey({ group_project_id: 'p1', label: '', work_type_id: 't1', description: '도면' })).not.toBe(cardKey({ group_project_id: 'p1', label: '', work_type_id: 't1', description: '3D' }))
     const rows = [
       card('a', 'wait', { group_project_id: 'p1', work_type_id: 't1', description: '도면', updated_at: '2026-11-27T10:00:00Z' }),
       card('b', 'done', { group_project_id: 'p1', work_type_id: 't1', description: '3D', updated_at: '2026-11-27T11:00:00Z' }),
@@ -229,16 +231,19 @@ describe('Daily Kanban from the Daily Log', () => {
     ]
     const g = collapseCards(rows)
     expect(g.map((x) => [x.id, x.description, x.status, x.memberIds.join(','), x.lastActive])).toEqual([
-      ['b', '3D', 'done', 'b,a', '2026-11-27T11:00:00Z'], // the latest change leads
+      ['a', '도면', 'wait', 'a', '2026-11-27T10:00:00Z'],
+      ['b', '3D', 'done', 'b', '2026-11-27T11:00:00Z'], // same Project · Type, another Task: its own card
       ['c', '회의', 'doing', 'c', '2026-11-27T09:00:00Z'],
       ['d', '도면', 'wait', 'd', ''], // another person's card stays apart
     ])
-    // a row in Doing leads its card even when another changed later
-    expect(collapseCards([{ ...rows[0], status: 'doing' }, rows[1]]).map((x) => [x.id, x.status])).toEqual([['a', 'doing']])
+    // rows of the same task are one card: the latest change leads, a row in Doing leads even when another changed later
+    const twin = card('a2', 'done', { group_project_id: 'p1', work_type_id: 't1', description: '도면', updated_at: '2026-11-27T12:00:00Z' })
+    expect(collapseCards([rows[0], twin]).map((x) => [x.id, x.memberIds.join(',')])).toEqual([['a2', 'a2,a']])
+    expect(collapseCards([{ ...rows[0], status: 'doing' }, twin]).map((x) => [x.id, x.status])).toEqual([['a', 'doing']])
   })
 
-  it("a card's history: Task and Content per stretch of half hours, latest first; Doing since and the last record", () => {
-    const k = cardKey({ group_project_id: null, label: '설계', work_type_id: null })
+  it("a card's history: its Content per stretch of half hours, latest first; Doing since and the last record", () => {
+    const k = cardKey({ group_project_id: null, label: '설계', work_type_id: null, description: '도면 검토' })
     const day1 = [
       slot(18, { label: '설계', description: '도면 검토', details: '1차' }),
       slot(19, { label: '설계', description: '도면 검토', details: '1차' }),
@@ -247,9 +252,12 @@ describe('Daily Kanban from the Daily Log', () => {
     ]
     const day2 = [slot(26, { label: '설계', description: '3D 모델링', details: '' })].map((x) => ({ ...x, work_date: '2026-11-27' }))
     expect(cardHistory([...day1, ...day2], k)).toEqual([
-      { date: '2026-11-27', from: 26, to: 27, task: '3D 모델링', content: '' },
       { date: '2026-11-26', from: 20, to: 21, task: '도면 검토', content: '2차' },
       { date: '2026-11-26', from: 18, to: 20, task: '도면 검토', content: '1차' },
+    ])
+    // another Task of the same Project · Type is another card with its own history (2026-12-08)
+    expect(cardHistory([...day1, ...day2], cardKey({ group_project_id: null, label: '설계', work_type_id: null, description: '3D 모델링' }))).toEqual([
+      { date: '2026-11-27', from: 26, to: 27, task: '3D 모델링', content: '' },
     ])
     const today = [
       slot(18, { label: '설계', description: 'A' }),
@@ -259,8 +267,11 @@ describe('Daily Kanban from the Daily Log', () => {
       slot(24, { kind: 'nonwork', label: '점심' }),
       slot(26, { label: '설계', description: 'A' }),
     ]
-    expect(doingSince(today, k)).toBe(22) // 22 → 26 (lunch in between does not break it; B at 20 does)
-    expect(doingSince(today, cardKey({ group_project_id: null, label: '품질', work_type_id: null }))).toBe(20)
+    const A = cardKey({ group_project_id: null, label: '설계', work_type_id: null, description: 'A' })
+    expect(doingSince(today, A)).toBe(26) // C at 23 is another task and ends the stretch
+    expect(doingSince(today.filter((x) => x.slot_index !== 23), A)).toBe(22) // 22 → 26: lunch in between does not break it
+    expect(doingSince(today, cardKey({ group_project_id: null, label: '설계', work_type_id: null, description: 'C' }))).toBe(23)
+    expect(doingSince(today, cardKey({ group_project_id: null, label: '품질', work_type_id: null, description: 'B' }))).toBe(20)
     expect(doingSince(today, 'none')).toBe(null)
     expect([lastLoggedEnd(today), lastLoggedEnd([])]).toEqual([27, null])
   })
@@ -279,7 +290,7 @@ describe('Daily Kanban from the Daily Log', () => {
       { id: 3, card_id: 'c', user_id: 'u', from_status: 'wait', to_status: 'done', reason: 'log', moved_at: '2026-11-24T01:00:00Z' }, // not by hand
     ]
     const act = periodActivity(groups, slots, moves, '2026-11-20', '2026-11-26', (iso) => iso.slice(0, 10))
-    expect([...act].sort()).toEqual([['a', '2026-11-20'], ['b', '2026-11-24']]) // c·d (구매) only moved by the log or before
+    expect([...act].sort()).toEqual([['a', '2026-11-26'], ['b', '2026-11-24']]) // c·d (구매) only moved by the log or before; X on 11-20 is another task, not a's
     expect([dayCount('2026-11-20', '2026-11-26'), dayCount('2026-11-26', '2026-11-26'), dayCount('2026-10-31', '2026-11-01')]).toEqual([7, 1, 2])
   })
 
@@ -331,13 +342,13 @@ describe('Repeat (0039): work that comes back every time', () => {
     ])
   })
 
-  it("a new Task under a Repeat card's Project · Type is part of it: Doing now, otherwise straight into Repeat", () => {
+  it("a new Task under a Repeat card's Project · Type is a card of its own (2026-12-08): Doing now, otherwise Hold", () => {
     const cards = [card('R', 'repeat', { ...weekly, repeat: true })]
     const next = { label: '회의', description: '위클리 (안건 정리)' }
     const task = { group_project_id: null, label: '회의', work_type_id: null, description: '위클리 (안건 정리)' }
-    expect(planKanbanSync(cards, [slot(20, next)], 20).create).toEqual([{ task, status: 'doing', repeat: true }])
+    expect(planKanbanSync(cards, [slot(20, next)], 20).create).toEqual([{ task, status: 'doing' }])
     expect(planKanbanSync(cards, [slot(20, next), slot(21, { label: '설계', description: '도면' })], 21).create).toEqual([
-      { task, status: 'repeat', repeat: true },
+      { task, status: 'wait' },
       { task: { group_project_id: null, label: '설계', work_type_id: null, description: '도면' }, status: 'doing' },
     ])
   })

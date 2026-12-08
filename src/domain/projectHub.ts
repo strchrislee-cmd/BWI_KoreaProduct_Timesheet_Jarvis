@@ -34,7 +34,7 @@ export function projectTotals(slots: TimeSlot[]): Map<string, { hours: number; p
   return new Map([...acc].map(([id, a]) => [id, { hours: a.hours, people: a.people.size }]))
 }
 
-/** the day a card (Project · Type) started: its first task row */
+/** the day a card started: its first task row */
 export const cardStart = (g: KanbanGroup, rows: KanbanCard[]): string => {
   const byId = new Map(rows.map((r) => [r.id, r]))
   return g.memberIds.map((id) => byId.get(id)?.created_at ?? g.created_at).sort()[0].slice(0, 10)
@@ -48,7 +48,7 @@ export function periodStart(period: WorkPeriod, today: string): string {
 }
 
 /**
- * Home 업무 기록 (2026-11-29): my cards (one per Project · Type, as on the board) that were open at some
+ * Home 업무 기록 (2026-11-29): my cards (one per Project · Type · Task, as on the board) that were open at some
  * point in the period, the ones that took the most days first (n일째: from the first record to Done, or
  * to today when not done yet), with the hours logged on them in the period. Repeat cards (0039) are not listed.
  */

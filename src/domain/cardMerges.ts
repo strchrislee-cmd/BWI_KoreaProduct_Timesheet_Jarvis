@@ -1,5 +1,5 @@
-// 다른 카드와 합치기 (2026-12-01, DB 0025): one person's card (Project · Type) shown as another card of the
-// same project. Only the board's view changes — the board, the card detail and Home 업무 기록 read the
+// 다른 카드와 합치기 (2026-12-01, DB 0025): one person's Type of a project shown as another Type of the same
+// project (since 2026-12-08 the board has a card per Task, so a merged Type's cards join the same Task's card). Only the board's view changes — the board, the card detail and Home 업무 기록 read the
 // rows and half hours of a merged card under the Type of the card it was merged into. The Daily Log and
 // the card rows keep their own Type, so the project's history still shows the card of each Type.
 // Pure helpers, tested in tests/cardMerges.test.ts.
@@ -98,9 +98,18 @@ export function ownRowId(card: { memberIds: string[] }, rows: MergedRow<KanbanCa
   return card.memberIds.find((id) => byId.has(id) && byId.get(id)!.own_type === undefined)
 }
 
-/** the cards a card may be merged into: my other cards of the same project not merged into another */
-export function mergeTargets<T extends Keyed & { id: string }>(card: T, cards: T[], merges: CardMerge[]): T[] {
-  return cards.filter(
-    (c) => c.id !== card.id && projectOf(c) === projectOf(card) && (c.work_type_id ?? null) !== (card.work_type_id ?? null) && !mergedInto(merges, c),
-  )
+/**
+ * the cards a card may be merged into: my other cards of the same project not merged into another, one per Type —
+ * a merge moves the card's whole Type (2026-12-08: cards are per Task now), so the card with the same Task stands for it
+ */
+export function mergeTargets<T extends Keyed & { id: string; description: string }>(card: T, cards: T[], merges: CardMerge[]): T[] {
+  const task = card.description.trim()
+  const byType = new Map<string, T>()
+  for (const c of cards) {
+    if (c.id === card.id || projectOf(c) !== projectOf(card) || (c.work_type_id ?? null) === (card.work_type_id ?? null) || mergedInto(merges, c)) continue
+    const k = c.work_type_id ?? ''
+    const had = byType.get(k)
+    if (!had || (had.description.trim() !== task && c.description.trim() === task)) byType.set(k, c)
+  }
+  return [...byType.values()]
 }

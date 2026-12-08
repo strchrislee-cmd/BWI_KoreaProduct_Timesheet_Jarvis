@@ -1,6 +1,6 @@
 // 내 프로젝트 (2026-12-01): your own Kanban cards by project — how many are in each column, which have no
 // Daily Log record at all (e.g. made while a row was being written) — so you can tidy them up in one go.
-// Cards are the board's cards (one per Project · Type, merged cards inside the card they were merged into).
+// Cards are the board's cards (one per Project · Type · Task since 2026-12-08, merged cards inside the card they were merged into).
 import { mergeRows, mergeSlots, type CardMerge } from './cardMerges'
 import { KANBAN_STATUSES, cardKey, collapseCards, isTaskSlot, slotTask, type KanbanCard, type KanbanGroup, type KanbanStatus } from './kanban'
 import { todayLocal } from './time'
