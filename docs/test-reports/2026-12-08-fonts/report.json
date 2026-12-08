@@ -1,0 +1,95 @@
+{
+  "id": "fonts",
+  "title": "글꼴 3개 추가 (에이투지체 기본 · Paperlogy · Freesentation)",
+  "suite": "tests/e2e/fonts.e2e.cjs",
+  "request": "폰트를 3가지 추가 했습니다. 해당 폰트를 우리 서비스에서 선택할 수 있도록 해주세요. 기본 디폴트 설정은 에이투지체로 해주세요. 다른 계정도 모두 동일하게 해주세요.",
+  "criteria": [
+    "Settings → 화면 스타일 → 글꼴에 에이투지체 · Paperlogy · Freesentation이 추가되고, 각 보기는 그 글꼴로 미리 보임.",
+    "글꼴을 고른 적 없는 계정은 에이투지체(기본). 앱 전체 글자가 에이투지체로 보이고, 굵기(보통 ~ 아주 굵게)도 그 글꼴로.",
+    "다른 글꼴을 고르면 바로 바뀌고, 다시 열어도 그대로.",
+    "글꼴 파일은 앱에 들어 있음(외부 주소 없이), 쓰는 굵기만 내려받음."
+  ],
+  "date": "2026-12-08",
+  "commit": "c0b4498",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×900, 시계 2026-12-08 10:10 고정, 데모 모드(새 계정)"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "새 계정: 앱 글자가 에이투지체, 쓰는 굵기만 내려받음",
+      "expected": "body 글꼴 맨 앞 A2Z · A2Z 400/600 불러옴 · 3 글꼴 × 5 굵기(400–800) 선언 · 내려받은 파일은 A2Z만",
+      "actual": "body 'A2Z' · 불러옴 true · 선언 15개 · 내려받음 [A2Z-400:200,A2Z-700:200,A2Z-600:200,A2Z-500:200]",
+      "how": "getComputedStyle(body).fontFamily, document.fonts.check, document.fonts 목록, woff2 응답",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 2,
+      "name": "글꼴 목록: 에이투지체(기본) 맨 앞 + Paperlogy · Freesentation, 보기는 각자 글꼴",
+      "expected": "[에이투지체✓, Pretendard, Paperlogy, Freesentation, IBM Plex Sans KR, 고운돋움, 나눔명조] · 보기 A2Z / Paperlogy / Freesentation 모두 불러옴",
+      "actual": "[에이투지체✓,Pretendard,Paperlogy,Freesentation,IBM Plex Sans KR,고운돋움,나눔명조] · 보기 A2Z / Paperlogy / Freesentation · 불러옴 true,true,true · 첫 칸 '에이투지체 / 30분 기록 · 회의 08:30 / 또렷한 고딕 (기본)'",
+      "how": "radiogroup 'Font'의 radio 순서 · checked, font-sample-* 의 fontFamily, document.fonts.check",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 3,
+      "name": "Paperlogy · Freesentation을 고르면 바로 바뀌고 다시 열어도 그대로",
+      "expected": "paperlogy / Paperlogy → 다시 열어도 같음(굵게 700도 불러옴), freesentation / Freesentation → 같음",
+      "actual": "paperlogy / Paperlogy → paperlogy / Paperlogy / true; freesentation / Freesentation → freesentation / Freesentation / true",
+      "how": "html data-font, body fontFamily 첫 글꼴, 새로고침 뒤 다시 확인, document.fonts.check(700)",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 4,
+      "name": "Pretendard · 에이투지체로 다시 바꾸기",
+      "expected": "Pretendard → 'Pretendard Variable', 에이투지체 → a2z / A2Z",
+      "actual": "\"Pretendard Variable\"; a2z / A2Z",
+      "how": "radio 고르기 → body fontFamily 첫 글꼴 · html data-font",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 5,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Daily Log: 기본 글꼴 에이투지체",
+      "marks": [
+        {
+          "n": 1,
+          "label": "에이투지체"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Settings → 화면 스타일 → 글꼴",
+      "marks": [
+        {
+          "n": 2,
+          "label": "글꼴 7개"
+        }
+      ]
+    }
+  ],
+  "passed": 5,
+  "total": 5
+}

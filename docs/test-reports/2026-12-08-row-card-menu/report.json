@@ -11,7 +11,7 @@
     "카드 삭제는 확인 창을 거쳐 Daily Kanban과 같이 삭제(그 카드의 줄에서 … 사라짐, Daily Log 기록은 그대로)."
   ],
   "date": "2026-12-08",
-  "commit": "27d6b2b + 커밋 전 변경",
+  "commit": "c0b4498",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900, 시계 2026-12-08 10:10 고정, 데모 모드"
@@ -91,6 +91,15 @@
     },
     {
       "n": 9,
+      "name": "다른 사람 Daily Log(관리자 사람 고르기)에는 … 없음",
+      "expected": "적은 줄이 있어도 … 0개 (Daily Kanban처럼 내 카드만 메뉴)",
+      "actual": "한서윤 (HSY): 적은 줄 10개, … 0개",
+      "how": "데모 팀원 만들기 → ?eng=demo-team-1 → Task가 있는 줄 수, 'Card menu for' 버튼 수",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 10,
       "name": "페이지 오류 없음",
       "expected": "0건",
       "actual": "0건",
@@ -170,6 +179,6 @@
       ]
     }
   ],
-  "passed": 9,
-  "total": 9
+  "passed": 10,
+  "total": 10
 }
