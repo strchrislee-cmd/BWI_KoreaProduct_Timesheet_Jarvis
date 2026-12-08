@@ -1,0 +1,139 @@
+{
+  "id": "worklog-done",
+  "title": "Home 업무 기록: 완료 탭 · Repeat 빼기 · Hold → Paused",
+  "suite": "tests/e2e/worklogdone.e2e.cjs",
+  "request": "Doing 으로 현재 진행중이다가, 다른 업무로 치환되서 잠시 뒤로 밀린 업무를 Hold 라고 표현하고 있는데 표현을 바꿀 수 있는게 뭐가 있을까요? 두번째로, 홈판에 업무기록중에 이번주/이번달/전체/완료 형태로 완료된건 따로 완료로 빼주세요. 그리고 해당 업무 기록에는 Repeat 은 넣지 말아주세요. (결정) Hold → Paused.",
+  "criteria": [
+    "업무 기록 탭이 이번 주 · 이번 달 · 전체 · 완료 네 개.",
+    "이번 주 · 이번 달 · 전체에는 아직 안 끝난 카드만(걸린 날수 많은 순, n일째).",
+    "완료에는 Done · DoneCheck 카드만, 최근에 끝낸 카드가 위(걸린 날수 순이 아님), \"n일 걸림\".",
+    "Repeat 카드(위클리 회의)는 이번 주에 기록이 있어도 어느 탭에도 없음.",
+    "Hold로 보이던 이름이 Paused: 업무 기록 상태 칩, Daily Kanban 칸 이름. 휴대폰 화면에서 가로로 넘치지 않음."
+  ],
+  "date": "2026-12-08",
+  "commit": "93ec194",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×1000 · 390×844, 시계 2026-12-08 10:20 고정, 데모 모드(가상 업무 이름)"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "탭 네 개, 이번 주는 안 끝난 카드만 (Doing · Paused), Repeat 없음",
+      "expected": "탭 [이번 주, 이번 달, 전체, 완료] · 이번 주 [설계 검토 19일째 Doing, 도면 정리 2일째 Paused], 걸림 · 위클리 회의 없음",
+      "actual": "탭 [이번 주, 이번 달, 전체, 완료] · 이번 주 [설계 검토 19일째 회의(개발, 품질, Gemba walk, etc..) Doing 1h / 도면 정리 2일째 일반업무(Mail발송, 미팅조율, 리소스정리, 개발 등) Paused 1h]",
+      "how": "Work period 버튼 글자, work-record 순서 · 글자(상태 칩 포함)",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 2,
+      "name": "이번 달 · 전체: 끝난 카드도 Repeat도 없음",
+      "expected": "이번 달 · 전체 모두 [설계 검토, 도면 정리] (시험 보고서 · 견적서 정리 · 위클리 회의 없음)",
+      "actual": "이번 달 [설계 검토 19일째 / 도면 정리 2일째] · 전체 [설계 검토 19일째 / 도면 정리 2일째]",
+      "how": "Work period → 이번 달 · 전체, work-record data-title",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 3,
+      "name": "완료: Done · DoneCheck 카드만, 최근에 끝낸 순, n일 걸림",
+      "expected": "[시험 보고서 7일 걸림 Done (12/07 끝), 견적서 정리 26일 걸림 DoneCheck (11/28 끝)] — 걸린 날수 순이면 견적서 정리가 위",
+      "actual": "[시험 보고서 7일 걸림 일반업무(Mail발송, 미팅조율, 리소스정리, 개발 등) Done 0.5h / 견적서 정리 26일 걸림 일반업무(Mail발송, 미팅조율, 리소스정리, 개발 등) DoneCheck 0h]",
+      "how": "Work period → 완료, work-record 순서 · 글자",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 4,
+      "name": "Daily Kanban: Hold 칸 이름이 Paused (저장 값은 wait 그대로)",
+      "expected": "칸 이름 'Paused', 그 칸에 도면 정리, 저장소 status 'wait'",
+      "actual": "칸 이름 'Paused', 카드 [도면 정리], 저장소 'wait'",
+      "how": "[data-column=wait] h3 글자, kanban-card data-title, localStorage kanbanCards",
+      "pass": true,
+      "shot": 3
+    },
+    {
+      "n": 5,
+      "name": "휴대폰(390px): 가로 넘침 없음, 탭 네 개가 위젯 안",
+      "expected": "넘침 0px, 탭 묶음이 위젯 안",
+      "actual": "넘침 0px, 위젯 안 true",
+      "how": "scrollWidth − innerWidth, Work period 위치 ⊂ worklog 위젯",
+      "pass": true,
+      "shot": 4
+    },
+    {
+      "n": 6,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 1000,
+      "caption": "업무 기록 이번 주: 안 끝난 카드만, 도면 정리의 상태는 Paused",
+      "marks": [
+        {
+          "n": 1,
+          "label": "탭 4개"
+        },
+        {
+          "n": 1,
+          "label": "Paused"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 1000,
+      "caption": "업무 기록 완료: 끝난 카드만, 최근에 끝낸 시험 보고서가 위",
+      "marks": [
+        {
+          "n": 3,
+          "label": "완료"
+        },
+        {
+          "n": 3,
+          "label": "최근에 끝냄"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "file": "shot-03.jpg",
+      "width": 1440,
+      "height": 1000,
+      "caption": "Daily Kanban: Paused 칸",
+      "marks": [
+        {
+          "n": 4,
+          "label": "Paused"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "file": "shot-04.jpg",
+      "width": 390,
+      "height": 844,
+      "caption": "휴대폰: 업무 기록 탭 네 개",
+      "marks": [
+        {
+          "n": 5,
+          "label": "탭"
+        }
+      ]
+    }
+  ],
+  "passed": 6,
+  "total": 6
+}

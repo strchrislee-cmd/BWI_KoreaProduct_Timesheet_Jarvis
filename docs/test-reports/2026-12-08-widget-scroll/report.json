@@ -1,0 +1,80 @@
+{
+  "id": "widget-scroll",
+  "title": "Home 위젯 스크롤바: 카드 오른쪽 여백으로",
+  "suite": "tests/e2e/widgetscroll.e2e.cjs",
+  "request": "홈판에 카드들이, 스크롤바에 애매하게 겹쳐져있어서 보기 싫은데요... 1번 스크롤바 위치를 2번 위치로 조금 더 우측에 배치할 수 있을까요? 모든 홈판을 다 고쳐주세요.",
+  "criteria": [
+    "모든 Home 위젯: 스크롤바는 카드 오른쪽 여백 안(위젯 테두리 가까이), 카드와 겹치거나 붙지 않음.",
+    "카드 오른쪽 끝 = 제목 줄 오른쪽 끝(스크롤이 있을 때도 없을 때도).",
+    "휴대폰 화면에서도 같고, 가로로 넘치지 않음."
+  ],
+  "date": "2026-12-08",
+  "commit": "93ec194",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×1000 · 390×844, 늘 보이는 스크롤바, 시계 2026-12-09 10:20 고정, 데모 모드 + 데모 팀원(가상 이름)"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "위젯 8개: 스크롤바(8px)는 카드 오른쪽 여백 안, 카드 끝 = 제목 줄 끝",
+      "expected": "위젯 8개 모두 스크롤바 폭 8px, 위젯 테두리에서 3~8px 안쪽, 제목 줄 끝과 스크롤바 사이 4px 이상, 첫 카드 끝 − 제목 줄 끝 = 0 · 휴가 위젯은 스크롤 있음",
+      "actual": "8개: today 바 7px 안쪽 · 줄 -, team 바 7px 안쪽 · 줄 0, worklog 바 7px 안쪽 · 줄 -, leave 바 7px 안쪽 · 줄 0 (스크롤), plans 바 7px 안쪽 · 줄 -, quicklinks 바 7px 안쪽 · 줄 -, notices 바 7px 안쪽 · 줄 -, news 바 7px 안쪽 · 줄 -",
+      "how": "[data-widget] section · 스크롤 상자(offsetWidth − clientWidth) · header · 첫 li 의 getBoundingClientRect",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 2,
+      "name": "휴대폰(390px): 같은 정렬, 가로 넘침 없음",
+      "expected": "위젯 모두 스크롤바 자리 8px가 카드 여백 안, 첫 카드 끝 = 제목 줄 끝, 페이지 넘침 0px 이하",
+      "actual": "today 바 5px 안쪽 · 줄 -, team 바 5px 안쪽 · 줄 0, worklog 바 5px 안쪽 · 줄 -, leave 바 5px 안쪽 · 줄 0, plans 바 5px 안쪽 · 줄 -, quicklinks 바 5px 안쪽 · 줄 -, notices 바 5px 안쪽 · 줄 -, news 바 5px 안쪽 · 줄 - · 넘침 -15px",
+      "how": "같은 측정 + scrollWidth − innerWidth",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 3,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 1000,
+      "caption": "Home: 휴가 위젯 목록이 길어도 스크롤바는 카드 오른쪽 여백에, 카드는 제목 줄 끝까지",
+      "marks": [
+        {
+          "n": 1,
+          "label": "제목 줄 끝"
+        },
+        {
+          "n": 1,
+          "label": "카드 끝"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 390,
+      "height": 844,
+      "caption": "휴대폰: 휴가 & 회사업무 캘린더",
+      "marks": [
+        {
+          "n": 2,
+          "label": "카드 끝"
+        }
+      ]
+    }
+  ],
+  "passed": 3,
+  "total": 3
+}
