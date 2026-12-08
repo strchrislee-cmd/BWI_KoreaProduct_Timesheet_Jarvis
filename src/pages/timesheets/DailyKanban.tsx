@@ -1,6 +1,7 @@
 import { MoreHorizontal, Plus } from 'lucide-react'
 import { Link } from 'react-router'
 import { useEffect, useMemo, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Button, Card, ErrorNote, Loading, TONE, cx } from '../../components/ui'
 import { useStore, useUser } from '../../data/StoreContext'
 import { syncKanban } from '../../data/kanbanSync'
@@ -116,6 +117,9 @@ export function DailyKanban() {
   const [pending, setPending] = useState<{ card: KanbanGroup; to: KanbanStatus } | null>(null)
   /** the card whose … menu is open */
   const [menuFor, setMenuFor] = useState<string | null>(null)
+  /** Kanban Flow's … menu (2026-12-08): the card and its button (the menu floats over the page) */
+  const [flowMenu, setFlowMenu] = useState<{ card: Block; anchor: DOMRect } | null>(null)
+  const closeMenus = () => (setMenuFor(null), setFlowMenu(null))
   const [adding, setAdding] = useState(false)
   const [period, setPeriod] = useState<Period>('day')
 
@@ -256,11 +260,18 @@ export function DailyKanban() {
   const columns = boardColumns(blocks, people)
   /** the rows to the right: most recently active first */
   const lane = (s: KanbanStatus) => [...(columns.get(s) ?? [])].sort((a, b) => b.lastActive.localeCompare(a.lastActive))
-  /** cards can be moved wherever they are shown in their columns now; a replay is read-only */
+  /** cards are dragged wherever they are shown in their columns now (a replay shows the columns of that time) */
   const editable = canEdit && pos === null
   /** new cards go in today's Backlog, so 카드 추가 is on boards that include today */
   const showsToday = live || (!dayMode && periodEnd === todayLocal(new Date()))
-  const own = (c: KanbanCard) => editable && c.user_id === engineer.id
+  /** your own cards: the … menu and editing in the card detail — also while replaying and from Kanban Flow (2026-12-08: looking back, move what is done), which moves the card where it is now */
+  const own = (c: KanbanCard) => canEdit && c.user_id === engineer.id
+  const draggable = (c: KanbanCard) => editable && own(c)
+  /** your own card as it is now — its column (a replay shows the column of that time); the Task stays the one shown */
+  const current = <C extends KanbanGroup>(c: C): C => {
+    const g = own(c) ? groupById.get(c.id) : undefined
+    return g ? { ...c, ...g, description: c.description } : c
+  }
   const initial = (id: string) => (nameOf(id) || '?').trim().charAt(0).toUpperCase()
   const titleOf = (c: KanbanCard) => c.description.trim() || EMPTY_TASK_LABEL
 
@@ -350,8 +361,9 @@ export function DailyKanban() {
     })
   /** every move by hand first asks "이동 기록을 남기시겠습니까?" */
   const askMove = (g: KanbanGroup, to: KanbanStatus) => {
-    setMenuFor(null)
-    if (g.status !== to) setPending({ card: g, to })
+    closeMenus()
+    const now = current(g)
+    if (now.status !== to) setPending({ card: now, to })
   }
   /** 카드 삭제 (0030): off the board, Home 업무 기록 and 내 프로젝트; the project page keeps it as 삭제됨 */
   const deleteCard = (g: KanbanGroup) => run(() => store.setKanbanCardsDeleted(g.memberIds, true))
@@ -385,7 +397,7 @@ export function DailyKanban() {
     },
   })
   const dragProps = (c: Block) =>
-    own(c)
+    draggable(c)
       ? {
           draggable: true,
           onDragStart: (e: DragEvent) => {
@@ -469,6 +481,29 @@ export function DailyKanban() {
     const stale = n > STALE_DAYS && c.status !== 'done' && c.status !== 'donecheck'
     return { n, stale }
   }
+  /** the … menu's items, for the card as it is now (`now`: say where it is now — a replay and Kanban Flow show another time) */
+  const menuItems = (c: Block, showNow: boolean) => {
+    const now = current(c)
+    return (
+      <>
+        <div className="px-2 py-1 text-[11px] font-semibold text-muted">
+          이동{showNow && <span data-testid="menu-now"> · 지금 {KANBAN_LABEL[now.status]}</span>}
+        </div>
+        {MOVE_ORDER.filter((s) => s !== now.status).map((s) => (
+          <button key={s} type="button" role="menuitem" className="block w-full rounded-chip px-2 py-1 text-left hover:bg-black/5" onClick={() => askMove(now, s)}>
+            → {KANBAN_LABEL[s]}
+          </button>
+        ))}
+        <div className="my-1 border-t border-black/10" />
+        <button type="button" role="menuitem" className="block w-full rounded-chip px-2 py-1 text-left hover:bg-black/5" onClick={() => (closeMenus(), setDetail(now))}>
+          상세 보기
+        </button>
+        <button type="button" role="menuitem" className={cx('block w-full rounded-chip px-2 py-1 text-left font-semibold', TONE.danger)} onClick={() => (closeMenus(), confirmCardDelete(() => deleteCard(now)))}>
+          카드 삭제
+        </button>
+      </>
+    )
+  }
   /** … : your own card → a menu (이동 > columns, 상세 보기, 삭제); someone else's → its details */
   const moreButton = (c: Block, className: string) => (
     <>
@@ -480,6 +515,7 @@ export function DailyKanban() {
         className={cx('rounded-chip p-0.5 text-muted hover:bg-black/5 hover:text-ink', className)}
         onClick={(e) => {
           e.stopPropagation()
+          setFlowMenu(null)
           if (own(c)) setMenuFor(menuFor === c.id ? null : c.id)
           else setDetail(c)
         }}
@@ -495,36 +531,38 @@ export function DailyKanban() {
             className="glass-strong absolute right-1 top-7 z-40 w-44 rounded-menu p-1 text-[13px] text-ink"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-2 py-1 text-[11px] font-semibold text-muted">이동</div>
-            {MOVE_ORDER.filter((s) => s !== c.status).map((s) => (
-              <button key={s} type="button" role="menuitem" className="block w-full rounded-chip px-2 py-1 text-left hover:bg-black/5" onClick={() => askMove(c, s)}>
-                → {KANBAN_LABEL[s]}
-              </button>
-            ))}
-            <div className="my-1 border-t border-black/10" />
-            <button type="button" role="menuitem" className="block w-full rounded-chip px-2 py-1 text-left hover:bg-black/5" onClick={() => (setMenuFor(null), setDetail(c))}>
-              상세 보기
-            </button>
-            <button type="button" role="menuitem" className={cx('block w-full rounded-chip px-2 py-1 text-left font-semibold', TONE.danger)} onClick={() => (setMenuFor(null), confirmCardDelete(() => deleteCard(c)))}>
-              카드 삭제
-            </button>
+            {menuItems(c, pos !== null)}
           </div>
         </>
       )}
     </>
   )
-  // the … menu closes on a click anywhere else, or Esc
+  // the … menu closes on a click anywhere else, or Esc (Kanban Flow's also on a scroll: it does not follow its button)
   useEffect(() => {
-    if (!menuFor) return
-    const down = (e: MouseEvent) => !(e.target as Element).closest?.('[data-card-menu]') && setMenuFor(null)
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setMenuFor(null)
+    if (!menuFor && !flowMenu) return
+    const down = (e: MouseEvent) => !(e.target as Element).closest?.('[data-card-menu]') && closeMenus()
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && closeMenus()
+    const scroll = () => setFlowMenu(null)
     document.addEventListener('mousedown', down)
     document.addEventListener('keydown', key)
+    window.addEventListener('scroll', scroll, true)
     return () => {
       document.removeEventListener('mousedown', down)
       document.removeEventListener('keydown', key)
+      window.removeEventListener('scroll', scroll, true)
     }
-  }, [menuFor])
+  }, [menuFor, flowMenu])
+  /** Kanban Flow: a block is one task row; its … works on the board card (Project · Type) it belongs to */
+  const groupOfRow = useMemo(() => new Map(allGroups.flatMap((g) => g.memberIds.map((id) => [id, g] as const))), [allGroups])
+  const flowMore = (row: KanbanCard, anchor: DOMRect) => {
+    const g = groupOfRow.get(row.id)
+    if (!g) return
+    const b: Block = { ...g, description: row.description, people: [g.user_id], cardIds: g.memberIds }
+    setMenuFor(null)
+    if (own(b)) setFlowMenu(flowMenu?.card.id === b.id && flowMenu.anchor.x === anchor.x ? null : { card: b, anchor })
+    else setDetail(b)
+  }
+  const flowSub = (c: KanbanCard) => [projectName(c), c.work_type_id ? typeById.get(c.work_type_id)?.name : ''].filter(Boolean).join(' · ')
   /** while dragging over a column: where the card would land, faded */
   const preview = (status: KanbanStatus) => {
     const g = drag ? groups.find((x) => x.id === drag) : undefined
@@ -719,7 +757,7 @@ export function DailyKanban() {
                   <p className="mt-1 text-xs text-muted" data-testid="replay-note">
                     {pos === null
                       ? `${date}의 카드 (지금 있는 칸에) · 내 카드만 · 그날의 모습은 슬라이더로`
-                      : `${date} ${slotToTime(pos)} 시점의 보드 · Daily Log 기준 · 내 카드만 · 읽기 전용 · 노란 테두리 = 이 30분에 옮겨진 카드`}
+                      : `${date} ${slotToTime(pos)} 시점의 보드 · Daily Log 기준 · 내 카드만 · … → 이동은 지금 칸을 옮김(끌기는 안 됨) · 노란 테두리 = 이 30분에 옮겨진 카드`}
                   </p>
                 )}
               </div>
@@ -733,7 +771,24 @@ export function DailyKanban() {
               </p>
             )}
           </div>
-          <KanbanFlow people={shownPeople.map((id) => ({ id, name: nameOf(id) || engineer.name }))} replays={flowReplays} slots={range} pos={pos} until={isToday ? nowSlot : null} colorOf={(c) => categoryColor('work', projectOf(c), prefs)} onPick={(s) => (setPeriod('day'), setPos(s))} />
+          <KanbanFlow people={shownPeople.map((id) => ({ id, name: nameOf(id) || engineer.name }))} replays={flowReplays} slots={range} pos={pos} until={isToday ? nowSlot : null} colorOf={(c) => categoryColor('work', projectOf(c), prefs)} subOf={flowSub} onPick={(s) => (setPeriod('day'), setPos(s))} onMore={flowMore} />
+          {flowMenu &&
+            createPortal(
+              <div
+                role="menu"
+                aria-label="Card menu"
+                data-card-menu
+                className="glass-strong fixed z-[60] w-44 rounded-menu p-1 text-[13px] text-ink"
+                // under the …, or above it when there is no room below
+                style={{
+                  left: Math.max(8, flowMenu.anchor.right - 176),
+                  ...(flowMenu.anchor.bottom + 290 > window.innerHeight ? { bottom: window.innerHeight - flowMenu.anchor.top + 4 } : { top: flowMenu.anchor.bottom + 4 }),
+                }}
+              >
+                {menuItems(flowMenu.card, true)}
+              </div>,
+              document.body,
+            )}
           {!canEdit && <p className="mb-2 text-xs text-muted">{engineer.name}의 보드 (읽기 전용)</p>}
           <div className="flex flex-col gap-3 md:flex-row" data-testid="kanban-board">
             {/* Doing 영역: one tall column */}
@@ -768,7 +823,7 @@ export function DailyKanban() {
                       {...dragProps(c)}
                       className={cx(
                         'group relative rounded-control bg-white/95 px-3 py-2.5 text-sm shadow-sm ring-1 ring-primary/40',
-                        own(c) && 'cursor-grab active:cursor-grabbing',
+                        draggable(c) && 'cursor-grab active:cursor-grabbing',
                         drag === c.id && 'opacity-40',
                         moved && 'ring-2 ring-amber-400',
                         here?.every((h) => h.stale) && c.user_id !== engineer.id && 'opacity-60',
@@ -878,10 +933,10 @@ export function DailyKanban() {
                             data-stale={a?.stale || undefined}
                             title={[titleOf(c), c.status === 'done' && c.done_at ? `완료 ${new Date(c.done_at).toLocaleDateString()}` : ''].filter(Boolean).join(' · ')}
                             {...dragProps(c)}
-                            onClick={() => setDetail(c)}
+                            onClick={() => setDetail(current(c))}
                             className={cx(
                               'group relative flex w-[13.5rem] cursor-pointer flex-col gap-1 rounded-control bg-white/95 py-1.5 pl-2.5 pr-6 text-[12px] shadow-sm ring-1 ring-black/10 hover:ring-primary/40',
-                              own(c) && 'active:cursor-grabbing',
+                              draggable(c) && 'active:cursor-grabbing',
                               drag === c.id && 'opacity-40',
                               moved && 'ring-2 ring-amber-400',
                               a?.stale && 'ring-2 ring-[#fb923c]',

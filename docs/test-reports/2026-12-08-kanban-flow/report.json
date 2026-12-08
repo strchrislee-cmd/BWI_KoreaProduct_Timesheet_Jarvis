@@ -1,0 +1,253 @@
+{
+  "id": "kanban-flow",
+  "title": "Daily Kanban: 그날의 카드, 하루 되감기, Kanban Flow",
+  "suite": "tests/e2e/batchV.e2e.cjs",
+  "request": "(버그) Daily Kanban은 그날의 내용을 보여 줘야 하는데 지난 데이터가 넘어온다. 칸반에 하루를 30분 간격으로 어떤 일을 Doing으로 했는지 스크롤을 옮기며 블록이 이동하는 것을 보는 UI. 칸반 아래 Kanban Flow: 30분 간격으로 선택된 사용자마다 어떻게 이동했는지 하루 전체 그래프. (2026-12-08) Kanban Flow 도, 2줄로 충분히 표현할 수 있어보입니다. 모든 내용을 표기하기보다, 지금처럼 블록 크기를 넘어가는 부분은 마우스오버로 표현해주시고, 아랫줄에는 Project와 Type 을 표현해주세요. 그리고 Kanban Flow 에서도 우측에 ... 을 추가해서, 수정할 수 있게 해주세요. / 지난 과거의 칸반의 경우 ... 을 눌러서 해당 카드도 위치를 바꿀 수 있게 해주세요.",
+  "criteria": [
+    "선택한 날짜의 카드만(그날 Daily Log에 기록됐거나 손으로 옮긴 카드) + Backlog·ToDo. 지난 카드는 \"지난 카드도 보기\"로만.",
+    "하루 되감기: 슬라이더를 30분씩 옮기면 그 시점의 보드(Daily Log 기준: 그 칸의 업무가 Doing, 이전 업무는 Hold), 손으로 옮긴 카드는 옮긴 시각에. 그 30분에 옮겨진 카드는 노란 테두리. 되감기 중에는 끌기는 안 되고 … → 이동은 됨(2026-12-08: 지금 칸을 옮김, 메뉴에 지금 칸).",
+    "Kanban Flow(되감기 막대 바로 아래, 보드 위): Doing만. 나와 체크한 팀원마다 한 줄, 시간에 따라 Doing이던 업무를 이름 붙은 블록으로(색은 Project 색). 누르면 그 시간으로 되감기.",
+    "(2026-12-08) Kanban Flow 블록은 두 줄: 윗줄 Task, 아랫줄 Project · Type(넘치는 글자는 잘리고 마우스를 올리면 전체). 오른쪽 … → 내 카드는 보드와 같은 메뉴(이동 · 상세 보기 · 카드 삭제, 맨 위에 지금 칸), 팀원 카드는 카드 상세(읽기만).",
+    "지난 날짜는 그날의 카드를 지금 있는 칸에 보여 주고 옮길 수 있음(2026-11-28 4차). 그날의 모습은 하루 되감기로 — 되감는 동안에도 … → 이동(2026-12-08)."
+  ],
+  "date": "2026-12-08",
+  "commit": "acd3bae + 커밋 전 변경",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×900, 시계 2026-11-27 16:10 고정(어제 기록은 2026-11-26 16:00), 데모 모드"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "그날의 카드만: 기본은 Doing(과 방금 바뀐 카드), 지난 카드도 보기는 그날 앞선 카드까지 · 다른 날 카드는 없음",
+      "expected": "16:10 기본: Doing '도면검토'만 · 지난 카드도 보기: Doing '도면검토', Done '8D 보고' · 어제의 '지난주 이슈'는 어디에도 없음",
+      "actual": "기본 [doing: 도면검토] · 지난 카드도 보기 [doing: 도면검토 / done: 8D 보고]",
+      "how": "칸별 카드 제목, Show earlier cards 체크 전후",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 2,
+      "name": "하루 되감기: 30분마다 Daily Log대로, 손으로 옮긴 건 옮긴 시각에",
+      "expected": "09:00 Doing '도면검토'(노란 테두리), 10:00 바뀜 → Doing '8D 보고'·Hold '도면검토' 2장, 14:30 바뀐 것 없음 → Doing '도면검토'만, 15:00 Done '8D 보고'(이 30분에 옮김), 되감기 중 끌기 불가 · … 메뉴는 내 카드마다(2026-12-08), 안내에 '지금 칸을 옮김'",
+      "actual": "범위 0~18 · 09:00(09:00–09:30) Doing [도면검토] 테두리 [도면검토] · 10:00 Doing [8D 보고] Hold [도면검토] · 14:30 Doing [도면검토] Hold [] · 15:00 Done [8D 보고] 테두리 [8D 보고] · 카드 2장, 메뉴 2, draggable=false, '2026-11-27 15:00 시점의 보드 · Daily Log 기준 · 내 카드만 · … → 이동은 지금 칸을 옮김(끌기는 안 됨) · 노란 테두리 = 이 30분에 옮겨진 카드'",
+      "how": "슬라이더 위치별 칸 제목, data-moved, Options 버튼 수 = 카드 수, draggable, replay-note",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 3,
+      "name": "Kanban Flow: Doing만, 사람마다 한 줄에 업무 블록 · 누르면 그 시간으로",
+      "expected": "나: 도면검토 09:00(2칸) → 8D 보고 10:00(6칸, 점심 포함) → 도면검토 13:00(끝까지 7칸), Hold·Done 같은 다른 칸 정보 없음, 8D 블록의 4번째 칸을 누르면 '11:30–12:00'",
+      "actual": "나 [도면검토@18+2,8D 보고@20+6,도면검토@26+7] · 다른 칸 표시 0개 · 누른 뒤 '11:30–12:00'",
+      "how": "flow-block 의 data-task·data-start·data-len, data-status 요소 0개, 누른 뒤 replay-time",
+      "pass": true,
+      "shot": 3
+    },
+    {
+      "n": 4,
+      "name": "Kanban Flow 블록 두 줄: Task / Project · Type, 넘치면 잘리고 마우스오버에 전체, 오른쪽 …",
+      "expected": "나의 블록 3개 모두: 윗줄 = Task, 아랫줄 = Project · Type(비어 있지 않음), 두 줄 다 …으로 잘림, title = Task · Project · Type · 시간, 높이 40px 이상, … 버튼 있음",
+      "actual": "[도면검토 / ⚠ 설계] title '도면검토 · ⚠ 설계 · 09:00–10:00' 높이 44 잘림 true … true · [8D 보고 / ⚠ 품질] title '8D 보고 · ⚠ 품질 · 10:00–13:00' 높이 44 잘림 true … true · [도면검토 / ⚠ 설계] title '도면검토 · ⚠ 설계 · 13:00–16:30' 높이 44 잘림 true … true",
+      "how": "flow-block 안 첫 버튼의 span 두 개 · text-overflow · title, data-sub, 높이, Flow menu 버튼",
+      "pass": true,
+      "shot": 4
+    },
+    {
+      "n": 5,
+      "name": "체크한 팀원도 Flow에 한 줄씩, 보드 되감기는 내 카드만",
+      "expected": "Flow 사람 [나, 윤도현], 윤도현: 도면 검토 09:00 → 설계 회의 11:00 → 3D 모델링 13:00 / 11:00 되감기 보드: 내 Doing '8D 보고'만, 윤도현 카드 없음(지난 기록은 본인만)",
+      "actual": "사람 [나,윤도현] · 윤도현 [도면 검토@18,설계 회의@22,3D 모델링@26] · 11:00 보드 Doing [8D 보고@나], 윤도현 카드 0개",
+      "how": "flow-person / flow-block, 되감은 보드의 Doing 칸",
+      "pass": true,
+      "shot": 5
+    },
+    {
+      "n": 6,
+      "name": "Flow에서 팀원 블록의 … → 카드 상세(읽기만)",
+      "expected": "떠 있는 메뉴 0개, 카드 상세 1개, 상세 안 이동 버튼 없음, 상세에 윤도현",
+      "actual": "메뉴 0개, 상세 1개, 이동 0개, 윤도현 true",
+      "how": "Flow menu for 설계 회의 11:00 → body 아래 Card menu 수, dialog '카드 상세', 그 안 Card menu",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 7,
+      "name": "위에서부터 되감기 막대 → Kanban Flow → 보드, 내려도 막대는 위에 고정",
+      "expected": "막대 < Flow < 보드 순서, Flow가 첫 화면(900px) 안에 다 보임 · 480px 화면에서 끝까지 내린 상태로 막대 위치 0~20px, 보드가 화면 안, 슬라이더로 13:00 → Flow에 13:00 시각 표시",
+      "actual": "막대 y 179 · Flow y 376~540 · 보드 y 556 · 내린 거리 717px, 막대 y 8px, 보드 y -161px, '13:00–13:30', Flow의 시각 표시 2개",
+      "how": "kanban-controls / kanban-flow / kanban-board 의 y 순서, Flow 아래 끝 ≤ 900 · window.scrollY > 0 && kanban-controls.y ∈ [0, 20] && 보드가 480px 화면 안 && replay-time 13:00 && flow-now 표시",
+      "pass": true,
+      "shot": 6
+    },
+    {
+      "n": 8,
+      "name": "지난 날짜: 그날의 카드를 지금 있는 칸에, 바로 옮길 수 있음",
+      "expected": "어제(2026-11-26): 카드 1장(그날 기록한 품질 카드)이 지금 있는 칸에, '지금 위치', 안내에 '지금 있는 칸', … 메뉴 → ToDo → 아니오 → ToDo에 보이고 품질 업무 줄 모두 todo, 이동 기록은 오늘(2026-11-27)",
+      "actual": "카드 [done:8D 보고] (저장된 줄 [8D 보고:done,지난주 이슈:done]), '지금 위치', '2026-11-26의 카드 (지금 있는 칸에) · 내 카드만 · 그날의 모습은 슬라이더로', 메뉴 1개 → ToDo [8D 보고], 줄 [8D 보고:todo,지난주 이슈:todo], 이동 [done→todo@2026-11-27,done→todo@2026-11-27]",
+      "how": "data-column 별 카드, 저장된 kanbanCards(품질) status, replay-time / replay-note, Card menu → ToDo, 이동 이유 창 아니오, kanbanMoves",
+      "pass": true,
+      "shot": 7
+    },
+    {
+      "n": 9,
+      "name": "지난 날짜를 되감는 동안에도 … → 이동 (지금 칸을 옮김, 끌기는 안 됨)",
+      "expected": "09:30으로 되감기: 카드 끌기 불가, … 메뉴 맨 위 '· 지금 ToDo', 메뉴에 '→ ToDo' 없음 → Done → 이동 기록 창(누른 카드의 Task, ToDo → Done) → 아니오 → 저장된 품질 줄 모두 done, 이동 기록 todo→done@2026-11-27, 되감은 보드는 그대로 09:30의 칸",
+      "actual": "카드 '지난주 이슈' doing, draggable=false, 메뉴 ' · 지금 ToDo' [→ Backlog, → Hold, → DoneCheck, → Done, → Repeat, → Doing, 상세 보기, 카드 삭제], 창 '이동 기록을 남기시겠습니까? ⚠ 품질 · 지난주 이슈 ToDo → Done · 16:10 아니오: 이유 없이 시간과 이동 전 → 후만 남깁니다.' → 줄 [8D 보고:done,지난주 이슈:done], 이동 [todo→done@2026-11-27,todo→done@2026-11-27], 보드 doing (09:30–10:00)",
+      "how": "Replay time 슬라이더, draggable, Card menu의 menu-now · menuitem, 이동 기록 창 글자, 저장된 kanbanCards · kanbanMoves, 되감은 칸",
+      "pass": true,
+      "shot": 8
+    },
+    {
+      "n": 10,
+      "name": "Kanban Flow 내 블록의 … → 카드 메뉴로 이동",
+      "expected": "'지난주 이슈' 블록 … → 떠 있는 메뉴 1개, 맨 위 '· 지금 Done', 이동 6개('→ Done' 없음) · 상세 보기 · 카드 삭제 → DoneCheck → 이동 기록 창에 '지난주 이슈' · Done → DoneCheck → 아니오 → 저장된 품질 줄 모두 donecheck",
+      "actual": "메뉴 1개 ' · 지금 Done' [→ Backlog, → ToDo, → Hold, → DoneCheck, → Repeat, → Doing, 상세 보기, 카드 삭제] → 창 '이동 기록을 남기시겠습니까? ⚠ 품질 · 지난주 이슈 Done → DoneCheck · 16:10 아니오: ' → 줄 [8D 보고:donecheck,지난주 이슈:donecheck]",
+      "how": "Flow menu for … 버튼, body 아래 Card menu, menu-now, menuitem, 저장된 kanbanCards",
+      "pass": true,
+      "shot": 9
+    },
+    {
+      "n": 11,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "지난 카드도 보기: 오늘 앞서 있었던 8D 보고(Done)까지, 어제 카드는 없음",
+      "marks": [
+        {
+          "n": 1,
+          "label": "그날의 카드"
+        },
+        {
+          "n": 2,
+          "label": "되감기"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "15:00으로 되감기: 15:10에 손으로 옮긴 8D 보고가 Done (노란 테두리)",
+      "marks": [
+        {
+          "n": 2,
+          "label": "15:00 시점"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "file": "shot-03.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Kanban Flow: 시간에 따라 Doing이던 업무만 (색은 Project 색), 굵은 테두리 = 되감은 시각",
+      "marks": [
+        {
+          "n": 3,
+          "label": "Doing Flow"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "file": "shot-04.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Kanban Flow 두 줄: 윗줄 Task, 아랫줄 Project · Type, 오른쪽 … (마우스를 올리면 전체 이름)",
+      "marks": [
+        {
+          "n": 4,
+          "label": "두 줄 블록"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "file": "shot-05.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "팀원(윤도현)은 Flow에 한 줄, 되감은 보드에는 내 카드만",
+      "marks": [
+        {
+          "n": 5,
+          "label": "팀원 Flow"
+        },
+        {
+          "n": 5,
+          "label": "내 카드만"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "file": "shot-06.jpg",
+      "width": 1440,
+      "height": 480,
+      "caption": "아래로 내려 보드를 보면서도 위에 고정된 막대로 되감기",
+      "marks": [
+        {
+          "n": 7,
+          "label": "위에 고정"
+        },
+        {
+          "n": 7,
+          "label": "보드"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "file": "shot-07.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "지난 날짜(2026-11-26): 그날의 카드를 지금 있는 칸에, … → 이동으로 바로 옮김",
+      "marks": [
+        {
+          "n": 8,
+          "label": "옮긴 카드"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "file": "shot-08.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "되감은 보드에서도 … → 이동: 지금 칸(ToDo → Done)을 옮김, 보드는 09:30 모습 그대로",
+      "marks": [
+        {
+          "n": 9,
+          "label": "되감은 보드"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "file": "shot-09.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Kanban Flow 블록의 … → 보드와 같은 카드 메뉴 (맨 위에 지금 칸)",
+      "marks": [
+        {
+          "n": 10,
+          "label": "Flow … 메뉴"
+        }
+      ]
+    }
+  ],
+  "passed": 11,
+  "total": 11
+}
