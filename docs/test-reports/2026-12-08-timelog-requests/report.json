@@ -1,0 +1,240 @@
+{
+  "id": "timelog-requests",
+  "title": "TimeLog 수정 제안 거절 사유 · 다시 요청 · Requests 탭 · 새로운 소식 TimeLog수정제안 · Team 메뉴 · 잔여휴가",
+  "suite": "tests/e2e/timelog.e2e.cjs",
+  "request": "1) 상위 관리자의 수정 요청을 하위 담당자가 거절하면 다시 요청할 수 있게, 다시 요청할 때 사유. 2) 거절할 때 사유. 3) 홈 휴가 카드 → 휴가 & 회사 지정일. 4) 홈 배치 편집 버튼 작게. 5) 새로운 소식에 TimeLog수정제안 칸, 알림에서 승인 · 거절. 6) 수정 제안을 조직도에서 Team → Requests로, Requests 안에 업무 · TimeLog수정요청 탭. 7) Team 메뉴 순서 Calendar, Requests, Org Chart. 8) PM View · Weekly report 삭제. 9) Calendar에 잔여휴가, 입력은 Org Chart에서. (결정) 입력은 관리자 + L3, 기준일 + 남은 일수 → 이후 Annual leave · 반차 자동 차감, 모두에게 공개, 다시 요청 = 적용 안 된 줄 + 사유. (추가 요청) 회사 지정일(Company leave)도 차감.",
+  "criteria": [
+    "Team 탭은 Calendar · Requests · Org Chart 순서, /team 은 Calendar로, PM view · Weekly report 탭과 주소는 없음.",
+    "Home 휴가 위젯 제목은 \"휴가 & 회사업무 캘린더\"(2026-12-08 이름 바꿈, 전에는 휴가 & 회사 지정일), 배치 편집 버튼은 작은 글자(12px) · 낮은 높이.",
+    "새로운 소식에 TimeLog수정제안 탭(안 읽은 수 = 받은 열린 제안 + 내 제안에 온 안 읽은 답). 카드를 눌러 바로 적용 · 거절.",
+    "Requests 탭 업무 · TimeLog수정요청: 받은 제안을 사유와 함께 거절 → 보낸 사람 화면에 \"거절\"과 사유.",
+    "보낸 사람: 거절된 제안을 열면 읽음, 사유를 적어 \"다시 요청\"(적용 안 된 줄만) → 새 제안이 다시 요청으로 감. 한 번만.",
+    "Org Chart에서 관리자 · L3가 잔여휴가(일수 · 기준일)를 넣으면 Calendar에 기준일 뒤 Annual leave · 반차 · Company leave(평일)를 뺀 값. Sick leave는 빼지 않음. L2는 입력 칸 없음."
+  ],
+  "date": "2026-12-08",
+  "commit": "1275408 + 커밋 전 변경",
+  "env": {
+    "browser": "Chromium 157.0.8103.78",
+    "viewport": "1440×900, 가짜 시계(2026-12-04 금 10:40), 데모 모드(관리자) + 데모 팀원(가상 이름)"
+  },
+  "checks": [
+    {
+      "n": 1,
+      "name": "Team 메뉴: Calendar · Requests · Org Chart, /team → Calendar, PM view · Weekly report 없음",
+      "expected": "탭 [Calendar, Requests, Org Chart], /team → /team/calendar, /team/pm · /team/report → /team/calendar",
+      "actual": "탭 [Calendar, Requests, Org Chart], /team/pm → /team/calendar, /team/report → /team/calendar",
+      "how": "묶음 탭 링크 글자, 주소 이동",
+      "pass": true,
+      "shot": 1
+    },
+    {
+      "n": 2,
+      "name": "Home: 휴가 & 회사업무 캘린더 제목, 작은 배치 편집 버튼, 새로운 소식에 TimeLog수정제안 탭(안 읽은 3)",
+      "expected": "휴가 위젯 제목 '휴가 & 회사업무 캘린더', 배치 편집 글자 12px · 높이 30px 이하, 탭 [팀공지 …, 업무 …, TimeLog수정제안 3] (받은 열린 제안 2 + 거절 답 1)",
+      "actual": "제목 '휴가 & 회사업무 캘린더', 버튼 12px · 26px, 탭 [팀공지 0, 업무 6, TimeLog수정제안 3]",
+      "how": "data-widget=leave 첫 줄, 버튼 getComputedStyle · 높이, role=tab 글자",
+      "pass": true,
+      "shot": 2
+    },
+    {
+      "n": 3,
+      "name": "Home 새로운 소식에서 바로 적용: 내 Daily Log가 바뀌고 제안은 답함, 안 읽은 수 3 → 2",
+      "expected": "카드 [받은 2(기다리는 중, 안 읽음), 보낸 1(거절, 안 읽음)], 알림 '1줄 적용했습니다', 09:00 Task '도면 검토 및 승인', 제안 answered [0], 탭 숫자 2",
+      "actual": "카드 [sent:거절:true / received:기다리는 중:true / received:기다리는 중:true], 알림 '1줄 적용했습니다', Task '도면 검토 및 승인', 제안 answered [0], 탭 숫자 2",
+      "how": "timelog-proposal data-direction · data-status · data-unread, proposal-notice, localStorage slots · proposals, news-count-timelog",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 4,
+      "name": "Requests에 업무 · TimeLog수정요청 탭, 받은 제안을 사유와 함께 거절",
+      "expected": "탭 [업무, TimeLog수정요청 …], 거절 → 제안 answered [] · 사유 '그 시간은 사내 회의가 맞습니다', 기록은 그대로, 받은 카드 [모두 적용, 거절], 카드에 '사유: …'",
+      "actual": "탭 [업무, TimeLog수정요청 2], 제안 answered [] · 사유 '그 시간은 사내 회의가 맞습니다', 기록 '설계 검토', 받은 카드 [거절, 모두 적용], 카드 '12/04 기록 · 1줄 거절 10:40 한서윤 받은 제안 사유: 그 시간은 사내 회의가 맞습니다'",
+      "how": "role=tablist Requests, Answer reason, 거절, localStorage proposals · slots, proposal-status",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 5,
+      "name": "보낸 사람: 거절된 제안(안 읽음)을 열면 거절 사유가 보이고 읽음이 됨",
+      "expected": "Requests 탭 숫자 1, 보낸 카드 거절 · 안 읽음 · '사유: 그 시간은 실제로 도면 작업을 했습니다', 열면 '거절 사유: …', 읽은 시각 저장, 다시 요청 (2줄) 버튼",
+      "actual": "탭 숫자 1, 카드 거절 · 안 읽음 true · '12/03 기록 · 2줄 거절 10:10 윤도현 보낸 제안 사유: 그 시간은 실제로 도면 작업을 했습니다', '거절 사유: 그 시간은 실제로 도면 작업을 했습니다', 읽음 저장, 버튼 1개",
+      "how": "timelog-count, data-unread, proposal-answer-note, localStorage author_read_at",
+      "pass": true,
+      "shot": 5
+    },
+    {
+      "n": 6,
+      "name": "사유를 적어 다시 요청 → 적용 안 된 2줄이 새 제안(다시 요청)으로, 한 번만",
+      "expected": "새 제안: 윤도현, 2026-12-03, 2줄, 메모 '회의록에 그 시간 회의가 있습니다', 기다리는 중 · 보낸 카드 [기다리는 중 '다시 보낸 제안', 거절] · 탭 숫자 없음 · 거절된 제안에 '다시 요청함 · 기다리는 중', 다시 요청 버튼 없음",
+      "actual": "새 제안 윤도현, 2026-12-03, 2줄, 메모 '회의록에 그 시간 회의가 있습니다', open · 보낸 카드 [기다리는 중:false:true / 거절:false:false] · 탭 숫자 0개 · '다시 요청함' 1개, 버튼 0개",
+      "how": "localStorage proposals resent_from, timelog-proposal, timelog-count, proposal-view",
+      "pass": true,
+      "shot": 6
+    },
+    {
+      "n": 7,
+      "name": "Org Chart(관리자): 사람마다 잔여휴가 일수 · 기준일 입력 → 지금 남은 일수",
+      "expected": "입력 칸이 팀원마다(관리자 제외), 서지아 12일 · 기준 2026-12-01 저장, '→ 9.5일' (12/02 Annual leave 1일 사용, 12/08 오전 반차 0.5일 · 12/24 Company leave 1일 예정, Sick leave는 빼지 않음)",
+      "actual": "입력 칸 5개, 저장 12일 · 2026-12-01, '→ 9.5일'",
+      "how": "balance-inputs, Remaining leave of / date of, localStorage leaveBalances, balance-now",
+      "pass": true,
+      "shot": 7
+    },
+    {
+      "n": 8,
+      "name": "Calendar 잔여휴가: 체크한 사람마다 남은 일수와 근거, 넣지 않은 사람은 미입력",
+      "expected": "서지아 '9.5일', '12/01 기준 12일 · 사용 1일 · 예정 1.5일'(Company leave 포함) · 윤도현 '미입력'",
+      "actual": "서지아 '9.5일', '서지아 잔여 9.5일 입사일 미입력 12/01 기준 12일 · 사용 1일 · 예정 1.5일' · 윤도현 '미입력'",
+      "how": "leave-balance-row data-person, leave-balance-days",
+      "pass": true,
+      "shot": 8
+    },
+    {
+      "n": 9,
+      "name": "잔여휴가 입력은 관리자와 L3만 (L2 · L1은 입력 칸 없음, 보기는 모두)",
+      "expected": "L3: 입력 칸 있음, L2: 0개",
+      "actual": "L3 6개, L2 0개",
+      "how": "Demo role 바꾸기 → Org Chart balance-inputs 수",
+      "pass": true,
+      "shot": null
+    },
+    {
+      "n": 10,
+      "name": "페이지 오류 없음",
+      "expected": "0건",
+      "actual": "0건",
+      "how": "pageerror 수 === 0",
+      "pass": true,
+      "shot": null
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "file": "shot-01.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Team 메뉴: Calendar · Requests · Org Chart (PM view · Weekly report 삭제)",
+      "marks": [
+        {
+          "n": 1,
+          "label": "탭 순서"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "file": "shot-02.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Home: 휴가 & 회사업무 캘린더 · 작아진 배치 편집 · 새로운 소식 TimeLog수정제안 탭",
+      "marks": [
+        {
+          "n": 2,
+          "label": "제목"
+        },
+        {
+          "n": 2,
+          "label": "배치 편집"
+        },
+        {
+          "n": 2,
+          "label": "TimeLog수정제안"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "file": "shot-03.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Home에서 받은 제안 열기: 보낸 사람 메모 · 비교 · 사유 칸 · 거절 / 적용",
+      "marks": [
+        {
+          "n": 3,
+          "label": "적용"
+        },
+        {
+          "n": 3,
+          "label": "사유"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "file": "shot-04.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Requests → TimeLog수정요청: 받은 제안을 사유와 함께 거절",
+      "marks": [
+        {
+          "n": 4,
+          "label": "거절 사유"
+        },
+        {
+          "n": 4,
+          "label": "거절"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "file": "shot-05.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "보낸 사람 화면: 거절 사유, 비교(적용 안 됨), 다시 요청 사유 · 다시 요청 (2줄)",
+      "marks": [
+        {
+          "n": 5,
+          "label": "거절 사유"
+        },
+        {
+          "n": 5,
+          "label": "다시 요청 사유"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "file": "shot-06.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Requests → TimeLog수정요청: 받은 제안(모두 적용 · 거절)과 보낸 제안(다시 보낸 제안 · 거절)",
+      "marks": [
+        {
+          "n": 6,
+          "label": "다시 보낸 제안"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "file": "shot-07.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Org Chart: 잔여휴가 입력(일수 · 기준일) → 지금 남은 일수",
+      "marks": [
+        {
+          "n": 7,
+          "label": "잔여휴가"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "file": "shot-08.jpg",
+      "width": 1440,
+      "height": 900,
+      "caption": "Calendar: 잔여휴가 카드(기준일 · 사용 · 예정)",
+      "marks": [
+        {
+          "n": 8,
+          "label": "잔여휴가"
+        }
+      ]
+    }
+  ],
+  "passed": 10,
+  "total": 10
+}

@@ -18,7 +18,7 @@ export const WIDGETS: Record<WidgetType, { title: string; desc: string; w: numbe
   today: { title: '오늘 내 업무', desc: '지금 하는 일과 오늘 기록한 시간', w: 1, h: 2 },
   team: { title: '팀 진행 업무', desc: '볼 수 있는 팀원이 지금 하는 일', w: 1, h: 2 },
   worklog: { title: '업무 기록', desc: '기간 안에 오래 걸린 일부터 (n일째)', w: 2, h: 2 },
-  leave: { title: '휴가 & 회사 지정일', desc: '나와 Calendar에서 체크한 팀원의 앞으로 2주 휴가 · 회사 지정일', w: 2, h: 1 },
+  leave: { title: '휴가 & 회사업무 캘린더', desc: '나와 Calendar에서 체크한 팀원의 앞으로 2주 휴가 · 회사 지정일', w: 2, h: 1 },
   plans: { title: '다가오는 일정', desc: 'Gantt Planner의 중요 일정 · 마일스톤 중 앞으로 2주 (나 또는 팀 전체)', w: 2, h: 1 },
   quicklinks: { title: '퀵링크', desc: '자주 여는 주소를 카드로 — 내 링크와 팀 링크(같은 팀)', w: 2, h: 2 },
   notices: { title: '최근 공지', desc: '게시판 공지사항 최근 글 (안 읽은 글 N)', w: 2, h: 1 },

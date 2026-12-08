@@ -22,14 +22,18 @@ export const LEAVE_COLOR: Record<LeaveType, string> = {
  * "등록: 이름" when someone else put it in (0032), on the first line (2026-12-04). Line 2 in columns that meet from
  * card to card (2026-12-04): 이름 | 종류 | 날짜 · 일수, a long one ends in "…". "…" → 수정 (2026-12-07, 0038; the
  * Calendar only: `onEdit`), for the same people as 삭제. The row reads 닫기 · 수정 · 삭제 (shortened 2026-12-07).
+ * On today (2026-12-08: starts today or is under way): a blue frame, and 오늘 / 진행 중 as a blue badge.
  */
 export function LeaveCard({ leave: l, today, person, color, registrar, onDelete, onEdit, testId }: { leave: LeaveRequest; today: string; person: string; color: string; registrar?: string; onDelete?: () => Promise<void> | void; onEdit?: () => void; testId: string }) {
   const [open, setOpen] = useState(false)
   const kind = LEAVE_LABEL[l.leave_type]
+  const onToday = l.start_date <= today && today <= l.end_date
   return (
     <ItemCard
       data-testid={testId}
       data-person={l.user_id}
+      data-today={onToday || undefined}
+      className={cx(onToday && 'ring-2 ring-inset ring-primary')}
       title={l.note || kind}
       titleHint={l.note ? `${kind} · ${l.note}` : kind}
       aside={
@@ -39,7 +43,13 @@ export function LeaveCard({ leave: l, today, person, color, registrar, onDelete,
               등록: {registrar}
             </span>
           )}
-          {leaveWhen(l, today)}
+          {onToday ? (
+            <span className="rounded-chip bg-primary px-1.5 py-0.5 text-white" data-testid="leave-now">
+              {leaveWhen(l, today)}
+            </span>
+          ) : (
+            leaveWhen(l, today)
+          )}
         </span>
       }
       menu={(onDelete || onEdit) && { label: `More for ${l.note || kind}`, hint: [onEdit && '수정', onDelete && '삭제'].filter(Boolean).join(' · '), onClick: () => setOpen((v) => !v) }}

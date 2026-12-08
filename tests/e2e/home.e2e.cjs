@@ -247,7 +247,7 @@ const report = createReport({
   await page.mouse.down()
   await page.mouse.move(corner.x + 10 + 360, corner.y + 10 + 170, { steps: 8 })
   await page.mouse.up()
-  const grip = await page.getByRole('button', { name: 'Move 휴가 & 회사 지정일', exact: true }).boundingBox()
+  const grip = await page.getByRole('button', { name: 'Move 휴가 & 회사업무 캘린더', exact: true }).boundingBox()
   const first = await page.locator('[data-widget="today"]').boundingBox()
   await page.mouse.move(grip.x + 5, grip.y + 5)
   await page.mouse.down()
@@ -274,14 +274,14 @@ const report = createReport({
   const saved = await sizes()
   const savedPref = (await state()).profiles.find((p) => p.id === 'demo-admin').preferences.home
   await page.getByRole('button', { name: 'Edit home layout' }).click()
-  await page.getByRole('button', { name: 'Remove 휴가 & 회사 지정일', exact: true }).click()
+  await page.getByRole('button', { name: 'Remove 휴가 & 회사업무 캘린더', exact: true }).click()
   await page.getByTestId('home-layout-toast').getByRole('button', { name: '취소' }).click()
   const cancelled = await sizes()
   report.check({
     name: '저장하면 새로 고쳐도 유지(사람마다), 취소하면 그대로',
     expected: "[휴가 2×1, 오늘 내 업무 1×2, 업무 기록 3×3, 다가오는 일정 2×1, 퀵링크 2×2, 최근 공지 2×1, 새로운 소식 2×2, 팀 진행 업무 1×2], preferences.home 8개, 취소 후에도 같음",
     actual: `저장 후 [${saved.join(', ')}], home ${savedPref?.length}개, 취소 후 [${cancelled.join(', ')}]`,
-    how: '+ 팀 진행 업무 → 저장 → 새로 고침, profiles.preferences.home, 배치 편집 → Remove 휴가 & 회사 지정일 → 취소',
+    how: '+ 팀 진행 업무 → 저장 → 새로 고침, profiles.preferences.home, 배치 편집 → Remove 휴가 & 회사업무 캘린더 → 취소',
     pass: saved.join('|') === 'leave 2×1|today 1×2|worklog 3×3|plans 2×1|quicklinks 2×2|notices 2×1|news 2×2|team 1×2' && savedPref?.length === 8 && cancelled.join('|') === saved.join('|'),
   })
 

@@ -19,7 +19,7 @@ const report = createReport({
     '1) 상위 관리자의 수정 요청을 하위 담당자가 거절하면 다시 요청할 수 있게, 다시 요청할 때 사유. 2) 거절할 때 사유. 3) 홈 휴가 카드 → 휴가 & 회사 지정일. 4) 홈 배치 편집 버튼 작게. 5) 새로운 소식에 TimeLog수정제안 칸, 알림에서 승인 · 거절. 6) 수정 제안을 조직도에서 Team → Requests로, Requests 안에 업무 · TimeLog수정요청 탭. 7) Team 메뉴 순서 Calendar, Requests, Org Chart. 8) PM View · Weekly report 삭제. 9) Calendar에 잔여휴가, 입력은 Org Chart에서. (결정) 입력은 관리자 + L3, 기준일 + 남은 일수 → 이후 Annual leave · 반차 자동 차감, 모두에게 공개, 다시 요청 = 적용 안 된 줄 + 사유. (추가 요청) 회사 지정일(Company leave)도 차감.',
   criteria: [
     'Team 탭은 Calendar · Requests · Org Chart 순서, /team 은 Calendar로, PM view · Weekly report 탭과 주소는 없음.',
-    'Home 휴가 위젯 제목은 "휴가 & 회사 지정일", 배치 편집 버튼은 작은 글자(12px) · 낮은 높이.',
+    'Home 휴가 위젯 제목은 "휴가 & 회사업무 캘린더"(2026-12-08 이름 바꿈, 전에는 휴가 & 회사 지정일), 배치 편집 버튼은 작은 글자(12px) · 낮은 높이.',
     '새로운 소식에 TimeLog수정제안 탭(안 읽은 수 = 받은 열린 제안 + 내 제안에 온 안 읽은 답). 카드를 눌러 바로 적용 · 거절.',
     'Requests 탭 업무 · TimeLog수정요청: 받은 제안을 사유와 함께 거절 → 보낸 사람 화면에 "거절"과 사유.',
     '보낸 사람: 거절된 제안을 열면 읽음, 사유를 적어 "다시 요청"(적용 안 된 줄만) → 새 제안이 다시 요청으로 감. 한 번만.',
@@ -112,7 +112,7 @@ const report = createReport({
   })
   await report.shot(page, { caption: 'Team 메뉴: Calendar · Requests · Org Chart (PM view · Weekly report 삭제)', marks: [{ target: page.locator('main nav').first(), n: c1, label: '탭 순서' }] })
 
-  // ── 2. Home: 휴가 & 회사 지정일, a smaller 배치 편집, the TimeLog수정제안 tab ──
+  // ── 2. Home: 휴가 & 회사업무 캘린더, a smaller 배치 편집, the TimeLog수정제안 tab ──
   await page.goto(BASE + '/')
   const news = page.getByTestId('news')
   await news.waitFor()
@@ -122,18 +122,18 @@ const report = createReport({
   const btn = await editBtn.evaluate((e) => ({ h: Math.round(e.getBoundingClientRect().height), font: getComputedStyle(e).fontSize }))
   const newsTabs = (await news.getByRole('tab').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
   const c2 = report.check({
-    name: 'Home: 휴가 & 회사 지정일 제목, 작은 배치 편집 버튼, 새로운 소식에 TimeLog수정제안 탭(안 읽은 3)',
-    expected: "휴가 위젯 제목 '휴가 & 회사 지정일', 배치 편집 글자 12px · 높이 30px 이하, 탭 [팀공지 …, 업무 …, TimeLog수정제안 3] (받은 열린 제안 2 + 거절 답 1)",
+    name: 'Home: 휴가 & 회사업무 캘린더 제목, 작은 배치 편집 버튼, 새로운 소식에 TimeLog수정제안 탭(안 읽은 3)',
+    expected: "휴가 위젯 제목 '휴가 & 회사업무 캘린더', 배치 편집 글자 12px · 높이 30px 이하, 탭 [팀공지 …, 업무 …, TimeLog수정제안 3] (받은 열린 제안 2 + 거절 답 1)",
     actual: `제목 '${leaveTitle}', 버튼 ${btn.font} · ${btn.h}px, 탭 [${newsTabs.join(', ')}]`,
     how: "data-widget=leave 첫 줄, 버튼 getComputedStyle · 높이, role=tab 글자",
-    pass: leaveTitle.startsWith('휴가 & 회사 지정일') && btn.font === '12px' && btn.h <= 30 && newsTabs[2] === 'TimeLog수정제안 3',
+    pass: leaveTitle.startsWith('휴가 & 회사업무 캘린더') && btn.font === '12px' && btn.h <= 30 && newsTabs[2] === 'TimeLog수정제안 3',
   })
   await press(news.getByRole('tab', { name: /^TimeLog수정제안/ }))
   const tl = news.getByTestId('news-timelog')
   await tl.getByTestId('timelog-proposal').first().waitFor()
   const homeCards = await tl.getByTestId('timelog-proposal').evaluateAll((els) => els.map((e) => `${e.dataset.direction}:${e.dataset.status}:${e.dataset.unread}`))
   await report.shot(page, {
-    caption: 'Home: 휴가 & 회사 지정일 · 작아진 배치 편집 · 새로운 소식 TimeLog수정제안 탭',
+    caption: 'Home: 휴가 & 회사업무 캘린더 · 작아진 배치 편집 · 새로운 소식 TimeLog수정제안 탭',
     marks: [
       { target: page.locator('[data-widget="leave"]'), n: c2, label: '제목' },
       { target: editBtn, n: c2, label: '배치 편집' },

@@ -1,0 +1,58 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>휴가 &amp; 회사업무 캘린더: 이름 바꾸기 · 오늘 해당 카드 파랑 테두리 + 배지 검증 보고서</title><meta name="claude:viewport-fit-sides" content="cover"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap"><style>
+:root {
+  /* QA sheet: summary band, a table of test cases, then the evidence; red marks match the screenshots */
+  --bg: #F6F7F8; --surface: #FFFFFF; --ink: #1B2228; --muted: #5E6A73; --line: #DDE2E6;
+  --pass: #1E7B4D; --pass-bg: #E3F3EA; --fail: #B4232B; --fail-bg: #FBE6E7; --mark: #E5484D; --accent: #1F4D3A;
+  --font: 'IBM Plex Sans KR', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171B; --surface: #1A2126; --ink: #E7ECEF; --muted: #9AA7B0; --line: #2C363D;
+  --pass: #5FD39A; --pass-bg: #173528; --fail: #FF8A8F; --fail-bg: #3A1D20; --accent: #8FD1B2; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171B; --surface: #1A2126; --ink: #E7ECEF; --muted: #9AA7B0; --line: #2C363D;
+  --pass: #5FD39A; --pass-bg: #173528; --fail: #FF8A8F; --fail-bg: #3A1D20; --accent: #8FD1B2; color-scheme: dark }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--font) }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px }
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; margin: 0 }
+h1 { font-size: 1.9rem; font-weight: 700 }
+h2 { font-size: 1.25rem; font-weight: 700 }
+.eyebrow { font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+.head { display: grid; gap: 10px }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 13px }
+.meta code, td code, .assert { font-family: var(--mono); font-size: 12.5px }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font: 700 12px/20px var(--mono); letter-spacing: .03em }
+.pill.pass { background: var(--pass-bg); color: var(--pass) } .pill.fail { background: var(--fail-bg); color: var(--fail) }
+.summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px }
+.summary strong { font-size: 1.5rem; font-variant-numeric: tabular-nums }
+.req { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)) }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; min-width: 0 }
+.box p { margin: 6px 0 0; max-width: 68ch } .box ol { margin: 8px 0 0; padding-left: 1.3em; display: grid; gap: 4px }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px }
+table { border-collapse: collapse; width: 100%; min-width: 860px; font-size: 13.5px }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; letter-spacing: .04em; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0 }
+td { padding: 10px 12px; border-top: 1px solid var(--line); vertical-align: top }
+td.n { font: 700 13px var(--mono); color: var(--mark); width: 44px } td.n a { color: inherit; text-decoration: none }
+tr.fail td { background: var(--fail-bg) }
+.shots { display: grid; gap: 22px }
+figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; scroll-margin-top: 16px }
+figure img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--line) }
+figcaption { padding: 12px 16px; display: grid; gap: 6px }
+.marks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted) }
+.badge { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--mark); color: #fff; font: 700 12px/22px var(--mono); margin-right: 4px }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px }
+summary { cursor: pointer; font-weight: 600 }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 12px 0 4px } dt { font-weight: 600 } dd { margin: 0; color: var(--muted) }
+a { color: var(--accent) } a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.list { display: grid; gap: 12px } .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between }
+@media (max-width: 640px) { dl { grid-template-columns: 1fr } h1 { font-size: 1.5rem } }
+</style></head><body><div class="wrap">
+<header class="head"><a href="../index.html" class="eyebrow">← 검증 보고서 목록</a><p class="eyebrow">검증 보고서 · E2E</p><h1>휴가 &amp; 회사업무 캘린더: 이름 바꾸기 · 오늘 해당 카드 파랑 테두리 + 배지</h1>
+<div class="meta"><span>날짜 2026-12-08</span><span>커밋 <code>1275408 + 커밋 전 변경</code></span><span>스위트 <code>tests/e2e/todayleave.e2e.cjs</code></span><span>Chromium 157.0.8103.78 · 1440×1000 · 390×844, 시계 2026-12-08 10:20 고정, 데모 모드 + 데모 팀원(가상 이름)</span><span>데모 모드(가상 데이터)</span></div></header>
+<section class="summary" aria-label="결과 요약"><span class="pill pass">PASS</span><strong>6 / 6</strong><span>테스트 케이스 통과 · 증적 화면 3장</span></section>
+<section class="req"><div class="box"><h2>요청</h2><p>휴가 &amp; 회사 지정일 이라는곳 이름을, 휴가 &amp; 회사업무 캘린더 로 이름을 바꿔주세요. 오늘 해당되는 카드는, 배경색을 조금 눈에 띄게 바꿀 수 있을까요? (결정) 비교 화면 A~D 중 C. 파랑 테두리 + 배지, 오늘 + 진행 중 모두.</p></div><div class="box"><h2>인수 기준</h2><ol><li>Home 위젯 제목이 &quot;휴가 &amp; 회사업무 캘린더&quot;.</li><li>오늘이 기간 안에 드는 카드(오늘 시작 · 진행 중)는 안쪽 2px 파랑(#306EFF) 테두리, 오늘 / 진행 중은 파랑 배지(흰 글자).</li><li>앞으로의 카드(내일 · D-n)는 지금 그대로(테두리 · 배지 없음).</li><li>Calendar → Upcoming의 같은 카드도 같은 모양. 휴대폰 화면에서 가로로 넘치지 않음.</li></ol></div></section>
+<section style="display:grid;gap:12px"><h2>테스트 케이스</h2><div class="tablewrap"><table><thead><tr><th>#</th><th>테스트 케이스</th><th>기대 결과</th><th>실제 결과</th><th>판정 근거 (Assertion)</th><th>결과</th><th>증적</th></tr></thead><tbody><tr class=""><td class="n"><a href="#shot-1" title="증적 보기">1</a></td><td>Home: 제목 &quot;휴가 &amp; 회사업무 캘린더&quot;</td><td>제목 '휴가 &amp; 회사업무 캘린더'로 시작(옆에 오늘 날짜 26-12-08)</td><td>'휴가 &amp; 회사업무 캘린더' · 날짜 '26-12-08'</td><td><code>[data-widget=leave] 첫 줄 글자, leave-today 글자</code></td><td><span class="pill pass">PASS</span></td><td><a href="#shot-1">화면 1</a></td></tr><tr class=""><td class="n"><a href="#shot-1" title="증적 보기">2</a></td><td>Home: 오늘 해당 카드(진행 중 · 오늘) = 파랑 테두리 + 파랑 배지</td><td>표시된 카드 [현장 점검, 라인 점검, 육아휴직], 각각 안쪽 파랑 테두리, 배지 '진행 중' · '오늘' · '오늘'(파랑 바탕, 흰 글자)</td><td>[현장 점검,라인 점검,육아휴직] · 테두리 true/true/true · 배지 진행 중/오늘/오늘 (rgb(48, 110, 255))</td><td><code>leave-row data-today, box-shadow(inset · 48,110,255), leave-now 글자 · backgroundColor · color</code></td><td><span class="pill pass">PASS</span></td><td><a href="#shot-1">화면 1</a></td></tr><tr class=""><td class="n"><a href="#shot-1" title="증적 보기">3</a></td><td>Home: 앞으로의 카드(내일 · D-n)는 그대로</td><td>내일 점검 · 연차 · 다음 주 점검: 표시 · 테두리 · 배지 없음</td><td>내일 점검 그대로, 연차 그대로, 다음 주 점검 그대로</td><td><code>leave-row data-today 없음, leave-now 없음, box-shadow에 파랑 없음</code></td><td><span class="pill pass">PASS</span></td><td><a href="#shot-1">화면 1</a></td></tr><tr class=""><td class="n"><a href="#shot-2" title="증적 보기">4</a></td><td>Calendar → Upcoming: 같은 카드도 오늘 해당이면 파랑 테두리 + 배지</td><td>표시된 카드 3장(현장 점검 · 라인 점검 · 육아휴직) 모두 파랑 테두리 + 파랑 배지, 나머지는 그대로</td><td>[현장 점검 테두리 진행 중, 라인 점검 테두리 오늘, 육아휴직 테두리 오늘] · 나머지 내일 점검 그대로, 연차 그대로</td><td><code>leave-item data-today, box-shadow, leave-now</code></td><td><span class="pill pass">PASS</span></td><td><a href="#shot-2">화면 2</a></td></tr><tr class=""><td class="n"><a href="#shot-3" title="증적 보기">5</a></td><td>휴대폰(390px): 가로 넘침 없음, 배지는 카드 안</td><td>넘침 0px, 오늘 해당 카드 3장의 배지가 카드 안</td><td>넘침 0px, 3장, 카드 안 true</td><td><code>scrollWidth − innerWidth, leave-now 위치 ⊂ leave-row</code></td><td><span class="pill pass">PASS</span></td><td><a href="#shot-3">화면 3</a></td></tr><tr class=""><td class="n">6</td><td>페이지 오류 없음</td><td>0건</td><td>0건</td><td><code>pageerror 수 === 0</code></td><td><span class="pill pass">PASS</span></td><td>—</td></tr></tbody></table></div></section>
+<section class="shots"><h2>증적 (주석 스크린샷)</h2><p style="margin:0;color:var(--muted)">빨간 테두리와 번호는 표의 테스트 케이스 번호입니다. 그 요소를 확인해 판정했습니다.</p><figure id="shot-1"><img src="shot-01.jpg" alt="Home 휴가 &amp; 회사업무 캘린더: 오늘 해당 카드 3장에 파랑 테두리 + 배지" loading="lazy" width="1440" height="1000"><figcaption><strong>화면 1. Home 휴가 &amp; 회사업무 캘린더: 오늘 해당 카드 3장에 파랑 테두리 + 배지</strong><div class="marks"><span><span class="badge">1</span>Home: 제목 &quot;휴가 &amp; 회사업무 캘린더&quot;</span><span><span class="badge">2</span>Home: 오늘 해당 카드(진행 중 · 오늘) = 파랑 테두리 + 파랑 배지</span><span><span class="badge">3</span>Home: 앞으로의 카드(내일 · D-n)는 그대로</span></div></figcaption></figure><figure id="shot-2"><img src="shot-02.jpg" alt="Calendar → Upcoming: 오늘 해당 카드도 같은 모양" loading="lazy" width="1440" height="1000"><figcaption><strong>화면 2. Calendar → Upcoming: 오늘 해당 카드도 같은 모양</strong><div class="marks"><span><span class="badge">4</span>Calendar → Upcoming: 같은 카드도 오늘 해당이면 파랑 테두리 + 배지</span></div></figcaption></figure><figure id="shot-3"><img src="shot-03.jpg" alt="휴대폰: 휴가 &amp; 회사업무 캘린더" loading="lazy" width="390" height="844" style="max-width:390px;margin-inline:auto"><figcaption><strong>화면 3. 휴대폰: 휴가 &amp; 회사업무 캘린더</strong><div class="marks"><span><span class="badge">5</span>휴대폰(390px): 가로 넘침 없음, 배지는 카드 안</span></div></figcaption></figure></section>
+<details><summary>용어</summary><dl><dt>테스트 리포트 (Test Report)</dt><dd>무엇을 어떻게 확인했고 결과가 어땠는지 정리한 검증 보고서. 이 문서.</dd><dt>테스트 케이스 (Test Case)</dt><dd>확인 항목 하나. 표의 한 줄.</dd><dt>인수 기준 (Acceptance Criteria)</dt><dd>요청이 &quot;다 됐다&quot;고 볼 조건. 테스트 케이스는 여기서 나온다.</dd><dt>기대 결과 / 실제 결과 (Expected / Actual)</dt><dd>나와야 하는 것과 실제로 나온 것. 판정 근거의 조건을 만족하면 PASS.</dd><dt>단언 (Assertion)</dt><dd>판정 조건을 코드로 쓴 것. 표의 &quot;판정 근거&quot; 열.</dd><dt>증적 (Test Evidence)</dt><dd>통과를 보여 주는 증거. 여기서는 주석 스크린샷.</dd><dt>주석 스크린샷 (Annotated Screenshot)</dt><dd>확인한 요소에 빨간 테두리와 테스트 케이스 번호를 그린 화면.</dd><dt>E2E 테스트 (End-to-End)</dt><dd>실제 브라우저(Chromium)로 사용자처럼 눌러 보며 확인하는 테스트. 이 보고서의 테스트.</dd><dt>단위 테스트 (Unit Test)</dt><dd>함수 하나를 따로 확인하는 테스트(npm test).</dd><dt>회귀 테스트 (Regression Test)</dt><dd>새 기능 때문에 예전 기능이 깨지지 않았는지 전체를 다시 돌리는 것(npm run test:e2e).</dd><dt>추적성 (Traceability)</dt><dd>요청 ↔ 테스트 ↔ 커밋을 서로 찾아갈 수 있게 연결해 두는 것. 머리말의 커밋·스위트 정보.</dd></dl></details>
+</div></body></html>
