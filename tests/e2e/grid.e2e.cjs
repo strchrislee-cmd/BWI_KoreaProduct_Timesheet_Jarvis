@@ -162,8 +162,8 @@ const expect = (cond, msg) => {
   expect((await text(30, 'task')) === '이메일 및 일반업무', 'typed task registered as a repeated task (chip appears)')
 
   // 13. apply a template chip to selected rows (row selection via time column)
-  await page.locator('[data-slot="31"] > div').nth(1).click()
-  await page.locator('[data-slot="32"] > div').nth(1).click({ modifiers: ['Shift'] })
+  await page.locator('[data-slot="31"] > div').nth(2).click()
+  await page.locator('[data-slot="32"] > div').nth(2).click({ modifiers: ['Shift'] })
   await page.getByTestId('templates').getByRole('button', { name: '이메일 및 일반업무', exact: true }).click()
   for (const i of [31, 32]) {
     await waitText(i, 'category', '일반업무(Mail발송, 미팅조율, 리소스정리, 개발 등)')

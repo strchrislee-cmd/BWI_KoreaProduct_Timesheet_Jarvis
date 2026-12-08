@@ -53,8 +53,9 @@ const report = createReport({
 
   // ── C2 line after the + column ───────────────────────────────────────────
   const lines = await page.evaluate(() => {
-    const head = document.querySelector('[role=grid] > div > div')
-    const gutters = [head, ...document.querySelectorAll('[data-row-add]')]
+    // 2026-12-08: the + column and the … column, each with its line
+    const [head, headCard] = document.querySelectorAll('[role=grid] > div:first-child > div')
+    const gutters = [head, headCard, ...document.querySelectorAll('[data-row-add], [data-row-card]')]
     return gutters.map((el) => { const s = getComputedStyle(el); return `${s.borderRightWidth} ${s.borderRightStyle}` })
   })
   const cellLine = await cell(18, 'category').evaluate((el) => { const s = getComputedStyle(el); return `${s.borderLeftWidth} ${s.borderLeftStyle}` })

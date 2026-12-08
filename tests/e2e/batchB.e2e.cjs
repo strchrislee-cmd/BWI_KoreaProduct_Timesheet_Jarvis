@@ -170,7 +170,7 @@ const expect = (cond, msg) => {
   await page.keyboard.press('Tab') // past the MID column
   await page.keyboard.type('INT | Daily_Scrum')
   await page.keyboard.press('Enter')
-  await page.locator('[data-slot="18"] > div').nth(1).click()
+  await page.locator('[data-slot="18"] > div').nth(2).click()
   await page.getByRole('button', { name: '선택한 행 저장' }).click()
   await page.getByTestId('templates').locator('[data-testid="template-row"]').first().waitFor()
   await cell(18, 'category').click()
@@ -301,7 +301,7 @@ const expect = (cond, msg) => {
   expect(inRow === '20' && (await line.innerText()).trim() === '10:17', 'B6 now line in the 10:00 row with "10:17"')
   const top = await line.evaluate((el) => el.offsetTop / el.closest('[role="row"]').offsetHeight)
   expect(Math.abs(top - 17 / 30) < 0.03, 'B6 line sits 17/30 of the way into the row')
-  expect((await css(p2.locator('[data-slot="20"] > div').nth(1), 'color')) === 'rgb(229, 72, 77)', 'B6 current time label highlighted')
+  expect((await css(p2.locator('[data-slot="20"] > div').nth(2), 'color')) === 'rgb(229, 72, 77)', 'B6 current time label highlighted')
   // 2026-11-30: the line runs behind the text (the text has the row colour under it) and the time label keeps clear of the last column
   await p2.locator('[data-slot="20"] [role="gridcell"]').last().dblclick()
   await p2.keyboard.type('아주 긴 업무 내용을 적어서 마지막 칸 오른쪽 끝까지 글자가 이어지는지 확인하는 문장입니다 '.repeat(2))

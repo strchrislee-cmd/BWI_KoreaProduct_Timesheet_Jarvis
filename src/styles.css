@@ -167,6 +167,10 @@ body {
 .date-field::-webkit-calendar-picker-indicator {
   display: none;
 }
+/* the date in the middle of its box, like Today (2026-12-08; text-align does not reach it) */
+.date-field::-webkit-datetime-edit {
+  justify-content: center;
+}
 
 /* horizontally scrollable rows (tabs on phones) without a visible scrollbar */
 .no-scrollbar {

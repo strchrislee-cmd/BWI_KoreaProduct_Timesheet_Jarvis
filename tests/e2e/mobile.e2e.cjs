@@ -74,7 +74,7 @@ const expect = (cond, msg) => {
   const desk = await ctx.newPage()
   await desk.setViewportSize({ width: 1440, height: 900 })
   await desk.goto(BASE + '/timesheets?date=2026-11-16')
-  await desk.locator('[data-slot="16"] > div').nth(1).click()
+  await desk.locator('[data-slot="16"] > div').nth(2).click()
   await desk.getByRole('button', { name: '선택한 행 저장' }).click()
   await desk.getByTestId('templates').locator('[data-testid="template-row"]').first().waitFor()
   await desk.close()

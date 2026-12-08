@@ -43,8 +43,10 @@ const sameText = (a: string, b: string) => !!b && a.replace(/\r\n/g, '\n').trimE
 
 /** the narrow column after Content with each row's ↵ (continue the row above) */
 const GUTTER = 24
-/** the column in front of Time with each row's + (add to repeated tasks) and, 2026-12-08, … (the row's Kanban card) */
-const LEAD = 44
+/** the two columns in front of Time (2026-12-08, each its own): each row's + (add to quick tasks), then … (the row's Kanban card) */
+const ADD_COL = 26
+const CARD_COL = 26
+const LEAD = ADD_COL + CARD_COL
 /** dropdown list height: at most this (px), less when the table has no room, never below LIST_MIN */
 const LIST_MAX = 288
 const LIST_MIN = 120
@@ -174,7 +176,7 @@ export function DailyGrid({
   const cellRefs = useRef(new Map<string, HTMLDivElement>())
   const size = live ?? layout
   // + … column · Time · Project · Type · Task · Content · ↵ column (2026-12-01; … 2026-12-08)
-  const gridColumns = `${LEAD}px ${size.timeWidth}px ${size.categoryWidth}px ${size.midWidth}px minmax(140px, 1fr) minmax(160px, 1.4fr) ${GUTTER}px`
+  const gridColumns = `${ADD_COL}px ${CARD_COL}px ${size.timeWidth}px ${size.categoryWidth}px ${size.midWidth}px minmax(140px, 1fr) minmax(160px, 1.4fr) ${GUTTER}px`
   /** ↵: for each empty row, the saved row above it to continue */
   const sources = readOnly ? new Map<number, TimeSlot>() : continueSources(rows, ctx)
 
@@ -636,7 +638,8 @@ export function DailyGrid({
     <div>
       <div className={cx('relative select-none text-[13px]', readOnly ? 'cursor-default' : 'cursor-cell')} role="grid" aria-label="30-min log">
         <div className="sticky top-0 z-10 grid rounded-t-control bg-sage-light/90 font-semibold backdrop-blur" style={{ gridTemplateColumns: gridColumns }}>
-          {/* the + … column, with the same line as between the other columns */}
+          {/* the + column and the … column, with the same line as between the other columns */}
+          <div aria-hidden className="border-r border-dashed border-black/10" />
           <div aria-hidden className="border-r border-dashed border-black/10" />
           {(['Time', 'Project', 'Type', 'Task', 'Content'] as const).map((h, k) => (
             <div key={h} className={cx('relative px-2.5 py-2', k > 0 && 'border-l border-dashed border-black/10')}>
@@ -669,8 +672,8 @@ export function DailyGrid({
               className={cx('group/row relative grid border-t border-dashed border-black/15', lunchDefault && 'text-muted')}
               style={{ gridTemplateColumns: gridColumns, backgroundColor: 'var(--cell-bg, #fff)' }}
             >
-              {/* + in the first half, … in the second (each keeps its place when the other is not there) */}
-              <div className="grid grid-cols-2 place-items-center border-r border-dashed border-black/10 px-0.5" style={rowStyle} data-row-add>
+              {/* + and … each in a column of its own */}
+              <div className="flex items-center justify-center border-r border-dashed border-black/10" style={rowStyle} data-row-add>
                 {onRowToTemplate && !readOnly && s && !lunchDefault && (s.label || s.group_project_id || s.description) && (
                   <button
                     aria-label={`Add ${slotToTime(i)} to quick tasks`}
@@ -685,13 +688,15 @@ export function DailyGrid({
                     <Plus size={14} />
                   </button>
                 )}
+              </div>
+              <div className="flex items-center justify-center border-r border-dashed border-black/10" style={rowStyle} data-row-card>
                 {onRowCard && !readOnly && hasRowCard?.(i) && (
                   <button
                     aria-label={`Card menu for ${slotToTime(i)}`}
                     aria-haspopup="menu"
                     data-card-menu
                     title="이 행의 칸반 카드: 이동 · 상세 보기 · 카드 삭제"
-                    className="col-start-2 flex h-5 w-5 items-center justify-center rounded-chip text-muted opacity-40 hover:bg-white hover:text-primary group-hover/row:opacity-100"
+                    className="flex h-5 w-5 items-center justify-center rounded-chip text-muted opacity-40 hover:bg-white hover:text-primary group-hover/row:opacity-100"
                     onMouseDown={(e) => {
                       e.preventDefault()
                       e.stopPropagation()

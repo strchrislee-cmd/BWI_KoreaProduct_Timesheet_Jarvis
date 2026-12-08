@@ -18,6 +18,7 @@ const report = createReport({
     '달력 버튼은 날짜 칸의 달력(브라우저 날짜 고르기)을 엶. 날짜 칸 안의 기본 달력 아이콘은 숨김(버튼이 따로 있으니).',
     'Today는 오늘로 가고, 오늘이면 흐리게 꺼짐.',
     '휴대폰(390px): 한 줄에 들어가고 가로로 넘치지 않음(요일 · 달력 버튼은 숨김, 날짜를 누르면 휴대폰 달력이 열림).',
+    '(추가 요청 2026-12-08 "날짜 표현한 부분을 해당 칸에 가운데정렬 해주세요. Today 처럼요") 날짜 글자는 칸 가운데, 에이투지체 · Paperlogy · Freesentation 어느 글꼴에서도 잘리지 않음.',
   ],
 })
 
@@ -70,7 +71,50 @@ const report = createReport({
     return { cls: el.classList.contains('date-field'), display: rules.map((r) => r.style.display).join(',') }
   })
   report.check({ name: '날짜 칸 안의 기본 달력 아이콘은 숨김', expected: '날짜 칸에 date-field · 규칙 display: none', actual: `date-field=${icon.cls} · display: ${icon.display || '(규칙 없음)'}`, how: '.date-field::-webkit-calendar-picker-indicator 규칙 + 클래스', pass: icon.cls && icon.display === 'none' })
-  await report.shot(page, { caption: '날짜 칸: ‹ 날짜 (요일) › · 달력 · ‹ W50 › · Today (오늘이라 꺼짐)', marks: [{ target: bar(), n: c1, label: '날짜 칸' }] })
+  // the date sits in the browser's own inner part (no box to measure): read the gaps left and right of the dark
+  // text pixels in a picture of the field
+  const gaps = async () => {
+    const png = (await field().screenshot()).toString('base64')
+    return page.evaluate(async (png) => {
+      const img = new Image()
+      img.src = `data:image/png;base64,${png}`
+      await img.decode()
+      const c = document.createElement('canvas')
+      c.width = img.width
+      c.height = img.height
+      const g = c.getContext('2d')
+      g.drawImage(img, 0, 0)
+      const { data } = g.getImageData(0, 0, c.width, c.height)
+      const ink = []
+      for (let x = 0; x < c.width; x++) {
+        for (let y = 0; y < c.height; y++) {
+          const k = (y * c.width + x) * 4
+          if (data[k] + data[k + 1] + data[k + 2] < 330) { ink.push(x); break } // the text, not the light border
+        }
+      }
+      return { w: c.width, left: ink[0], right: c.width - 1 - ink[ink.length - 1] }
+    }, png)
+  }
+  const fontWas = await page.evaluate(() => document.documentElement.dataset.font ?? '')
+  const centred = []
+  for (const font of ['a2z', 'paperlogy', 'freesentation']) {
+    await page.evaluate(async (f) => {
+      document.documentElement.dataset.font = f
+      await document.fonts.ready
+    }, font)
+    await page.waitForTimeout(300)
+    centred.push({ font, ...(await gaps()) })
+  }
+  await page.evaluate((f) => { if (f) document.documentElement.dataset.font = f; else delete document.documentElement.dataset.font }, fontWas)
+  await page.waitForTimeout(200)
+  const cCentre = report.check({
+    name: '날짜는 칸 가운데(Today처럼), 어느 글꼴에서도 잘리지 않음',
+    expected: '글꼴 3개 모두 글자 왼쪽 · 오른쪽 여백 차이 2px 이하, 양쪽 여백 4px 이상(잘리지 않음)',
+    actual: centred.map((c) => `${c.font}: 칸 ${c.w}px · 왼쪽 ${c.left} / 오른쪽 ${c.right}`).join(' · '),
+    how: '날짜 칸 캡처에서 어두운(글자) 픽셀의 왼쪽 · 오른쪽 끝까지 거리, data-font를 바꿔 가며',
+    pass: centred.every((c) => Math.abs(c.left - c.right) <= 2 && c.left >= 4 && c.right >= 4),
+  })
+  await report.shot(page, { caption: '날짜 칸: ‹ 날짜 (요일) › · 달력 · ‹ W50 › · Today (오늘이라 꺼짐) — 날짜는 칸 가운데', marks: [{ target: bar(), n: c1, label: '날짜 칸' }, { target: field(), n: cCentre, label: '가운데' }] })
 
   // ── 2: by day and by week ───────────────────────────────────────────────────
   await page.getByRole('button', { name: 'Previous day' }).click()

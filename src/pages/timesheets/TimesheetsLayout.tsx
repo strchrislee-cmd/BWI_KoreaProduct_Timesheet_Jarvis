@@ -56,7 +56,6 @@ export function useTimesheets(): TimesheetsValue {
 // The native date field is wider than its text; size it to the browser's date format
 // (11/16/2026, 2026. 11. 16., …), so the header stays on one line. Its own calendar icon is hidden
 // (.date-field): the calendar is a button of its own next to it.
-const DATE_FIELD_WIDTH = `calc(${new Intl.DateTimeFormat(undefined).format(new Date(2026, 10, 16)).length}ch + 1.25rem)`
 /** a button of the date bar (2026-12-08: ‹ date › · calendar · ‹ W50 › · Today), white and outlined so it looks clickable */
 const DATE_BTN = 'flex h-7 shrink-0 items-center justify-center rounded-chip border border-black/10 bg-white/80 shadow-sm hover:bg-white hover:text-primary active:translate-y-px'
 
@@ -200,7 +199,6 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
             value={date}
             onChange={(e) => e.target.value && value?.setDate(e.target.value)}
             className={cx(DATE_BTN, 'date-field px-1.5 outline-none hover:text-ink')}
-            style={{ width: DATE_FIELD_WIDTH }}
           />
           <span className="text-xs font-medium text-muted max-sm:hidden" data-testid="date-weekday">
             {shortLabel(date).slice(0, 3)}

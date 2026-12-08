@@ -14,7 +14,7 @@ const report = createReport({
   request:
     '맨 앞에 노란색으로 칠한 부분에, + 처럼 ... 을 추가해서, DailyKanban 같은곳에서 취급하는것처럼 업무 카드 정보를 수정할 수 있게 해주세요. 두번째 사진 처럼 이동 먼저 나오고, 상세보기 나오게 해주시고, 카드 상세에서는 세번째 사진처럼 이동할 수 있게 해주세요.',
   criteria: [
-    '30-min Log 맨 앞 칸(+ 칸)에 + 옆 …. 그 줄의 Project · Type 카드가 있는 줄에만(빈 줄 · 점심 · 카드가 없는 줄은 없음). + 처럼 흐리다가 줄에 마우스를 올리면 진하게.',
+    '30-min Log 맨 앞 + 칸 오른쪽에 … 칸이 따로(2026-12-08 추가 요청 "+칸 따로 있고, ... 칸 따로 있어야 합니다", 칸 사이에 다른 칸과 같은 점선). … 은 그 줄의 Project · Type 카드가 있는 줄에만(빈 줄 · 점심 · 카드가 없는 줄은 없음). + 처럼 흐리다가 줄에 마우스를 올리면 진하게.',
     '… → Daily Kanban 카드 …과 같은 메뉴: 맨 위 "이동 · 지금 (칸)", 지금 칸을 뺀 → 칸들이 먼저, 그 아래 상세 보기 · 카드 삭제.',
     '→ 칸을 고르면 Daily Kanban처럼 "이동 기록을 남기시겠습니까?" 창(그 줄의 Task, 지금 → 고른 칸) → 카드(같은 Project · Type의 모든 업무)가 그 칸으로, 이동 기록이 남음.',
     '상세 보기 = Daily Kanban과 같은 카드 상세(그 줄의 Task 이름), 아래 이동 버튼으로 옮김.',
@@ -66,10 +66,23 @@ const report = createReport({
 
   // ── 1: where the … shows ───────────────────────────────────────────────────
   const where = await page.getByRole('button', { name: /^Card menu for / }).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label').slice(-5)))
-  const lead = await page.locator('[data-slot="18"] [data-row-add]').evaluate((el) => {
-    const r = el.getBoundingClientRect()
-    const [plus, dots] = [...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect())
-    return { w: Math.round(r.width), plus: Math.round(plus.left - r.left), dots: Math.round(dots.left - r.left), mid: Math.round(r.width / 2) }
+  // 2026-12-08 (2nd request): + and … each in a column of its own, the line between them like the other columns
+  const lead = await page.locator('[data-slot="18"]').evaluate((row) => {
+    const add = row.querySelector('[data-row-add]')
+    const card = row.querySelector('[data-row-card]')
+    const box = (el) => el.getBoundingClientRect()
+    const mid = (el) => Math.round(box(el).left + box(el).width / 2)
+    const plus = add.querySelector('button')
+    const dots = card.querySelector('button')
+    const line = (el) => `${getComputedStyle(el).borderRightWidth} ${getComputedStyle(el).borderRightStyle}`
+    return {
+      cols: `${Math.round(box(add).width)}+${Math.round(box(card).width)}`,
+      next: Math.round(box(card).left) === Math.round(box(add).right),
+      inAdd: add.querySelectorAll('button').length === 1 && !!add.querySelector('[aria-label^="Add "]'),
+      inCard: card.querySelectorAll('button').length === 1 && !!card.querySelector('[data-card-menu]'),
+      centred: Math.abs(mid(plus) - mid(add)) <= 1 && Math.abs(mid(dots) - mid(card)) <= 1,
+      lines: `${line(add)} / ${line(card)}`,
+    }
   })
   await page.mouse.move(5, 5) // off the rows (the last paste left the pointer on 09:00)
   await page.waitForTimeout(250)
@@ -78,13 +91,13 @@ const report = createReport({
   await page.waitForTimeout(250)
   const hovered = await more('09:00').evaluate((el) => getComputedStyle(el).opacity)
   const c1 = report.check({
-    name: '맨 앞 칸에 + 옆 … (카드가 있는 줄만)',
-    expected: '07:30 · 08:00 · 08:30 · 09:00 네 줄만, 맨 앞 칸 44px에 + 왼쪽 · … 그 오른쪽(겹치지 않음), 흐리다가(0.4) 줄에 마우스를 올리면 진하게(1)',
-    actual: `… 있는 줄 [${where}], 맨 앞 칸 ${lead.w}px, + ${lead.plus}px · … ${lead.dots}px, 투명도 ${faint} → ${hovered}`,
-    how: "aria-label 'Card menu for hh:mm' 버튼, [data-row-add] 안 버튼 위치, getComputedStyle opacity",
-    pass: where.join() === '07:30,08:00,08:30,09:00' && lead.w === 44 && lead.plus < lead.mid && lead.dots >= lead.plus + 18 && faint === '0.4' && hovered === '1',
+    name: '+ 칸과 … 칸이 따로 (…은 카드가 있는 줄만)',
+    expected: "… 있는 줄 07:30 · 08:00 · 08:30 · 09:00 네 줄만, + 칸 26px · 바로 오른쪽 … 칸 26px, 칸마다 버튼 하나(+ / …) 가운데, 칸 오른쪽 줄 '1px dashed' 둘 다, 흐리다가(0.4) 줄에 마우스를 올리면 진하게(1)",
+    actual: `… 있는 줄 [${where}], 칸 ${lead.cols}px, 붙어 있음 ${lead.next}, + 칸에 + 하나 ${lead.inAdd} · … 칸에 … 하나 ${lead.inCard}, 가운데 ${lead.centred}, 줄 ${lead.lines}, 투명도 ${faint} → ${hovered}`,
+    how: "aria-label 'Card menu for hh:mm' 버튼, [data-row-add] · [data-row-card] 위치 · 안의 버튼, border-right, getComputedStyle opacity",
+    pass: where.join() === '07:30,08:00,08:30,09:00' && lead.cols === '26+26' && lead.next && lead.inAdd && lead.inCard && lead.centred && lead.lines === '1px dashed / 1px dashed' && faint === '0.4' && hovered === '1',
   })
-  await report.shot(page, { caption: '맨 앞 칸: + 옆 … (줄에 마우스를 올리면 진하게)', marks: [{ target: page.locator('[data-slot="18"] [data-row-add]'), n: c1, label: '+ …' }] })
+  await report.shot(page, { caption: '맨 앞: + 칸 · … 칸 따로 (줄에 마우스를 올리면 진하게)', marks: [{ target: page.locator('[data-slot="18"] [data-row-add]'), n: c1, label: '+' }, { target: page.locator('[data-slot="18"] [data-row-card]'), n: c1, label: '…' }] })
 
   // ── 2: the menu — 이동 first, then 상세 보기 · 카드 삭제 ───────────────────────
   await open('09:00')

@@ -137,7 +137,7 @@ const expect = (cond, msg) => {
   await page.keyboard.press('Escape')
 
   // ── template color ───────────────────────────────────────────────────────
-  await page.locator('[data-slot="16"] > div').nth(1).click() // the time cell (after the + column)
+  await page.locator('[data-slot="16"] > div').nth(2).click() // the time cell (after the + and … columns)
   await page.getByRole('button', { name: '선택한 행 저장' }).click()
   const chip = page.getByTestId('templates').locator('[data-testid="template-row"] .rounded-chip').first() // the Project chip of the first repeated task
   await chip.waitFor()
