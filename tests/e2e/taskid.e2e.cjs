@@ -67,27 +67,44 @@ const report = createReport({
   const s0 = await state()
   const meeting = s0.projects.find((p) => p.system_key === 'meeting')
 
-  // ── 1. Task ID = project code + number ──
+  // ── 1. Task ID = project code + number (a card per Task since 2026-12-08: one Task ID on each) ──
+  const closeDetail = async () => {
+    await page.getByRole('dialog', { name: '카드 상세' }).getByRole('button', { name: 'Close' }).click()
+    await page.waitForTimeout(200)
+  }
+  // the (내용 없음) card waits in Hold since 10:00: shown with 지난 카드도 보기
+  const earlier = page.getByRole('switch', { name: 'Show earlier cards' })
+  if ((await earlier.getAttribute('aria-checked')) !== 'true') await earlier.click()
+  await page.waitForTimeout(200)
   await openDetail('발표자료 작성')
   const before = await chips()
+  await closeDetail()
+  await openDetail('(내용 없음)')
+  const emptyIds = await chips()
   const c1 = report.check({
     name: 'Task ID = 프로젝트 코드 + 프로젝트 안 번호',
-    expected: "회의 카드의 Task 두 개: 'MTG-0001 (내용 없음)', 'MTG-0002 발표자료 작성'처럼 (회의 코드 MTG)",
-    actual: `코드 ${meeting.id_code}, [${before.join(' / ')}]`,
+    expected: "회의의 두 Task가 카드 두 장, 각 카드에 Task ID 하나: 'MTG-0001 (내용 없음)', 'MTG-0002 발표자료 작성'처럼 (회의 코드 MTG, 번호는 서로 다름)",
+    actual: `코드 ${meeting.id_code}, [${emptyIds.join(' / ')}] · [${before.join(' / ')}]`,
     how: 'localStorage projects.id_code, 카드 상세 detail-task-id 글자',
-    pass: meeting.id_code === 'MTG' && before.length === 2 && before.every((t) => /^MTG-\d{4} /.test(t)) && before.some((t) => t.endsWith('(내용 없음)')) && before.some((t) => t.endsWith('발표자료 작성')),
+    pass:
+      meeting.id_code === 'MTG' &&
+      emptyIds.length === 1 &&
+      before.length === 1 &&
+      /^MTG-\d{4} \(내용 없음\)$/.test(emptyIds[0]) &&
+      /^MTG-\d{4} 발표자료 작성$/.test(before[0]) &&
+      emptyIds[0].slice(0, 8) !== before[0].slice(0, 8),
   })
 
-  // ── 2. rename (내용 없음) — the Daily Log too ──
+  // ── 2. rename (내용 없음) — the Daily Log too; the detail follows the renamed card ──
   await rename(page.getByTestId('detail-task-id').filter({ hasText: '(내용 없음)' }), '안돈 회의')
   const s1 = await state()
   const after1 = await chips()
   const c2 = report.check({
     name: '카드 상세: (내용 없음)을 더블클릭해서 고치면 Daily Log 칸도 같이',
-    expected: "Task ID 옆 '(내용 없음)' → '안돈 회의' (같은 번호), 09:00 · 09:30 칸의 Task도 '안돈 회의', 10:00 칸은 그대로",
+    expected: "Task ID 옆 '(내용 없음)' → '안돈 회의' (같은 번호, 상세 창은 열린 채 고친 카드), 09:00 · 09:30 칸의 Task도 '안돈 회의', 10:00 칸은 그대로",
     actual: `[${after1.join(' / ')}], 09:00 '${descAt(s1, 18)}', 09:30 '${descAt(s1, 19)}', 10:00 '${descAt(s1, 20)}'`,
     how: 'detail-task-id 더블클릭 → Rename 글상자 → Enter, localStorage slots',
-    pass: after1.some((t) => /^MTG-\d{4} 안돈 회의$/.test(t)) && !after1.some((t) => t.includes('(내용 없음)')) && descAt(s1, 18) === '안돈 회의' && descAt(s1, 19) === '안돈 회의' && descAt(s1, 20) === '발표자료 작성',
+    pass: after1.length === 1 && after1[0] === `${emptyIds[0].slice(0, 8)} 안돈 회의` && descAt(s1, 18) === '안돈 회의' && descAt(s1, 19) === '안돈 회의' && descAt(s1, 20) === '발표자료 작성',
   })
   await page.mouse.move(700, 10)
   await report.shot(page, { caption: '카드 상세: Task ID 옆 이름을 더블클릭해서 고침 ((내용 없음) → 안돈 회의)', marks: [{ target: page.getByTestId('detail-task-ids'), n: c2, label: 'Task 이름 고치기' }, { target: page.getByTestId('detail-history'), n: c2, label: '기록도 같이' }] })
@@ -98,7 +115,7 @@ const report = createReport({
   const after2 = await chips()
   report.check({
     name: '같은 이름으로 바꾸면 하나로 합침',
-    expected: "'안돈 회의' → '발표자료 작성': Task 한 개만 남고(Doing), 09:00–11:00 네 칸 모두 '발표자료 작성'",
+    expected: "'안돈 회의' → '발표자료 작성': 두 카드가 한 장, Task 한 개만 남고(Doing), 상세 창은 합친 카드, 09:00–11:00 네 칸 모두 '발표자료 작성'",
     actual: `[${after2.join(' / ')}], 회의 Task 행 ${mine(s2, meeting.id).length}개(${mine(s2, meeting.id).map((c) => c.status).join(',')}), 칸 [${[18, 19, 20, 21].map((i) => descAt(s2, i)).join(', ')}]`,
     how: 'Rename → 이미 있는 이름, localStorage kanbanCards · slots',
     pass: after2.length === 1 && after2[0].endsWith('발표자료 작성') && mine(s2, meeting.id).length === 1 && mine(s2, meeting.id)[0].status === 'doing' && [18, 19, 20, 21].every((i) => descAt(s2, i) === '발표자료 작성'),

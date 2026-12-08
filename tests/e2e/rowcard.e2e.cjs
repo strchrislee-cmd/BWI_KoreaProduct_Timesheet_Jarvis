@@ -54,7 +54,7 @@ const report = createReport({
 
   await page.goto(BASE + `/work?date=${DAY}`)
   await cell(16, 'category').waitFor()
-  // 07:30 품질, 08:00 · 08:30 회의 (one Project · Type card, two Tasks), 09:00 설계 — the task being done now (Doing).
+  // 07:30 품질, 08:00 · 08:30 회의 (the same Project · Type, two Tasks: two cards since 2026-12-08), 09:00 설계 — the task being done now (Doing).
   // (The Daily Log keeps the latest logged task in Doing: moving that one away lasts until the board or the log syncs again,
   // as on the Daily Kanban — so the moves below are of the earlier rows.)
   await paste(15, '품질\t지난주 이슈\t정리')
@@ -141,10 +141,10 @@ const report = createReport({
   await page.keyboard.press('Escape')
   const c3 = report.check({
     name: '→ Done: 이동 기록 창 → 카드가 Done, 이유가 이동 기록에',
-    expected: "창에 '· 주간 회의'(08:00 줄의 Task)와 'Hold → Done' → 같은 카드의 두 업무 고객 회의 · 주간 회의 모두 done, 이동 기록 2건 wait→done:회의 끝, 08:30 줄 메뉴 맨 위 '이동 · 지금 Done'",
+    expected: "창에 '· 주간 회의'(08:00 줄의 Task)와 'Hold → Done' → 주간 회의만 done, 같은 Project · Type의 고객 회의는 다른 카드라 Hold 그대로(2026-12-08), 이동 기록 1건 wait→done:회의 끝, 08:30 줄 메뉴 맨 위 '이동 · 지금 Hold'",
     actual: `창 '${noteText.slice(0, 60)}…' → 줄 [${doneRows}], 이동 [${doneMoves}], 메뉴 '${headAfter}'`,
     how: 'MoveNoteDialog 글, localStorage kanbanCards · kanbanMoves, 다시 연 메뉴 첫 줄',
-    pass: noteText.includes('· 주간 회의') && noteText.includes('Hold → Done') && doneRows.join() === '고객 회의:done,주간 회의:done' && doneMoves.join() === 'wait→done:회의 끝,wait→done:회의 끝' && headAfter === '이동 · 지금 Done',
+    pass: noteText.includes('· 주간 회의') && noteText.includes('Hold → Done') && doneRows.join() === '고객 회의:wait,주간 회의:done' && doneMoves.join() === 'wait→done:회의 끝' && headAfter === '이동 · 지금 Hold',
   })
 
   // ── 4: 상세 보기 → the card detail, moved with its buttons ────────────────────
@@ -187,10 +187,10 @@ const report = createReport({
   const board = { todo: await col('todo'), done: await col('done') }
   const c5 = report.check({
     name: 'Daily Kanban에도 그대로',
-    expected: 'ToDo에 지난주 이슈, Done에 회의 카드(고객 회의 · 주간 회의 중 하나)',
+    expected: 'ToDo에 지난주 이슈, Done에 주간 회의만(같은 Project · Type의 고객 회의는 다른 카드라 Done에 없음)',
     actual: `ToDo [${board.todo}], Done [${board.done}]`,
     how: 'data-column별 kanban-card data-title',
-    pass: board.todo.includes('지난주 이슈') && board.done.some((t) => t.endsWith('회의')),
+    pass: board.todo.includes('지난주 이슈') && board.done.includes('주간 회의') && !board.done.includes('고객 회의'),
   })
   await report.shot(page, { caption: 'Daily Kanban: Daily Log에서 옮긴 카드가 ToDo · Done에', marks: [{ target: page.locator('[data-column="todo"]'), n: c5, label: 'ToDo' }, { target: page.locator('[data-column="done"]'), n: c5, label: 'Done' }] })
 

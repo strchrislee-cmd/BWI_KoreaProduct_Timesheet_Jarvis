@@ -42,8 +42,8 @@ const report = createReport({
   }
   const state = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORE)
 
-  // an old task (11/10, still not done) and today's: 회의 ×2, 지원 ×1 — 회의 / 지원 are aliases of registered projects
-  await logOn('2026-11-10', '10:10', 18, '지원\tPPAP 서류\t고객 제출본')
+  // an old task (11/10, still not done, logged again today) and today's: 회의 ×2, 지원 ×1 — 회의 / 지원 are aliases of registered projects
+  await logOn('2026-11-10', '10:10', 18, '지원\t고객 문의\t고객 제출본')
   await logOn(DAY, '10:40', 18, '회의\tINT | Daily_Scrum\t스프린트\n회의\tINT | Daily_Scrum\t스프린트\n지원\t고객 문의\t회신')
   await page.goto(BASE + `/work/kanban?date=${DAY}`)
   await page.getByTestId('kanban-board').waitFor()
@@ -144,7 +144,7 @@ const report = createReport({
   }
   const c4 = report.check({
     name: 'Home 위젯: 오늘 내 업무 · 팀 진행 업무 · 업무 기록',
-    expected: "지금 '고객 문의'(10:00부터, 지원 프로젝트) · 오늘 1.5h · 팀 진행 업무에 서지아(13:00부터, 흐리지 않음)와 한서윤(2시간 넘어 흐림) · 업무 기록(이번 주) 맨 위 '고객 문의 18일째'(지원 카드 하나: 11/10 PPAP 서류부터 같은 Project · Type, 제목은 최근 Task)",
+    expected: "지금 '고객 문의'(10:00부터, 지원 프로젝트) · 오늘 1.5h · 팀 진행 업무에 서지아(13:00부터, 흐리지 않음)와 한서윤(2시간 넘어 흐림) · 업무 기록(이번 주) 맨 위 '고객 문의 18일째'(11/10에 처음 적은 같은 Task, 카드는 Project · Type · Task마다)",
     actual: `지금 '${home.now}' · 오늘 ${home.hours} · 팀 [${home.team.join(' / ')}] · 업무 기록 [${home.records.join(' / ')}]`,
     how: 'widget-today 의 today-now · today-hours, team-doing 의 data-stale, work-record 글자(첫 줄)',
     pass:

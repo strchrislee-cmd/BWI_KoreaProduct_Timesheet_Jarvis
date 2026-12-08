@@ -11,7 +11,7 @@
     "카드 삭제는 확인 창을 거쳐 Daily Kanban과 같이 삭제(그 카드의 줄에서 … 사라짐, Daily Log 기록은 그대로)."
   ],
   "date": "2026-12-08",
-  "commit": "7a9b77d",
+  "commit": "725be50",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900, 시계 2026-12-08 10:10 고정, 데모 모드"
@@ -47,8 +47,8 @@
     {
       "n": 4,
       "name": "→ Done: 이동 기록 창 → 카드가 Done, 이유가 이동 기록에",
-      "expected": "창에 '· 주간 회의'(08:00 줄의 Task)와 'Hold → Done' → 같은 카드의 두 업무 고객 회의 · 주간 회의 모두 done, 이동 기록 2건 wait→done:회의 끝, 08:30 줄 메뉴 맨 위 '이동 · 지금 Done'",
-      "actual": "창 '이동 기록을 남기시겠습니까? 회의(개발, 품질, Gemba walk, etc..) · 주간 회의 Hold →…' → 줄 [고객 회의:done,주간 회의:done], 이동 [wait→done:회의 끝,wait→done:회의 끝], 메뉴 '이동 · 지금 Done'",
+      "expected": "창에 '· 주간 회의'(08:00 줄의 Task)와 'Hold → Done' → 주간 회의만 done, 같은 Project · Type의 고객 회의는 다른 카드라 Hold 그대로(2026-12-08), 이동 기록 1건 wait→done:회의 끝, 08:30 줄 메뉴 맨 위 '이동 · 지금 Hold'",
+      "actual": "창 '이동 기록을 남기시겠습니까? 회의(개발, 품질, Gemba walk, etc..) · 주간 회의 Hold →…' → 줄 [고객 회의:wait,주간 회의:done], 이동 [wait→done:회의 끝], 메뉴 '이동 · 지금 Hold'",
       "how": "MoveNoteDialog 글, localStorage kanbanCards · kanbanMoves, 다시 연 메뉴 첫 줄",
       "pass": true,
       "shot": null
@@ -74,7 +74,7 @@
     {
       "n": 7,
       "name": "Daily Kanban에도 그대로",
-      "expected": "ToDo에 지난주 이슈, Done에 회의 카드(고객 회의 · 주간 회의 중 하나)",
+      "expected": "ToDo에 지난주 이슈, Done에 주간 회의만(같은 Project · Type의 고객 회의는 다른 카드라 Done에 없음)",
       "actual": "ToDo [지난주 이슈], Done [주간 회의]",
       "how": "data-column별 kanban-card data-title",
       "pass": true,
