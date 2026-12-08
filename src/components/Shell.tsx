@@ -14,7 +14,7 @@ import { applyChipChars } from '../domain/chips'
 
 const TAB = 'flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-control py-1.5 text-[11px] font-semibold transition-colors'
 
-/** Phones: a tab bar at the bottom — 홈 · Work log · 팀 · 프로젝트 · 더보기 (게시판 · 설정 · 관리 · 도움말). */
+/** Phones: a tab bar at the bottom — 홈 · Work log · 프로젝트 · 팀 · 더보기 (게시판 · 설정 · 관리 · 도움말); same order as the Dock (2026-12-08). */
 function MobileTabBar({ isAdmin }: { isAdmin: boolean }) {
   const tr = useT()
   const { pathname } = useLocation()
@@ -24,8 +24,8 @@ function MobileTabBar({ isAdmin }: { isAdmin: boolean }) {
   const items = [
     { to: '/', end: true, icon: <House size={20} />, label: tr('Home') },
     { to: '/work', icon: <Clock size={20} />, label: tr('Work log') },
-    { to: '/team', icon: <Users size={20} />, label: tr('Team (menu)') },
     { to: '/projects', icon: <FolderKanban size={20} />, label: tr('Projects') },
+    { to: '/team', icon: <Users size={20} />, label: tr('Team (menu)') },
   ]
   const moreItems: { to: string; icon: ReactNode; label: string; badge?: number }[] = [
     { to: '/board', icon: <Megaphone size={18} />, label: '게시판', badge: unread },

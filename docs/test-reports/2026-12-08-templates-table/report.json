@@ -12,7 +12,7 @@
     "… 메뉴 맨 윗줄에 그 반복 업무의 Project · Type이 보인다."
   ],
   "date": "2026-12-08",
-  "commit": "7a9b77d",
+  "commit": "0a5919c + 커밋 전 변경",
   "env": {
     "browser": "Chromium 157.0.8103.78",
     "viewport": "1440×900"

@@ -38,11 +38,11 @@ export function Dock() {
   const { shown, bind } = useAutoHide('bottom', { initiallyShown: true, onLeaveWindow: () => setHovered(null) })
 
   const items: DockItem[] = [
-    // 홈 · Work log(예전 내 업무) · 팀 · 프로젝트 · 설정 · 관리 · 도움말 (menu groups, 2026-11-28)
+    // 홈 · Work log(예전 내 업무) · 프로젝트 · 팀 · 설정 · 관리 · 도움말 (menu groups 2026-11-28; Projects before Team since 2026-12-08)
     { to: '/', end: true, icon: <House size={24} />, label: tr('Home'), sub: 'Olympus' },
     { to: '/work', icon: <Clock size={24} />, label: tr('Work log'), sub: 'Chronos' },
-    { to: '/team', icon: <Users size={24} />, label: tr('Team (menu)'), sub: 'Hermes' },
     { to: '/projects', icon: <FolderKanban size={24} />, label: tr('Projects'), sub: 'Prometheus' },
+    { to: '/team', icon: <Users size={24} />, label: tr('Team (menu)'), sub: 'Hermes' },
     { to: '/board', icon: <Megaphone size={24} />, label: '게시판', sub: 'Iris', badge: unread },
     { to: '/settings', icon: <Settings size={24} />, label: tr('Settings'), sub: 'Hephaestus' },
     ...(user.role === 'admin' ? [{ to: '/admin', icon: <Shield size={24} />, label: tr('Admin'), sub: 'Zeus' }] : []),

@@ -57,11 +57,11 @@ const report = createReport({
   const work = { title: await heading(), tabs: await tabsOf() }
   const c1 = report.check({
     name: 'Dock 8개와 묶음: 내 업무 = Daily Log · Daily Kanban · Weekly Result',
-    expected: "Dock [Home · Olympus, Work log · Chronos, Team · Hermes, Projects · Prometheus, 게시판 · Iris, Settings · Hephaestus, Admin · Zeus, Help · Athena], 제목 'Work log', 탭 [Daily Log, Daily Kanban, Weekly Result]",
+    expected: "Dock [Home · Olympus, Work log · Chronos, Projects · Prometheus, Team · Hermes, 게시판 · Iris, Settings · Hephaestus, Admin · Zeus, Help · Athena], 제목 'Work log', 탭 [Daily Log, Daily Kanban, Weekly Result]",
     actual: `Dock [${dockLinks.join(', ')}], 제목 '${work.title}', 탭 [${work.tabs.join(', ')}]`,
     how: 'Dock 링크 aria-label, main h1, 묶음 탭',
     pass:
-      dockLinks.join('|') === 'Home · Olympus|Work log · Chronos|Team · Hermes|Projects · Prometheus|게시판 · Iris|Settings · Hephaestus|Admin · Zeus|Help · Athena' &&
+      dockLinks.join('|') === 'Home · Olympus|Work log · Chronos|Projects · Prometheus|Team · Hermes|게시판 · Iris|Settings · Hephaestus|Admin · Zeus|Help · Athena' &&
       work.title === 'Work log' &&
       work.tabs.join('|') === 'Daily Log|Daily Kanban|Weekly Result',
   })
@@ -194,10 +194,10 @@ const report = createReport({
   const moreActive = await bar.getByRole('button', { name: 'More' }).evaluate((e) => e.className.includes('bg-primary'))
   report.check({
     name: '휴대폰 아래 탭: 홈 · 내 업무 · 팀 · 프로젝트 · 더보기(설정 · 관리 · 도움말)',
-    expected: '탭 [Home, Work log, Team, Projects] + More → [게시판, Settings, Admin, Help], 도움말을 누르면 /help, 더보기가 선택된 색',
+    expected: '탭 [Home, Work log, Projects, Team] + More → [게시판, Settings, Admin, Help], 도움말을 누르면 /help, 더보기가 선택된 색',
     actual: `탭 [${tabs.map((t) => t.trim()).join(', ')}] + More → [${moreItems.map((t) => t.trim()).join(', ')}], ${new URL(phone.url()).pathname}, 더보기 선택 ${moreActive}`,
     how: 'Mobile navigation 링크 · More 버튼 · More 메뉴 항목',
-    pass: tabs.map((t) => t.trim()).join('|') === 'Home|Work log|Team|Projects' && moreItems.map((t) => t.trim()).join('|') === '게시판|Settings|Admin|Help' && new URL(phone.url()).pathname === '/help' && moreActive,
+    pass: tabs.map((t) => t.trim()).join('|') === 'Home|Work log|Projects|Team' && moreItems.map((t) => t.trim()).join('|') === '게시판|Settings|Admin|Help' && new URL(phone.url()).pathname === '/help' && moreActive,
   })
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건${errors.length ? ': ' + errors.join(' | ') : ''}`, how: 'pageerror 수 === 0', pass: errors.length === 0 })
