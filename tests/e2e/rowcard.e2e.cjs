@@ -71,6 +71,8 @@ const report = createReport({
     const [plus, dots] = [...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect())
     return { w: Math.round(r.width), plus: Math.round(plus.left - r.left), dots: Math.round(dots.left - r.left), mid: Math.round(r.width / 2) }
   })
+  await page.mouse.move(5, 5) // off the rows (the last paste left the pointer on 09:00)
+  await page.waitForTimeout(250)
   const faint = await more('09:00').evaluate((el) => getComputedStyle(el).opacity)
   await page.locator('[data-slot="18"]').hover()
   await page.waitForTimeout(250)
@@ -201,18 +203,21 @@ const report = createReport({
   })
 
   // ── 7: someone else's log (admin person picker) shows no … ──────────────────────
-  const picker = page.getByLabel('Engineer')
-  const other = await picker.evaluate((s) => [...s.options].find((o) => o.value !== s.value)?.value)
-  await picker.selectOption(other)
+  await page.goto(BASE + `/team/org?date=${DAY}`)
+  await page.getByRole('button', { name: '데모 팀원 만들기' }).click()
   await page.waitForTimeout(500)
-  const otherName = await picker.evaluate((s) => s.options[s.selectedIndex].text)
+  await page.goto(BASE + `/work?date=${DAY}&eng=demo-team-1`)
+  await page.getByTestId('grid-scroll').waitFor()
+  await page.waitForTimeout(500)
+  const otherName = await page.getByLabel('Engineer').evaluate((s) => s.options[s.selectedIndex].text)
+  const otherRows = await page.getByTestId('grid-scroll').locator('[data-cell$=":task"]').evaluateAll((els) => els.filter((e) => e.textContent.trim()).length)
   const otherDots = await page.getByRole('button', { name: /^Card menu for / }).count()
   report.check({
     name: '다른 사람 Daily Log(관리자 사람 고르기)에는 … 없음',
-    expected: '… 0개 (Daily Kanban처럼 내 카드만 메뉴)',
-    actual: `${otherName}: … ${otherDots}개`,
-    how: "Engineer 선택을 다른 사람으로 → 'Card menu for' 버튼 수",
-    pass: !!other && otherDots === 0,
+    expected: '적은 줄이 있어도 … 0개 (Daily Kanban처럼 내 카드만 메뉴)',
+    actual: `${otherName}: 적은 줄 ${otherRows}개, … ${otherDots}개`,
+    how: "데모 팀원 만들기 → ?eng=demo-team-1 → Task가 있는 줄 수, 'Card menu for' 버튼 수",
+    pass: otherRows > 0 && otherDots === 0,
   })
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건${errors.length ? ': ' + errors.join(' | ') : ''}`, how: 'pageerror 수 === 0', pass: errors.length === 0 })

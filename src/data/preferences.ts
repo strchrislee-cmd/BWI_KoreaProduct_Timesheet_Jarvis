@@ -2,7 +2,7 @@
 // rows or hand-edited JSON must never break the app.
 import type { Profile } from '../domain/types'
 import { isSortMode, type SortMode } from '../lib/ordering'
-import { isFontChoice, type FontChoice } from '../lib/fonts'
+import { DEFAULT_FONT, isFontChoice, type FontChoice } from '../lib/fonts'
 import type { Lang } from '../lib/i18n'
 import { readRects, type PanelRects } from '../lib/layout'
 import { readQuickSlots, type QuickSlots } from '../domain/quickTasks'
@@ -150,7 +150,7 @@ export function readPrefs(preferences: Profile['preferences']): Prefs {
       blur: num(opacity.blur, PANEL_OPACITY_MIN, 100, PANEL_OPACITY_DEFAULT.blur),
       liquid: num(opacity.liquid, PANEL_OPACITY_MIN, 100, PANEL_OPACITY_DEFAULT.liquid),
     },
-    font: isFontChoice(p.font) ? p.font : 'pretendard',
+    font: isFontChoice(p.font) ? p.font : DEFAULT_FONT,
     language: p.language === 'ko' ? 'ko' : 'en',
     layout: {
       rects: readRects(layout.rects),

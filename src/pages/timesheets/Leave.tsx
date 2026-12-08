@@ -4,6 +4,7 @@ import { useStore, useUser } from '../../data/StoreContext'
 import { DEFAULT_LEAVE_HOURS } from '../../domain/aggregate'
 import { LEAVE_LABEL, anniversary, canDeleteLeave, canSetLeaveFor, daysText, serviceBadge, serviceLength, serviceText, showsLeave, upcomingLeave } from '../../domain/leave'
 import { orgRows } from '../../domain/org'
+import { holidayNames } from '../../domain/holidays'
 import { addDays, monthGrid, todayLocal } from '../../domain/time'
 import type { LeaveRequest, LeaveType } from '../../domain/types'
 import { useAsync } from '../../lib/hooks'
@@ -28,9 +29,10 @@ import { GROUP_TIMESHEET } from '../../lib/features'
  * unfolds downwards) so Upcoming sits under the month; Upcoming's "…" → 일정 수정 fills the same form (0038: the
  * person, whoever put it in, an admin); 잔여휴가 became 팀원정보 — 입사일 · 근속 · 잔여휴가, a 5 / 10 / … badge from
  * five / ten years on, and every year's anniversary from 30 days before.
+ * 2026-12-08: 대한민국 공휴일 (domain/holidays) — the day number in red, the name beside it, shaded like the weekend.
  */
 const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-/** the weekend's day numbers and header: Sunday red, Saturday blue */
+/** the weekend's day numbers and header: Sunday red, Saturday blue (public holidays red too) */
 const WEEKEND_TEXT: Record<number, string> = { 0: 'text-[#c0262d]', 6: 'text-[#1d4ed8]' }
 
 export function LeavePage() {
@@ -179,15 +181,24 @@ export function LeavePage() {
             {grid.map((d, i) => {
               const dayLeaves = leaves.filter((l) => d >= l.start_date && d <= l.end_date)
               const weekend = i % 7 === 0 || i % 7 === 6
+              const holiday = holidayNames(d).join(' · ')
               return (
                 <button
                   key={d}
                   onClick={() => setDate(d)}
                   data-day={d}
                   data-weekend={weekend || undefined}
-                  className={cx('min-h-20 min-w-0 rounded-chip border border-line p-1 text-left align-top', weekend && 'bg-[#1e293b]/[0.10]', d.slice(0, 7) !== month && 'opacity-40', d === date && 'ring-2 ring-primary')}
+                  data-holiday={holiday || undefined}
+                  className={cx('min-h-20 min-w-0 rounded-chip border border-line p-1 text-left align-top', (weekend || holiday) && 'bg-[#1e293b]/[0.10]', d.slice(0, 7) !== month && 'opacity-40', d === date && 'ring-2 ring-primary')}
                 >
-                  <div className={cx('text-xs font-semibold', WEEKEND_TEXT[i % 7])}>{Number(d.slice(8))}</div>
+                  <div className={cx('flex min-w-0 items-baseline gap-1 text-xs font-semibold', holiday ? WEEKEND_TEXT[0] : WEEKEND_TEXT[i % 7])}>
+                    {Number(d.slice(8))}
+                    {holiday && (
+                      <span className="truncate text-[11px] font-medium" title={holiday} data-testid="holiday-name">
+                        {holiday}
+                      </span>
+                    )}
+                  </div>
                   {/* yours first, then the checked people in check order */}
                   {[...dayLeaves.filter(mine), ...shown.flatMap((id) => dayLeaves.filter((l) => l.user_id === id))].map(chip)}
                 </button>

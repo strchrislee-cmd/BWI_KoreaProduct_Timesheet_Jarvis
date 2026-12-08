@@ -3,7 +3,7 @@ import { readPrefs } from '../data/preferences'
 import { useStore } from '../data/StoreContext'
 import { todayLocal } from '../domain/time'
 import { LIQUID_FILTER_ID, REFRACTION_MAP, supportsRefraction } from '../lib/liquidGlass'
-import { applyFont } from '../lib/fonts'
+import { DEFAULT_FONT, applyFont } from '../lib/fonts'
 import { PANEL_OPACITY_DEFAULT, applyPanelOpacity } from '../lib/panelOpacity'
 import { FlowCanvas } from './FlowCanvas'
 
@@ -21,7 +21,7 @@ export function BackgroundLayer() {
   const prefs = readPrefs(user?.preferences ?? {})
   const mode = user ? prefs.background.mode : 'gradient'
   const uiStyle = user ? prefs.uiStyle : 'blur'
-  const font = user ? prefs.font : 'pretendard'
+  const font = user ? prefs.font : DEFAULT_FONT
   const panelOpacity = user ? prefs.panelOpacity[uiStyle] : PANEL_OPACITY_DEFAULT[uiStyle]
   const [upload, setUpload] = useState<string | null>(null)
   const [tick, setTick] = useState(0)

@@ -3,7 +3,7 @@
 const { chromium } = require('playwright')
 const path = require('path')
 const E = __dirname
-const BASE = 'http://localhost:4173'
+const BASE = process.env.BASE || 'http://localhost:4173'
 const SHOTS = process.env.SHOTS ? path.join(E, process.env.SHOTS) : null
 
 let step = 0
@@ -43,7 +43,7 @@ const expect = (cond, msg) => {
   const loaded = await page.evaluate(() => [document.fonts.check('700 36px "Bricolage Grotesque Variable"'), document.fonts.check('600 13px "JetBrains Mono Variable"')])
   expect((await fam(title)).startsWith('"Bricolage Grotesque Variable"') && loaded[0], 'titles use Bricolage Grotesque (bundled, loaded)')
   expect((await fam(page.locator('[data-slot="15"] > div').nth(1))).startsWith('"JetBrains Mono Variable"') && loaded[1], 'times in the 30-min log use JetBrains Mono (bundled, loaded)')
-  expect((await fam(page.locator('body'))).includes('Pretendard'), 'body text stays Pretendard (Korean)')
+  expect(/^"?A2Z"?,/.test(await fam(page.locator('body'))), 'body text is 에이투지체 (A2Z, the default since 2026-12-08)')
 
   // ── 5: 업무내용 column ─────────────────────────────────────────────────────
   const headers = await page.locator('[role="grid"] > div').first().innerText()

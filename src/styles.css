@@ -36,9 +36,10 @@
   --radius-menu: 12px;
   --radius-control: 10px;
   --radius-chip: 6px;
-  --font-sans: "Pretendard Variable", Pretendard, Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-  /* titles and big numbers; Hangul falls back to Pretendard */
-  --font-display: "Bricolage Grotesque Variable", "Pretendard Variable", Pretendard, system-ui, sans-serif;
+  /* the default body font is 에이투지체 (A2Z, 2026-12-08); Pretendard covers anything it lacks */
+  --font-sans: "A2Z", "Pretendard Variable", Pretendard, Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* titles and big numbers; Hangul falls back to the body font */
+  --font-display: "Bricolage Grotesque Variable", "A2Z", "Pretendard Variable", Pretendard, system-ui, sans-serif;
   /* times (30-min log, time pickers) and codes */
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -50,6 +51,18 @@ body,
 }
 
 /* Body font chosen in Settings (src/lib/fonts.ts). Latin titles keep Bricolage Grotesque. */
+:root[data-font='pretendard'] {
+  --font-sans: "Pretendard Variable", Pretendard, Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Pretendard Variable", Pretendard, system-ui, sans-serif;
+}
+:root[data-font='paperlogy'] {
+  --font-sans: "Paperlogy", "Pretendard Variable", Pretendard, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Paperlogy", "Pretendard Variable", system-ui, sans-serif;
+}
+:root[data-font='freesentation'] {
+  --font-sans: "Freesentation", "Pretendard Variable", Pretendard, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Freesentation", "Pretendard Variable", system-ui, sans-serif;
+}
 :root[data-font='plex'] {
   --font-sans: "IBM Plex Sans KR", system-ui, sans-serif;
   --font-display: "Bricolage Grotesque Variable", "IBM Plex Sans KR", system-ui, sans-serif;
