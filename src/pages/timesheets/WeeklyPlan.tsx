@@ -58,7 +58,8 @@ export function WeeklyPlanPage() {
       <Card
         title={tr('Weekly Task Result')}
         action={
-          <div className="flex items-center gap-2">
+          // wraps on narrow phones (360–375px) instead of pushing the page sideways (2026-12-08)
+          <div className="flex flex-wrap items-center gap-2">
             <Pill tone="green">
               <Sparkles size={12} className="mr-1" /> Auto-generated from 30-min log
             </Pill>

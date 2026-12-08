@@ -193,11 +193,10 @@ const report = createReport({
   const hidden = { cal: await page.getByRole('button', { name: 'Open calendar' }).isVisible(), day: await page.getByTestId('date-weekday').isVisible() }
   const cPhone = report.check({
     name: '휴대폰(360 · 390px, 글꼴 3개): 한 줄, 넘치지 않음',
-    expected: '버튼이 모두 한 줄 · 칸 안에서 끝남 · 칸이 화면 안 · 날짜 안 잘림 · 390px에서 페이지 가로 넘침 없음 · 요일과 달력 버튼은 숨김',
+    expected: '버튼이 모두 한 줄 · 칸 안에서 끝남 · 칸이 화면 안 · 날짜 안 잘림 · 페이지(Weekly Result) 가로 넘침 없음 · 요일과 달력 버튼은 숨김',
     actual: phones.map((p) => `${p.width}px ${p.font}: 칸 ${p.left}–${p.right}, 끝 ${p.last}, 줄 ${p.tops}, 페이지 ${p.page}/${p.vw}${p.clipped ? ', 잘림' : ''}`).join(' · ') + ` · 달력 보임=${hidden.cal} · 요일 보임=${hidden.day}`,
     how: '날짜 칸 자식들의 위치 · scrollWidth (글꼴은 data-font로 바꿔 잼)',
-    // the whole page only at 390: at 360 the Weekly Result Export row is wider than the screen (not the date bar)
-    pass: phones.every((p) => p.last <= p.right && p.right <= p.vw && p.tops === 1 && (p.width !== 390 || p.page <= p.vw) && !p.clipped) && !hidden.cal && !hidden.day,
+    pass: phones.every((p) => p.last <= p.right && p.right <= p.vw && p.tops === 1 && p.page <= p.vw && !p.clipped) && !hidden.cal && !hidden.day,
   })
   await report.shot(page, { caption: '휴대폰: ‹ 날짜 › · ‹ W50 › · Today 한 줄', marks: [{ target: bar(), n: cPhone, label: '휴대폰' }] })
 
