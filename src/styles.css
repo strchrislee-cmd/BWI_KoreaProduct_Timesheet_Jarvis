@@ -326,6 +326,39 @@ body[data-layout-editing] .te-dock-root {
     grid-row: span var(--h) / span var(--h);
   }
 }
+/* Home widgets (2026-12-08): the list's scrollbar sits in the card's right padding, near the card's
+   edge, clear of the cards. It is a thin bar of a known width (8px), its room always kept, so the
+   cards' right edge stays in line with the title row whether the list scrolls or not. */
+.te-widget-scroll {
+  margin-right: -12px;
+  padding-right: 4px;
+  scrollbar-gutter: stable;
+}
+@media (min-width: 768px) {
+  .te-widget-scroll {
+    margin-right: -14px;
+    padding-right: 6px;
+  }
+}
+.te-widget-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+.te-widget-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.te-widget-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.22);
+}
+.te-widget-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgb(0 0 0 / 0.35);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .te-widget-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(0 0 0 / 0.25) transparent;
+  }
+}
 /* Home (2026-12-06): when Home opens, each widget's card rises into its own place, one after another
    (--i: its place in the order). Off when the system asks for less motion. */
 @keyframes te-rise {

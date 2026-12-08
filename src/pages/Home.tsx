@@ -247,7 +247,7 @@ export function Home() {
                   )
                 }
               >
-                <div className="min-h-0 flex-1 overflow-y-auto" data-testid={`widget-${place.type}`}>
+                <div className="te-widget-scroll min-h-0 flex-1 overflow-y-auto" data-testid={`widget-${place.type}`}>
                   {content(place.type, data.data!)}
                 </div>
               </Card>

@@ -107,7 +107,7 @@ const report = createReport({
     s.kanbanCards.push(
       card('cw-a', { group_project_id: a.p[0], work_type_id: a.t[0], description: '도면 검토', status: 'doing' }),
       card('cw-b', { group_project_id: a.p[1], work_type_id: a.t[1], description: '시험 계획', status: 'todo' }),
-      card('cw-c', { group_project_id: a.p[2], work_type_id: a.t[2], description: '회의록 정리', status: 'donecheck' }),
+      card('cw-c', { group_project_id: a.p[2], work_type_id: a.t[2], description: '회의록 정리', status: 'wait' }), // open (2026-12-08: a done card is only under 완료)
     )
     const now = new Date().toISOString()
     const tpl = (id, description, color, n) => ({ id, user_id: 'demo-admin', kind: 'work', group_project_id: a.p[0], label: '', description, work_type_id: null, sort_order: n, color, created_at: now })
