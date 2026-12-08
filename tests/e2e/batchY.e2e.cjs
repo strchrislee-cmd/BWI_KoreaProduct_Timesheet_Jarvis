@@ -54,9 +54,9 @@ const report = createReport({
   const cardsWithAge = (s) =>
     column(s).getByTestId('kanban-card').evaluateAll((els) => els.map((e) => `${(e.dataset.title ?? e.querySelector('span')?.textContent?.trim())}${e.querySelector('[data-testid="age"]') ? ':' + e.querySelector('[data-testid="age"]').textContent.trim() : ''}${e.dataset.stale ? '!' : ''}`))
 
-  // a long-standing card (10/15), the same Project · Type on two days (11/17 → today), and today's Doing
+  // a long-standing card (10/15), the same task on two days (11/17 → today; a card is one Project · Type · Task since 2026-12-08), and today's Doing
   await logOn('2026-10-15', '10:10', 18, '구매\t견적 요청\t공급처 3곳')
-  await logOn('2026-11-17', '10:10', 18, '설계\t도면검토\t1차 검토')
+  await logOn('2026-11-17', '10:10', 18, '설계\t3D 모델링\t1차 검토')
   await logOn(DAY, '10:40', 18, '설계\t3D 모델링\t형상 수정\n설계\t3D 모델링\t형상 수정\n품질\t8D 보고\t원인 분석')
   await toKanban()
 
@@ -140,7 +140,7 @@ const report = createReport({
   await page.mouse.move(700, 880)
   await report.shot(page, { caption: 'Kanban Flow: 블록 색 = Project 색 (설계·품질 모두 목록에 없는 이름이라 같은 기본 색)', marks: [{ target: page.getByTestId('kanban-flow'), n: cFlow, label: 'Project 색' }] })
 
-  // ── one card per Project · Type, its details under … ──
+  // ── one card per Project · Type · Task, its details under … ──
   const rows = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).kanbanCards.filter((c) => c.label === '설계').map((c) => c.description).sort(), STORE)
   await chip.hover()
   const more = chip.getByRole('button', { name: 'Options for 3D 모델링' })
@@ -162,12 +162,12 @@ const report = createReport({
     moveButtons: await dialog.getByRole('menuitem', { name: /^→ / }).count(),
   }
   const c2 = report.check({
-    name: '카드 하나 = Project·Type 하나, … → 이동 메뉴, 카드를 누르면 카드 상세(가장 최근 Task · Content, 기록, 옮기기)',
-    expected: "저장된 업무 줄 [3D 모델링, 도면검토] → 카드 하나, … 메뉴 [→ Backlog, → ToDo, → DoneCheck, → Done, → Repeat, → Doing, 상세 보기, 카드 삭제] → 카드를 누르면 '카드 상세' 창: 제목 '3D 모델링', 가장 최근 '3D 모델링 · 형상 수정', 기록 [11/27 09:00–10:00 3D 모델링 형상 수정, 11/17 09:00–09:30 도면검토 1차 검토], 1.5시간, 이동 버튼 6개(Repeat 2026-12-07)",
+    name: '카드 하나 = Project·Type·Task 하나, … → 이동 메뉴, 카드를 누르면 카드 상세(가장 최근 Task · Content, 기록, 옮기기)',
+    expected: "저장된 업무 줄 [3D 모델링](11/17과 오늘 같은 Task) → 카드 하나, … 메뉴 [→ Backlog, → ToDo, → DoneCheck, → Done, → Repeat, → Doing, 상세 보기, 카드 삭제] → 카드를 누르면 '카드 상세' 창: 제목 '3D 모델링', 가장 최근 '3D 모델링 · 형상 수정', 기록 [11/27 09:00–10:00 3D 모델링 형상 수정, 11/17 09:00–09:30 3D 모델링 1차 검토], 1.5시간, 이동 버튼 6개(Repeat 2026-12-07)",
     actual: `업무 줄 [${rows}] · 메뉴 [${menuItems}] · 창 ${detail.dialog}개, 제목 '${detail.title}', 최근 '${detail.latest}', ${detail.hours}, 기록 [${detail.history.join(' / ')}], 이동 버튼 ${detail.moveButtons}개`,
     how: "kanbanCards(설계) description, … 메뉴 항목, dialog '카드 상세' 의 제목·최근 Task · Content·history-entry·→ 버튼",
     pass:
-      rows.join('|') === '3D 모델링|도면검토' &&
+      rows.join('|') === '3D 모델링' &&
       menuItems.join('|') === '→ Backlog|→ ToDo|→ DoneCheck|→ Done|→ Repeat|→ Doing|상세 보기|카드 삭제' &&
       detail.dialog === 1 &&
       detail.moveButtons === 6 &&
@@ -176,10 +176,10 @@ const report = createReport({
       detail.hours === '1.5시간' &&
       detail.history.length === 2 &&
       detail.history[0].includes('11/27') && detail.history[0].includes('09:00–10:00') && detail.history[0].includes('3D 모델링') && detail.history[0].includes('형상 수정') &&
-      detail.history[1].includes('11/17') && detail.history[1].includes('도면검토') && detail.history[1].includes('1차 검토'),
+      detail.history[1].includes('11/17') && detail.history[1].includes('3D 모델링') && detail.history[1].includes('1차 검토'),
   })
   await page.mouse.move(700, 10)
-  await report.shot(page, { caption: '카드를 누르면: 가장 최근 기록(Task · Content)과 날짜·시간별 Task · Content 기록 (같은 Project·Type의 다른 Task도 한 카드에)', marks: [{ target: dialog.getByTestId('detail-latest'), n: c2, label: '최근 Task · Content' }, { target: page.getByTestId('detail-history'), n: c2, label: '기록이 쌓임' }] })
+  await report.shot(page, { caption: '카드를 누르면: 가장 최근 기록(Task · Content)과 날짜·시간별 Task · Content 기록 (같은 Task를 다른 날 적은 기록도 한 카드에)', marks: [{ target: dialog.getByTestId('detail-latest'), n: c2, label: '최근 Task · Content' }, { target: page.getByTestId('detail-history'), n: c2, label: '기록이 쌓임' }] })
   await dialog.getByRole('button', { name: 'Close' }).click()
 
   // ── periods ──
@@ -289,16 +289,16 @@ const report = createReport({
   await report.shot(page, { caption: '카드 상세 창의 이동 기록: 시간 · 전 → 후 · 이유', marks: [{ target: page.getByTestId('move-history'), n: 6, label: '이동 기록' }] })
   await page.getByRole('dialog', { name: '카드 상세' }).getByRole('button', { name: 'Close' }).click()
   report.check({
-    name: '끌어 옮기기: 흐린 미리보기 → 놓으면 이동 이유를 묻고, 이유가 이동 기록에 남음 (그 Project·Type 줄 모두)',
-    expected: "Done 칸에 미리보기 1개 → 'Hold → Done' 묻는 창 → 이유 '고객 확인 완료' → Done [3D 모델링], 줄 [3D 모델링:done, 도면검토:done], 이동 기록 2건 모두 이유, 상세 창 맨 위 'Hold → Done 이유: 고객 확인 완료'",
+    name: '끌어 옮기기: 흐린 미리보기 → 놓으면 이동 이유를 묻고, 이유가 이동 기록에 남음',
+    expected: "Done 칸에 미리보기 1개 → 'Hold → Done' 묻는 창 → 이유 '고객 확인 완료' → Done [3D 모델링], 줄 [3D 모델링:done], 이동 기록 1건에 이유, 상세 창 맨 위 'Hold → Done 이유: 고객 확인 완료'",
     actual: `미리보기 ${ghost}개 · 창 '${askText.slice(0, 60)}…' · Done [${moved.done}], 줄 [${moved.rows}], 이동 [${moved.notes}] · 상세 창 '${journey[0]}'`,
     how: 'mouse down/move/up 으로 끌기, drop-preview, 이동 이유 창, kanbanCards status, kanbanMoves note, move-entry',
     pass:
       ghost === 1 &&
       askText.includes('Hold → Done') &&
       moved.done.join('|') === '3D 모델링' &&
-      moved.rows.join('|') === '3D 모델링:done|도면검토:done' &&
-      moved.notes.length === 2 &&
+      moved.rows.join('|') === '3D 모델링:done' &&
+      moved.notes.length === 1 &&
       moved.notes.every((n) => n === 'wait→done:고객 확인 완료') &&
       journey[0].includes('Hold → Done') &&
       journey[0].includes('이유: 고객 확인 완료'),

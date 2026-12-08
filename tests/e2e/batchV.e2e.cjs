@@ -294,20 +294,21 @@ const report = createReport({
   await page.mouse.move(700, 880)
   const cPast = report.check({
     name: '지난 날짜: 그날의 카드를 지금 있는 칸에, 바로 옮길 수 있음',
-    expected: `어제(${YESTERDAY}): 카드 1장(그날 기록한 품질 카드)이 지금 있는 칸에, '지금 위치', 안내에 '지금 있는 칸', … 메뉴 → ToDo → 아니오 → ToDo에 보이고 품질 업무 줄 모두 todo, 이동 기록은 오늘(${DAY})`,
+    expected: `어제(${YESTERDAY}): 카드 1장(그날 기록한 품질 Task 카드)이 지금 있는 칸에, '지금 위치', 안내에 '지금 있는 칸', … 메뉴 → ToDo → 아니오 → ToDo에 보이고 그 Task 줄만 todo(같은 품질의 다른 Task는 그대로, 2026-12-08 카드는 Task마다), 이동 기록은 오늘(${DAY})`,
     actual: `카드 [${Object.entries(past.b).filter(([, v]) => v.length).map(([k, v]) => `${k}:${v}`)}] (저장된 줄 [${before}]), '${past.label}', '${past.note}', 메뉴 ${past.menus}개 → ToDo [${after.b.todo}], 줄 [${after.rows}], 이동 [${after.moves}]`,
     how: 'data-column 별 카드, 저장된 kanbanCards(품질) status, replay-time / replay-note, Card menu → ToDo, 이동 이유 창 아니오, kanbanMoves',
     pass:
       Object.values(past.b).flat().length === 1 &&
-      before.every((r) => r.endsWith(`:${pastFrom}`)) &&
+      before.filter((r) => r.startsWith(`${pastTitle}:`)).every((r) => r.endsWith(`:${pastFrom}`)) &&
       past.label === '지금 위치' &&
       past.note.includes('지금 있는 칸') &&
       past.menus === 1 &&
       after.b.todo.join('|') === pastTitle &&
       after.rows.length === before.length &&
-      after.rows.every((r) => r.endsWith(':todo')) &&
-      after.moves.length === before.length &&
-      after.moves.every((m) => m === `${pastFrom}→todo@${DAY}`),
+      // only the card's own Task row moves; the other 품질 Tasks are other cards and stay where they were
+      after.rows.every((r, i) => (r.startsWith(`${pastTitle}:`) ? r === `${pastTitle}:todo` : r === before[i])) &&
+      after.moves.length === 1 &&
+      after.moves[0] === `${pastFrom}→todo@${DAY}`,
   })
   await report.shot(page, { caption: `지난 날짜(${YESTERDAY}): 그날의 카드를 지금 있는 칸에, … → 이동으로 바로 옮김`, marks: [{ target: column('todo'), n: cPast, label: '옮긴 카드' }] })
   // (2026-12-08) replaying that day, … still moves the card — where it is now (the replay keeps showing that time)
@@ -325,7 +326,7 @@ const report = createReport({
   const rAfter = { rows: await rowsOf(), column: await page.locator(`[data-testid="kanban-card"][data-title="${replayed.title}"]`).evaluate((e) => e.closest('[data-column]').dataset.column), time: await page.getByTestId('replay-time').innerText(), moves: await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).kanbanMoves.filter((m) => m.to_status === 'done' && m.reason === 'manual' && m.from_status === 'todo').map((m) => `${m.from_status}→${m.to_status}@${m.moved_at.slice(0, 10)}`), STORE) }
   const cReplay = report.check({
     name: '지난 날짜를 되감는 동안에도 … → 이동 (지금 칸을 옮김, 끌기는 안 됨)',
-    expected: `09:30으로 되감기: 카드 끌기 불가, … 메뉴 맨 위 '· 지금 ToDo', 메뉴에 '→ ToDo' 없음 → Done → 이동 기록 창(누른 카드의 Task, ToDo → Done) → 아니오 → 저장된 품질 줄 모두 done, 이동 기록 todo→done@${DAY}, 되감은 보드는 그대로 09:30의 칸`,
+    expected: `09:30으로 되감기: 카드 끌기 불가, … 메뉴 맨 위 '· 지금 ToDo', 메뉴에 '→ ToDo' 없음 → Done → 이동 기록 창(누른 카드의 Task, ToDo → Done) → 아니오 → 저장된 그 Task 줄 done(카드는 Task마다), 이동 기록 todo→done@${DAY} 하나, 되감은 보드는 그대로 09:30의 칸`,
     actual: `카드 '${replayed.title}' ${replayed.column}, draggable=${replayed.drag}, 메뉴 '${rItems.now}' [${rItems.items.join(', ')}], 창 '${rDialogText.replace(/\s+/g, ' ').slice(0, 80)}' → 줄 [${rAfter.rows}], 이동 [${rAfter.moves}], 보드 ${rAfter.column} (${rAfter.time})`,
     how: 'Replay time 슬라이더, draggable, Card menu의 menu-now · menuitem, 이동 기록 창 글자, 저장된 kanbanCards · kanbanMoves, 되감은 칸',
     pass:
@@ -335,10 +336,9 @@ const report = createReport({
       rItems.items.some((t) => t.trim() === '→ Done') &&
       rDialogText.includes(`${replayed.title}`) &&
       rDialogText.includes('ToDo') &&
-      rAfter.rows.length > 0 &&
-      rAfter.rows.every((r) => r.endsWith(':done')) &&
-      rAfter.moves.length === rAfter.rows.length &&
-      rAfter.moves.every((m) => m === `todo→done@${DAY}`) &&
+      rAfter.rows.includes(`${replayed.title}:done`) &&
+      rAfter.moves.length === 1 &&
+      rAfter.moves[0] === `todo→done@${DAY}` &&
       rAfter.column === replayed.column &&
       rAfter.time.startsWith('09:30'),
   })
@@ -359,7 +359,7 @@ const report = createReport({
   const fAfter = await rowsOf()
   const cFlowMenu = report.check({
     name: 'Kanban Flow 내 블록의 … → 카드 메뉴로 이동',
-    expected: `'${fTask}' 블록 … → 떠 있는 메뉴 1개, 맨 위 '· 지금 Done', 이동 6개('→ Done' 없음) · 상세 보기 · 카드 삭제 → DoneCheck → 이동 기록 창에 '${fTask}' · Done → DoneCheck → 아니오 → 저장된 품질 줄 모두 donecheck`,
+    expected: `'${fTask}' 블록 … → 떠 있는 메뉴 1개, 맨 위 '· 지금 Done', 이동 6개('→ Done' 없음) · 상세 보기 · 카드 삭제 → DoneCheck → 이동 기록 창에 '${fTask}' · Done → DoneCheck → 아니오 → 저장된 그 Task 줄 donecheck(같은 품질의 다른 Task는 그대로, 카드는 Task마다)`,
     actual: `메뉴 ${fItems.floating}개 '${fItems.now}' [${fItems.items.join(', ')}] → 창 '${fDialog.replace(/\s+/g, ' ').slice(0, 60)}' → 줄 [${fAfter}]`,
     how: 'Flow menu for … 버튼, body 아래 Card menu, menu-now, menuitem, 저장된 kanbanCards',
     pass:
@@ -371,8 +371,8 @@ const report = createReport({
       fItems.items.includes('카드 삭제') &&
       fDialog.includes(fTask) &&
       fDialog.includes('Done → DoneCheck') &&
-      fAfter.length > 0 &&
-      fAfter.every((r) => r.endsWith(':donecheck')),
+      fAfter.includes(`${fTask}:donecheck`) &&
+      fAfter.filter((r) => r.endsWith(':donecheck')).length === 1,
   })
   // the menu again, for the picture
   await myBlock.getByRole('button', { name: /^Flow menu for / }).click()
