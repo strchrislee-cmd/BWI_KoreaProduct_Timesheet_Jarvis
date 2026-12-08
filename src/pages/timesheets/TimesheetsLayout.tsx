@@ -188,8 +188,9 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
       {/* title, date and tabs on one line (all controls 36px high) to leave room for the 30-min log */}
       <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-2">
         <h1 className={TITLE_CLASS}>{tr(title)}</h1>
-        <div className="glass glass-sage flex h-9 items-center gap-1 rounded-control px-1 text-sm font-semibold max-md:w-full max-md:justify-between">
-          <button aria-label="Previous day" title="하루 전" className={cx(DATE_BTN, 'w-7')} onClick={() => value?.setDate(addDays(date, -1))}>
+        <div className="glass glass-sage flex h-9 items-center gap-1 rounded-control px-1 text-sm font-semibold max-md:w-full max-md:justify-between max-sm:gap-0.5">
+          {/* phones (2026-12-08): smaller date text, arrows and gaps so the date is whole and the bar still fits at 360px */}
+          <button aria-label="Previous day" title="하루 전" className={cx(DATE_BTN, 'w-7 max-sm:w-6')} onClick={() => value?.setDate(addDays(date, -1))}>
             <ChevronLeft size={16} />
           </button>
           <input
@@ -198,12 +199,12 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
             aria-label="Date"
             value={date}
             onChange={(e) => e.target.value && value?.setDate(e.target.value)}
-            className={cx(DATE_BTN, 'date-field px-1.5 outline-none hover:text-ink')}
+            className={cx(DATE_BTN, 'date-field px-1.5 outline-none hover:text-ink max-sm:text-xs')}
           />
           <span className="text-xs font-medium text-muted max-sm:hidden" data-testid="date-weekday">
             {shortLabel(date).slice(0, 3)}
           </span>
-          <button aria-label="Next day" title="하루 뒤" className={cx(DATE_BTN, 'w-7')} onClick={() => value?.setDate(addDays(date, 1))}>
+          <button aria-label="Next day" title="하루 뒤" className={cx(DATE_BTN, 'w-7 max-sm:w-6')} onClick={() => value?.setDate(addDays(date, 1))}>
             <ChevronRight size={16} />
           </button>
           {/* phones: tapping the date opens the phone's own picker, so the bar fits without this button */}
@@ -211,13 +212,13 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
             <CalendarDays size={15} />
           </button>
           <span aria-hidden className="mx-0.5 h-5 w-px bg-black/10" />
-          <button aria-label="Previous week" title="한 주 전" className={cx(DATE_BTN, 'w-7')} onClick={() => value?.setDate(addDays(date, -7))}>
+          <button aria-label="Previous week" title="한 주 전" className={cx(DATE_BTN, 'w-7 max-sm:w-6')} onClick={() => value?.setDate(addDays(date, -7))}>
             <ChevronLeft size={16} />
           </button>
           <span className="min-w-8 text-center tabular-nums" data-testid="date-week">
             W{week}
           </span>
-          <button aria-label="Next week" title="한 주 뒤" className={cx(DATE_BTN, 'w-7')} onClick={() => value?.setDate(addDays(date, 7))}>
+          <button aria-label="Next week" title="한 주 뒤" className={cx(DATE_BTN, 'w-7 max-sm:w-6')} onClick={() => value?.setDate(addDays(date, 7))}>
             <ChevronRight size={16} />
           </button>
           <button

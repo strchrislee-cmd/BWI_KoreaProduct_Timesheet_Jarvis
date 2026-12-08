@@ -17,7 +17,7 @@ const report = createReport({
     '‹ › 날짜는 하루씩, ‹ › W는 한 주(7일)씩 옮기고 주 번호가 따라 바뀜. 주소(?date=)도 같이 바뀜.',
     '달력 버튼은 날짜 칸의 달력(브라우저 날짜 고르기)을 엶. 날짜 칸 안의 기본 달력 아이콘은 숨김(버튼이 따로 있으니).',
     'Today는 오늘로 가고, 오늘이면 흐리게 꺼짐.',
-    '휴대폰(390px): 한 줄에 들어가고 가로로 넘치지 않음(요일 · 달력 버튼은 숨김, 날짜를 누르면 휴대폰 달력이 열림).',
+    '휴대폰(360 · 390px, 글꼴 3개 모두): 한 줄에 들어가고 가로로 넘치지 않음, 날짜도 잘리지 않음(요일 · 달력 버튼은 숨김, 날짜를 누르면 휴대폰 달력이 열림).',
     '(추가 요청 2026-12-08 "날짜 표현한 부분을 해당 칸에 가운데정렬 해주세요. Today 처럼요") 날짜 글자는 칸 가운데, 에이투지체 · Paperlogy · Freesentation 어느 글꼴에서도 잘리지 않음.',
   ],
 })
@@ -26,7 +26,7 @@ const report = createReport({
   const browser = await chromium.launch()
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   const page = await ctx.newPage()
-  report.env(`Chromium ${browser.version()}`, `1440×900 (휴대폰 390×844), 시계 ${TODAY} 10:00 고정, 데모 모드`)
+  report.env(`Chromium ${browser.version()}`, `1440×900 (휴대폰 360 · 390×844), 시계 ${TODAY} 10:00 고정, 데모 모드`)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.clock.setFixedTime(new Date(`${TODAY}T10:00:00`))
@@ -169,22 +169,35 @@ const report = createReport({
   report.check({ name: 'Daily Log · Daily Kanban · Gantt에도 같은 날짜 칸', expected: '세 화면 모두 달력 · 다음 주 버튼 1개씩', actual: other.join(' · '), how: '각 화면에서 버튼 수', pass: other.every((o) => o.endsWith(':1/1')) })
 
   // ── 5: phones ───────────────────────────────────────────────────────────────
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(BASE + `/work/weekly?date=${TODAY}`)
-  await field().waitFor()
-  await page.waitForTimeout(300)
-  const phone = await bar().evaluate((el) => {
-    const r = el.getBoundingClientRect()
-    const shown = [...el.children].filter((k) => k.getBoundingClientRect().width > 0)
-    return { left: Math.round(r.left), right: Math.round(r.right), last: Math.round(Math.max(...shown.map((k) => k.getBoundingClientRect().right))), tops: new Set(shown.map((k) => Math.round(k.getBoundingClientRect().top + k.getBoundingClientRect().height / 2))).size, page: document.documentElement.scrollWidth, vw: innerWidth }
-  })
+  // 360px too (2026-12-08): the date box now fits its font, so check the narrowest common phone in every font
+  const phones = []
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto(BASE + `/work/weekly?date=${TODAY}`)
+    await field().waitFor()
+    for (const font of ['a2z', 'paperlogy', 'freesentation']) {
+      const phone = await bar().evaluate(async (el, font) => {
+        const was = document.documentElement.dataset.font
+        document.documentElement.dataset.font = font
+        await document.fonts.ready
+        await new Promise((r) => setTimeout(r, 200))
+        const r = el.getBoundingClientRect()
+        const shown = [...el.children].filter((k) => k.getBoundingClientRect().width > 0)
+        const out = { left: Math.round(r.left), right: Math.round(r.right), last: Math.round(Math.max(...shown.map((k) => k.getBoundingClientRect().right))), tops: new Set(shown.map((k) => Math.round(k.getBoundingClientRect().top + k.getBoundingClientRect().height / 2))).size, page: document.documentElement.scrollWidth, vw: innerWidth, clipped: el.querySelector('input').scrollWidth > el.querySelector('input').clientWidth }
+        document.documentElement.dataset.font = was
+        return out
+      }, font)
+      phones.push({ width, font, ...phone })
+    }
+  }
   const hidden = { cal: await page.getByRole('button', { name: 'Open calendar' }).isVisible(), day: await page.getByTestId('date-weekday').isVisible() }
   const cPhone = report.check({
-    name: '휴대폰(390px): 한 줄, 넘치지 않음',
-    expected: '버튼이 모두 한 줄 · 칸 안에서 끝남 · 페이지 가로 넘침 없음 · 요일과 달력 버튼은 숨김',
-    actual: `칸 ${phone.left}–${phone.right}, 마지막 버튼 끝 ${phone.last}, 줄 ${phone.tops}개, 페이지 폭 ${phone.page}/${phone.vw}, 달력 보임=${hidden.cal} · 요일 보임=${hidden.day}`,
-    how: '날짜 칸 자식들의 위치 · scrollWidth',
-    pass: phone.last <= phone.right && phone.tops === 1 && phone.page <= phone.vw && !hidden.cal && !hidden.day,
+    name: '휴대폰(360 · 390px, 글꼴 3개): 한 줄, 넘치지 않음',
+    expected: '버튼이 모두 한 줄 · 칸 안에서 끝남 · 칸이 화면 안 · 날짜 안 잘림 · 390px에서 페이지 가로 넘침 없음 · 요일과 달력 버튼은 숨김',
+    actual: phones.map((p) => `${p.width}px ${p.font}: 칸 ${p.left}–${p.right}, 끝 ${p.last}, 줄 ${p.tops}, 페이지 ${p.page}/${p.vw}${p.clipped ? ', 잘림' : ''}`).join(' · ') + ` · 달력 보임=${hidden.cal} · 요일 보임=${hidden.day}`,
+    how: '날짜 칸 자식들의 위치 · scrollWidth (글꼴은 data-font로 바꿔 잼)',
+    // the whole page only at 390: at 360 the Weekly Result Export row is wider than the screen (not the date bar)
+    pass: phones.every((p) => p.last <= p.right && p.right <= p.vw && p.tops === 1 && (p.width !== 390 || p.page <= p.vw) && !p.clipped) && !hidden.cal && !hidden.day,
   })
   await report.shot(page, { caption: '휴대폰: ‹ 날짜 › · ‹ W50 › · Today 한 줄', marks: [{ target: bar(), n: cPhone, label: '휴대폰' }] })
 
