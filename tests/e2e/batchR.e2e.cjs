@@ -1,5 +1,5 @@
 // 2026-11-26 (11): Daily Kanban next to the Daily Log. One card per task; the task logged in the latest
-// half hour that has started today is Doing, the one before it Hold; cards move by drag and drop or …;
+// half hour that has started today is Doing, the one before it Paused; cards move by drag and drop or …;
 // every move is kept. REPORT=1 writes docs/test-reports/<date>-kanban/ (see report.cjs).
 const { chromium } = require('playwright')
 const { createReport } = require('./report.cjs')
@@ -14,10 +14,10 @@ const report = createReport({
   criteria: [
     'Timesheets에 Daily Log 다음 탭으로 Daily Kanban, 칸 7개(2026-12-07 Repeat 추가).',
     '업무(Project · Type · Task) 하나가 카드 하나. Daily Log에 처음 나온 업무는 카드가 생긴다.',
-    '오늘 이미 시작된 가장 늦은 칸에 기록한 업무가 Doing, 그 전에 Doing이던 카드는 Hold.',
+    '오늘 이미 시작된 가장 늦은 칸에 기록한 업무가 Doing, 그 전에 Doing이던 카드는 Paused.',
     'Backlog에 카드를 직접 추가하고, 카드를 끌어서 다른 칸으로 옮기거나 … 메뉴로 옮긴다. Done은 완료 날짜 표시.',
     '끝난(Done) 업무를 다시 기록하면 Doing으로 돌아온다.',
-    '모든 칸 이동이 기록된다(나중에 Hold ↔ Doing 반복 분석용).',
+    '모든 칸 이동이 기록된다(나중에 Paused ↔ Doing 반복 분석용).',
     '새로 고쳐도 그대로, 휴대폰에서는 칸이 옆으로 넘어간다.',
   ],
 })
@@ -75,9 +75,9 @@ const report = createReport({
   // since 11-28: Doing is the tall column on the left, the other five are rows to its right
   const c1 = report.check({ name: 'Daily Log 다음 탭에 Daily Kanban, 칸 7개', expected: 'Daily Log → Daily Kanban 순서, doing(왼쪽 세로 칸)·backlog·todo·wait·donecheck·done·repeat(오른쪽 가로 줄)', actual: `${tabOk ? '순서 맞음' : '순서 다름'}, ${cols.join('·')}`, how: '탭 순서 && data-column 7개', pass: tabOk && cols.join('|') === 'doing|backlog|todo|wait|donecheck|done|repeat' })
   const c2 = report.check({
-    name: '기록한 업무마다 카드, 지금(09:30 칸)의 업무가 Doing, 앞의 업무는 Hold',
-    expected: "Doing '도면 검토', Hold '주간 회의'",
-    actual: `Doing '${b1.doing.join(', ')}', Hold '${b1.wait.join(', ')}'`,
+    name: '기록한 업무마다 카드, 지금(09:30 칸)의 업무가 Doing, 앞의 업무는 Paused',
+    expected: "Doing '도면 검토', Paused '주간 회의'",
+    actual: `Doing '${b1.doing.join(', ')}', Paused '${b1.wait.join(', ')}'`,
     how: "doing === ['도면 검토'] && wait === ['주간 회의']",
     pass: b1.doing.join('|') === '도면 검토' && b1.wait.join('|') === '주간 회의',
   })
@@ -89,7 +89,7 @@ const report = createReport({
   await paste(20, '품질\t지원-8D\t8D 보고')
   await toKanban()
   const b2 = await board()
-  const c3 = report.check({ name: '다음 칸(10:00)을 기록하면 그 업무가 Doing, 도면 검토는 Hold로', expected: "Doing '8D 보고', Hold '주간 회의, 도면 검토'", actual: `Doing '${b2.doing.join(', ')}', Hold '${b2.wait.join(', ')}'`, how: "doing === ['8D 보고'] && wait === ['주간 회의','도면 검토']", pass: b2.doing.join('|') === '8D 보고' && b2.wait.join('|') === '주간 회의|도면 검토' })
+  const c3 = report.check({ name: '다음 칸(10:00)을 기록하면 그 업무가 Doing, 도면 검토는 Paused로', expected: "Doing '8D 보고', Paused '주간 회의, 도면 검토'", actual: `Doing '${b2.doing.join(', ')}', Paused '${b2.wait.join(', ')}'`, how: "doing === ['8D 보고'] && wait === ['주간 회의','도면 검토']", pass: b2.doing.join('|') === '8D 보고' && b2.wait.join('|') === '주간 회의|도면 검토' })
 
   // a card of your own in Backlog, then drag it to ToDo
   await column('backlog').getByRole('button', { name: '카드 추가' }).click()
@@ -140,7 +140,7 @@ const report = createReport({
   await paste(21, '설계\t개발-신규\t도면 검토')
   await toKanban()
   const b5 = await board()
-  const c6 = report.check({ name: '끝난 업무를 다시 기록하면 Doing으로 돌아옴', expected: "10:30 칸에 '도면 검토' → Doing, '8D 보고' → Hold", actual: `Doing '${b5.doing.join(', ')}', Hold '${b5.wait.join(', ')}', Done '${b5.done.join(', ')}'`, how: "doing === ['도면 검토'] && wait 에 '8D 보고' && done 비어 있음", pass: b5.doing.join('|') === '도면 검토' && b5.wait.includes('8D 보고') && b5.done.length === 0 })
+  const c6 = report.check({ name: '끝난 업무를 다시 기록하면 Doing으로 돌아옴', expected: "10:30 칸에 '도면 검토' → Doing, '8D 보고' → Paused", actual: `Doing '${b5.doing.join(', ')}', Paused '${b5.wait.join(', ')}', Done '${b5.done.join(', ')}'`, how: "doing === ['도면 검토'] && wait 에 '8D 보고' && done 비어 있음", pass: b5.doing.join('|') === '도면 검토' && b5.wait.includes('8D 보고') && b5.done.length === 0 })
 
   // every move is kept (demo data lives in this browser)
   const journey = await page.evaluate(() => {

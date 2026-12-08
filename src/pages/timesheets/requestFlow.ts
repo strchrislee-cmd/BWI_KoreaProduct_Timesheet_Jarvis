@@ -1,5 +1,5 @@
 // The person's answer to a 긴급 업무 요청, shared by the requests page and the app-wide popup:
-// 지금 시작 → what was Doing goes on Hold ("interrupted"; a Repeat card back to Repeat) and the requested task becomes Doing;
+// 지금 시작 → what was Doing goes to Paused ("interrupted"; a Repeat card back to Repeat) and the requested task becomes Doing;
 // 일정 잡기 → the task goes to ToDo; 연기 → only the answer. The other person is told in Teams.
 import type { DataStore } from '../../data/store'
 import { nextSortOrder, offDoing, taskKey } from '../../domain/kanban'

@@ -48,7 +48,7 @@ const report = createReport({
     await page.goto(BASE + `/work/kanban?date=${DAY}`)
     await page.getByTestId('kanban-board').waitFor()
     await page.waitForTimeout(600)
-    // 1일 with the day's earlier cards too (the 개발-신규 card waits in Hold)
+    // 1일 with the day's earlier cards too (the 개발-신규 card waits in Paused)
     const earlier = page.getByRole('switch', { name: 'Show earlier cards' })
     if ((await earlier.getAttribute('aria-checked')) !== 'true') await earlier.click()
     await page.waitForTimeout(300)

@@ -15,7 +15,7 @@ const report = createReport({
   request:
     '(2차) Doing 하나만 세로로 길게, 나머지는 가로로. 가로 칸은 아주 간략한 카드, 누르면 그 업무의 가장 최근 Content, Content가 히스토리처럼 쌓이게. 모든 카드 기록 보기와 날짜별 Kanban 보기. Project·Type이 같으면 한 카드, 제목은 최근 Task, 팀원은 지금 Doing과 시작·마지막 기록. (3차) 왼쪽 Doing 영역 · 오른쪽 칸반리스트 영역으로 부르기. 칸반리스트 카드는 Project · Type 두 줄(카드 색은 Project 색, 아랫줄은 Type 색), 누르면 Task 목록. 끌어서 옮기기(놓일 칸에 흐린 미리보기)와 … → 이동, 옮길 때 "이동 기록을 남기시겠습니까?"(예: 이유 / 아니오: 시간과 전 → 후만). 기록에 Task · Content 둘 다. Wait → Hold. 지난 카드도 보기를 기간 버튼 쪽 켜고 끄는 버튼으로, 1일 · 1주 · 1달 · 달력선택(시작일을 누르면 1달 · 2달 · 3달) · 전체. 용어를 정리한 사용 설명서(도움말). (4차) 칸반리스트 카드도 Doing처럼 가장 최근 Task + Project(색) · Type(색), 카드 배경을 Project 색으로 하지 않기 → 이어서 세 줄(Task / Project / Type), 흰 배경, 색은 Project와 Type에만. Kanban Flow도 Project 색. 도움말 닫기 버튼. 도움말 옆 회색 설명 삭제. … 이 마우스를 올리지 않아도 보이게. 카드 기록 → 카드 상세(이동도 됨).',
   criteria: [
-    '보드: 왼쪽 Doing 영역(세로 칸), 오른쪽 칸반리스트 영역(Backlog · ToDo · Hold · DoneCheck · Done 가로 줄). 모든 카드가 흰 카드에 세 줄: 가장 최근 Task / Project 칩(Project 색) / Type 칩(Type 색) + n일째. … 는 늘 보임. 머리글에는 도움말 링크만.',
+    '보드: 왼쪽 Doing 영역(세로 칸), 오른쪽 칸반리스트 영역(Backlog · ToDo · Paused · DoneCheck · Done 가로 줄). 모든 카드가 흰 카드에 세 줄: 가장 최근 Task / Project 칩(Project 색) / Type 칩(Type 색) + n일째. … 는 늘 보임. 머리글에는 도움말 링크만.',
     '카드 하나 = Project · Type 하나. … → 이동 메뉴, 카드를 누르면 카드 상세: 가장 최근 Task · Content와 날짜·시간별 Task · Content 기록, 투입 시간, 이동 기록, 옮기기. Kanban Flow 블록은 그 업무의 Project 색.',
     '기간 영역: 1일 · 1주 · 1달 · 달력선택 · 전체, 지난 카드도 보기는 1일에서만. 달력선택은 시작일을 누르면 1달 · 2달 · 3달. 기간 보기는 n일째, 7일 넘게 DoneCheck · Done으로 가지 않으면 주황.',
     '끄는 동안 놓일 칸에 흐린 미리보기, 놓으면 "이동 기록을 남기시겠습니까?" → 이유가 이동 기록에 남고 그 Project · Type의 업무 줄이 모두 옮겨짐.',
@@ -83,8 +83,8 @@ const report = createReport({
   const doingFace = { project: await column('doing').getByTestId('card-project').first().innerText() }
   const c1 = report.check({
     name: '왼쪽 Doing 영역, 오른쪽 칸반리스트 영역: 카드는 세 줄(가장 최근 Task / Project / Type), 흰 배경에 색은 칩만, … 늘 보임',
-    expected: "Doing 영역이 왼쪽이고 더 김, Backlog → ToDo → Hold → Done 위에서 아래로, 칸반리스트 카드: 흰 배경에 세 줄 — '3D 모델링' / Project 칩 '⚠ 설계'(Project 색) / 'Type 없음'(Type 없는 업무, 흐린 글씨) + 오른쪽 '11일째'(처음 만든 11/17부터, 1일 보기에도, 7일 넘어 주황), 마우스를 올리지 않아도 … 불투명도 0.5 · Doing 카드도 Project 칩 · 머리글은 제목과 '도움말'만 · Doing [8D 보고], Hold [3D 모델링] · 칸 이름 Hold",
-    actual: `Doing x ${Math.round(geo.doing.x)} 높이 ${Math.round(geo.doing.height)} / 줄 x ${Math.round(geo.backlog.x)}, y ${[geo.backlog, geo.todo, geo.wait, geo.done].map((b) => Math.round(b.y)).join(' < ')}, 카드 높이 ${Math.round(chipBox.height)}px, 배경 ${face.bg}, 제목 '${face.title}', Project '${face.project}' ${face.projectBg}, Type 칩 ${face.types}개, 줄 [${face.lines.map(([y, t]) => `${y}:${t}`).join(' / ')}], … ${face.more} · Doing Project '${doingFace.project}' · 머리글 '${face.header}' · Doing [${today.doing}], Hold [${today.wait}] · 칸 이름 '${face.hold}'`,
+    expected: "Doing 영역이 왼쪽이고 더 김, Backlog → ToDo → Paused → Done 위에서 아래로, 칸반리스트 카드: 흰 배경에 세 줄 — '3D 모델링' / Project 칩 '⚠ 설계'(Project 색) / 'Type 없음'(Type 없는 업무, 흐린 글씨) + 오른쪽 '11일째'(처음 만든 11/17부터, 1일 보기에도, 7일 넘어 주황), 마우스를 올리지 않아도 … 불투명도 0.5 · Doing 카드도 Project 칩 · 머리글은 제목과 '도움말'만 · Doing [8D 보고], Paused [3D 모델링] · 칸 이름 Paused",
+    actual: `Doing x ${Math.round(geo.doing.x)} 높이 ${Math.round(geo.doing.height)} / 줄 x ${Math.round(geo.backlog.x)}, y ${[geo.backlog, geo.todo, geo.wait, geo.done].map((b) => Math.round(b.y)).join(' < ')}, 카드 높이 ${Math.round(chipBox.height)}px, 배경 ${face.bg}, 제목 '${face.title}', Project '${face.project}' ${face.projectBg}, Type 칩 ${face.types}개, 줄 [${face.lines.map(([y, t]) => `${y}:${t}`).join(' / ')}], … ${face.more} · Doing Project '${doingFace.project}' · 머리글 '${face.header}' · Doing [${today.doing}], Paused [${today.wait}] · 칸 이름 '${face.hold}'`,
     how: 'data-column 상자 위치, card-title / card-project / card-type, 카드 background-color, Options 버튼 opacity(마우스 없이), 머리글 글자, 칸 제목',
     pass:
       geo.doing.x < geo.backlog.x &&
@@ -108,12 +108,12 @@ const report = createReport({
       face.more === '0.5' &&
       doingFace.project === '⚠ 품질' &&
       face.header === 'Daily Kanban 도움말' &&
-      face.hold === 'Hold' &&
+      face.hold === 'Paused' &&
       today.doing.join('|') === '8D 보고' &&
       today.wait.join('|') === '3D 모델링',
   })
   await page.mouse.move(700, 880)
-  await report.shot(page, { caption: '왼쪽 Doing 영역, 오른쪽 칸반리스트 영역: 카드는 세 줄 — 가장 최근 Task / Project(색) / Type(색), … 늘 보임', marks: [{ target: column('doing'), n: c1, label: 'Doing 영역' }, { target: column('wait'), n: c1, label: '칸반리스트 영역 (Hold)' }] })
+  await report.shot(page, { caption: '왼쪽 Doing 영역, 오른쪽 칸반리스트 영역: 카드는 세 줄 — 가장 최근 Task / Project(색) / Type(색), … 늘 보임', marks: [{ target: column('doing'), n: c1, label: 'Doing 영역' }, { target: column('wait'), n: c1, label: '칸반리스트 영역 (Paused)' }] })
 
   // ── Kanban Flow: each block in its Project's colour ──
   const flowBlocks = await page.getByTestId('flow-block').evaluateAll((els) => els.map((e) => ({ task: e.dataset.task, color: e.dataset.color })))
@@ -205,8 +205,8 @@ const report = createReport({
   await period('1일')
   report.check({
     name: '기간 영역: 1일 · 1주 · 1달 · 달력선택 · 전체, n일째와 오래 머문 카드 주황',
-    expected: "1주: Doing [8D 보고:1일째], Hold [3D 모델링:11일째!(처음 만든 11/17부터, 주황)], 되감기 없음 / 1달: Hold [3D 모델링:11일째!(주황)] / 전체: Hold [3D 모델링:11일째!(처음 만든 11/17부터), 견적 요청:44일째!] / 달력선택 → 시작일 누르고 2달: 2026-09-27 ~ 2026-11-27, Hold에 견적 요청:44일째! 포함, 지난 카드도 보기는 꺼짐(1일에서만)",
-    actual: `1주: Doing [${week.doing}], Hold [${week.wait}], 되감기 ${week.slider}개 / 1달: Doing [${month.doing}], Hold [${month.wait}] / 전체: Hold [${all.wait}] / 달력선택 ${custom.from} ~ ${custom.to}, Hold [${custom.wait}], 지난 카드도 보기 비활성 ${earlierOff}`,
+    expected: "1주: Doing [8D 보고:1일째], Paused [3D 모델링:11일째!(처음 만든 11/17부터, 주황)], 되감기 없음 / 1달: Paused [3D 모델링:11일째!(주황)] / 전체: Paused [3D 모델링:11일째!(처음 만든 11/17부터), 견적 요청:44일째!] / 달력선택 → 시작일 누르고 2달: 2026-09-27 ~ 2026-11-27, Paused에 견적 요청:44일째! 포함, 지난 카드도 보기는 꺼짐(1일에서만)",
+    actual: `1주: Doing [${week.doing}], Paused [${week.wait}], 되감기 ${week.slider}개 / 1달: Doing [${month.doing}], Paused [${month.wait}] / 전체: Paused [${all.wait}] / 달력선택 ${custom.from} ~ ${custom.to}, Paused [${custom.wait}], 지난 카드도 보기 비활성 ${earlierOff}`,
     how: "Board period 버튼, 카드 제목:age(data-testid=age) + data-stale(!), Replay time 수, Period start/end, Quick start 2달",
     pass:
       custom.from === '2026-09-27' &&
@@ -290,17 +290,17 @@ const report = createReport({
   await page.getByRole('dialog', { name: '카드 상세' }).getByRole('button', { name: 'Close' }).click()
   report.check({
     name: '끌어 옮기기: 흐린 미리보기 → 놓으면 이동 이유를 묻고, 이유가 이동 기록에 남음',
-    expected: "Done 칸에 미리보기 1개 → 'Hold → Done' 묻는 창 → 이유 '고객 확인 완료' → Done [3D 모델링], 줄 [3D 모델링:done], 이동 기록 1건에 이유, 상세 창 맨 위 'Hold → Done 이유: 고객 확인 완료'",
+    expected: "Done 칸에 미리보기 1개 → 'Paused → Done' 묻는 창 → 이유 '고객 확인 완료' → Done [3D 모델링], 줄 [3D 모델링:done], 이동 기록 1건에 이유, 상세 창 맨 위 'Paused → Done 이유: 고객 확인 완료'",
     actual: `미리보기 ${ghost}개 · 창 '${askText.slice(0, 60)}…' · Done [${moved.done}], 줄 [${moved.rows}], 이동 [${moved.notes}] · 상세 창 '${journey[0]}'`,
     how: 'mouse down/move/up 으로 끌기, drop-preview, 이동 이유 창, kanbanCards status, kanbanMoves note, move-entry',
     pass:
       ghost === 1 &&
-      askText.includes('Hold → Done') &&
+      askText.includes('Paused → Done') &&
       moved.done.join('|') === '3D 모델링' &&
       moved.rows.join('|') === '3D 모델링:done' &&
       moved.notes.length === 1 &&
       moved.notes.every((n) => n === 'wait→done:고객 확인 완료') &&
-      journey[0].includes('Hold → Done') &&
+      journey[0].includes('Paused → Done') &&
       journey[0].includes('이유: 고객 확인 완료'),
   })
 
@@ -349,10 +349,10 @@ const report = createReport({
   help.closeY = Math.round(closeBox.y)
   const c7 = report.check({
     name: '도움말(사용 설명서): 보드의 도움말 링크 → Daily Kanban 부분, 용어집, 닫기로 보던 화면으로',
-    expected: "/help#daily-kanban 으로 열리고 그 제목이 화면 위쪽, 용어집에 'Doing 영역', '칸반리스트 영역', '기간 영역', 'Hold', '카드 상세', Dock에도 도움말, 스크롤된 상태에서도 닫기가 화면 위쪽 → 누르면 /work/kanban",
-    actual: `${help.url}, 제목 '${help.section}' y ${help.atTop}px, 용어집 ${['Doing 영역', '칸반리스트 영역', '기간 영역', 'Hold', '카드 상세'].filter((t) => help.glossary.includes(t)).join(' · ')}, 도움말 링크 ${help.dock}개, 닫기 y ${help.closeY}px → ${help.closed}`,
+    expected: "/help#daily-kanban 으로 열리고 그 제목이 화면 위쪽, 용어집에 'Doing 영역', '칸반리스트 영역', '기간 영역', 'Paused', '카드 상세', Dock에도 도움말, 스크롤된 상태에서도 닫기가 화면 위쪽 → 누르면 /work/kanban",
+    actual: `${help.url}, 제목 '${help.section}' y ${help.atTop}px, 용어집 ${['Doing 영역', '칸반리스트 영역', '기간 영역', 'Paused', '카드 상세'].filter((t) => help.glossary.includes(t)).join(' · ')}, 도움말 링크 ${help.dock}개, 닫기 y ${help.closeY}px → ${help.closed}`,
     how: 'Daily Kanban 머리글의 도움말 링크, #daily-kanban 위치, #glossary 표 글자, Close help 버튼 위치와 누른 뒤 주소',
-    pass: help.url === '/help#daily-kanban' && help.section === 'Daily Kanban' && help.atTop < 300 && ['Doing 영역', '칸반리스트 영역', '기간 영역', 'Hold', '카드 상세'].every((t) => help.glossary.includes(t)) && help.dock >= 1 && help.closeY >= 0 && help.closeY < 120 && help.closed === '/work/kanban',
+    pass: help.url === '/help#daily-kanban' && help.section === 'Daily Kanban' && help.atTop < 300 && ['Doing 영역', '칸반리스트 영역', '기간 영역', 'Paused', '카드 상세'].every((t) => help.glossary.includes(t)) && help.dock >= 1 && help.closeY >= 0 && help.closeY < 120 && help.closed === '/work/kanban',
   })
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건${errors.length ? ': ' + errors.join(' | ') : ''}`, how: 'pageerror 수 === 0', pass: errors.length === 0 })

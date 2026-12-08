@@ -40,9 +40,10 @@ export const cardStart = (g: KanbanGroup, rows: KanbanCard[]): string => {
   return g.memberIds.map((id) => byId.get(id)?.created_at ?? g.created_at).sort()[0].slice(0, 10)
 }
 
-export type WorkPeriod = 'week' | 'month' | 'all'
+/** 업무 기록 tabs: open cards in this week / this month / all time, or 완료 (2026-12-08: done cards, all time) */
+export type WorkPeriod = 'week' | 'month' | 'all' | 'done'
 
-/** first day of a period ending today (this week from Monday, this month from the 1st, all: none) */
+/** first day of a period ending today (this week from Monday, this month from the 1st, all and 완료: none) */
 export function periodStart(period: WorkPeriod, today: string): string {
   return period === 'week' ? mondayOf(today) : period === 'month' ? `${today.slice(0, 7)}-01` : '0000-01-01'
 }
@@ -51,6 +52,7 @@ export function periodStart(period: WorkPeriod, today: string): string {
  * Home 업무 기록 (2026-11-29): my cards (one per Project · Type · Task, as on the board) that were open at some
  * point in the period, the ones that took the most days first (n일째: from the first record to Done, or
  * to today when not done yet), with the hours logged on them in the period. Repeat cards (0039) are not listed.
+ * Done cards (Done · DoneCheck) are only under 완료 (2026-12-08), the latest done first; the other tabs list the open ones.
  */
 export function workRecords(
   rows: KanbanCard[],
@@ -70,8 +72,8 @@ export function workRecords(
       const hours = slots.filter((s) => s.kind === 'work' && s.user_id === g.user_id && s.work_date >= from && s.work_date <= today && cardKey(s) === cardKey(g)).length * SLOT_HOURS
       return { card: g, start, end, done, hours, days: dayCount(start, end) }
     })
-    .filter((x) => x.start <= today && x.end >= from)
-    .sort((a, b) => b.days - a.days || b.hours - a.hours || a.card.description.localeCompare(b.card.description))
+    .filter((x) => x.start <= today && x.end >= from && x.done === (period === 'done'))
+    .sort((a, b) => (period === 'done' ? b.end.localeCompare(a.end) : 0) || b.days - a.days || b.hours - a.hours || a.card.description.localeCompare(b.card.description))
     .map(({ card, days, hours, done }) => ({ card, days, hours, done }))
 }
 

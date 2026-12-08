@@ -1,11 +1,11 @@
 // Daily Kanban: a personal board. The database keeps one card row per task (Project · Type · Task) and
 // the Daily Log moves them: the task logged in the latest half hour that has started today is Doing, the
-// card that was Doing before it goes to Hold (stored as 'wait'), and tasks seen in the log for the first time get a card.
+// card that was Doing before it goes to Paused (stored as 'wait'), and tasks seen in the log for the first time get a card.
 // The board shows one card per task (collapseCards; 2026-12-08 — before, one per Project · Type): rows are one
 // card only when Project, Type and Task are all the same (or a card merge shows them as one), and the task's
 // contents over time are its history (cardHistory). Pure helpers, tested in tests/kanban.test.ts.
 // Repeat (0039, 2026-12-07): work that comes back every time (a weekly meeting). Logged, it is Doing like any
-// task; when another task becomes Doing it goes back to Repeat instead of Hold. It counts no days (n일째).
+// task; when another task becomes Doing it goes back to Repeat instead of Paused. It counts no days (n일째).
 import { isNonworkText } from './labels'
 import { addDays, todayLocal } from './time'
 import type { TimeSlot } from './types'
@@ -15,8 +15,8 @@ export type KanbanStatus = (typeof KANBAN_STATUSES)[number]
 export const KANBAN_LABEL: Record<KanbanStatus, string> = {
   backlog: 'Backlog',
   todo: 'ToDo',
-  // shown as Hold since 2026-11-28 (the stored value stays 'wait')
-  wait: 'Hold',
+  // shown as Paused since 2026-12-08 (Hold 2026-11-28~; the stored value stays 'wait')
+  wait: 'Paused',
   doing: 'Doing',
   donecheck: 'DoneCheck',
   done: 'Done',
@@ -48,7 +48,7 @@ export interface KanbanCard {
 
 /** a Repeat card: in the Repeat column, or Doing for now and going back there */
 export const isRepeat = (c: Pick<KanbanCard, 'status' | 'repeat'>) => c.status === 'repeat' || !!c.repeat
-/** where a Doing card goes when something else becomes Doing: a Repeat card back to Repeat, the others to Hold */
+/** where a Doing card goes when something else becomes Doing: a Repeat card back to Repeat, the others to Paused */
 export const offDoing = (c: Pick<KanbanCard, 'status' | 'repeat'>): KanbanStatus => (isRepeat(c) ? 'repeat' : 'wait')
 /** a Repeat card that is Doing for now: it shows "Repeat" where other cards show n일째 (in the Repeat column it shows nothing there) */
 export const showsRepeatMark = (c: Pick<KanbanCard, 'status' | 'repeat'>) => isRepeat(c) && c.status !== 'repeat'
@@ -235,7 +235,7 @@ export function replayDay(
   const start = dayStart.getTime()
   const end = start + 48 * HALF_HOUR
   const sorted = [...moves].sort((a, b) => a.moved_at.localeCompare(b.moved_at))
-  // rep: a Repeat card then (back to Repeat, not Hold, when something else is logged)
+  // rep: a Repeat card then (back to Repeat, not Paused, when something else is logged)
   const state = new Map<string, { card: KanbanCard; status: KanbanStatus | null; rep: boolean }>()
   for (const c of cards) {
     const first = sorted.find((m) => m.card_id === c.id && Date.parse(m.moved_at) >= start)

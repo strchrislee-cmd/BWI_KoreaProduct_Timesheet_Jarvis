@@ -18,7 +18,7 @@ const report = createReport({
   criteria: [
     'Dock과 제목은 Work log, 팀 묶음에 Group Timesheet 탭이 없고 예전 주소는 Org Chart로(코드는 남김).',
     'Home 기본 위젯 4개(오늘 내 업무 · 팀 진행 업무 · 업무 기록 · 휴가). 배치 편집: 모서리를 끌면 칸 단위로 크기, 손잡이를 끌면 순서, × 로 빼고 + 로 넣기, 저장하면 새로 고쳐도 유지, 취소하면 그대로.',
-    '업무 기록: 이번 주 · 이번 달 · 전체 중 고른 기간에 진행한 카드, 걸린 날수가 많은 순(7일 아래도), 끝난 카드는 "n일 걸림", 그 기간의 시간.',
+    '업무 기록: 이번 주 · 이번 달 · 전체 중 고른 기간에 진행한 카드, 걸린 날수가 많은 순(7일 아래도), 그 기간의 시간. 끝난 카드는 완료 탭에만 "n일 걸림"으로(2026-12-08).',
     '휴가 위젯: 나와 Team → Leave에서 체크한 팀원의 앞으로 2주 휴가만.',
     'Team → Leave: 팀원 체크박스(모두 공개), 체크한 사람의 휴가가 이름 · 색과 함께 달력에.',
     'Mapping: 관리자가 Non-Work를 추가 · 삭제, 항목마다 내 색, Daily Log에서 그 이름은 Non-Work로 저장되고 칩은 그 색. Type 목록의 색은 각자 내 색(팀 기본 색은 그대로).',
@@ -229,14 +229,19 @@ const report = createReport({
   await page.mouse.move(700, 10)
   await report.shot(page, { caption: 'Home: 기본 위젯 — 오늘 내 업무 · 팀 진행 업무 · 업무 기록(이번 주) · 휴가 · 퀵링크', marks: [{ target: page.locator('[data-widget="worklog"]'), n: c6, label: '업무 기록' }, { target: page.locator('[data-widget="leave"]'), n: c6, label: '휴가' }] })
   await page.getByRole('group', { name: 'Work period' }).getByRole('button', { name: '이번 달' }).click()
-  await page.waitForFunction(() => document.querySelectorAll('[data-testid="work-record"]').length === 3)
+  await page.waitForFunction(() => document.querySelector('[aria-label="Work period"] [aria-pressed="true"]')?.textContent === '이번 달')
+  await page.getByTestId('work-record').first().waitFor()
   const month = await records()
+  // 2026-12-08: done cards only under 완료
+  await page.getByRole('group', { name: 'Work period' }).getByRole('button', { name: '완료' }).click()
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="work-record"]').length === 1)
+  const done = await records()
   report.check({
-    name: '업무 기록: 이번 달은 끝난 카드도 걸린 날수로, 7일 아래도 함께',
-    expected: "이번 달 [설계 검토 18일째, 시험 보고서 10일 걸림, 도면 정리 3일째]",
-    actual: `[${month.map((t) => t.split(' ').slice(0, 3).join(' ')).join(' / ')}]`,
-    how: 'Work period → 이번 달, work-record 순서와 글자',
-    pass: month[0].startsWith('설계 검토') && month[0].includes('18일째') && month[1].startsWith('시험 보고서') && month[1].includes('10일 걸림') && month[2].startsWith('도면 정리'),
+    name: '업무 기록: 이번 달은 안 끝난 카드만(7일 아래도 함께), 끝난 카드는 완료 탭에 걸린 날수로',
+    expected: "이번 달 [설계 검토 18일째, 도면 정리 3일째] · 완료 [시험 보고서 10일 걸림]",
+    actual: `이번 달 [${month.map((t) => t.split(' ').slice(0, 3).join(' ')).join(' / ')}] · 완료 [${done.map((t) => t.split(' ').slice(0, 3).join(' ')).join(' / ')}]`,
+    how: 'Work period → 이번 달 · 완료, work-record 순서와 글자',
+    pass: month.length === 2 && month[0].startsWith('설계 검토') && month[0].includes('18일째') && month[1].startsWith('도면 정리') && done.length === 1 && done[0].startsWith('시험 보고서') && done[0].includes('10일 걸림'),
   })
 
   // edit: resize, move, remove, add, save; cancel leaves it as it was

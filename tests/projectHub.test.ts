@@ -68,6 +68,7 @@ describe('workRecords (Home 업무 기록): open in the period, most days first,
     expect(periodStart('week', '2026-11-28')).toBe('2026-11-23')
     expect(periodStart('month', '2026-11-28')).toBe('2026-11-01')
     expect(periodStart('all', '2026-11-28')).toBe('0000-01-01')
+    expect(periodStart('done', '2026-11-28')).toBe('0000-01-01')
   })
   it('this week: no 7-day minimum, the oldest open card on top, done before the week left out', () => {
     const out = workRecords(rows, slots, 'week', '2026-11-28')
@@ -76,12 +77,25 @@ describe('workRecords (Home 업무 기록): open in the period, most days first,
       ['p2', 5, 0.5, false],
     ])
   })
-  it('this month: a card done in the month counts the days it took', () => {
+  it('this month: open cards only; a card done in the month is under 완료 (2026-12-08)', () => {
     const out = workRecords(rows, slots, 'month', '2026-11-28')
     expect(out.map((x) => [x.card.group_project_id, x.days, x.done])).toEqual([
       ['p1', 28, false],
-      ['p3', 8, true],
       ['p2', 5, false],
+    ])
+    expect(workRecords(rows, slots, 'all', '2026-11-28').some((x) => x.done)).toBe(false)
+  })
+  it('완료: done and DoneCheck cards of all time, the latest done first, with the days they took', () => {
+    const more = [
+      ...rows,
+      card('d', { group_project_id: 'p4', status: 'donecheck', created_at: '2026-11-20T09:00:00Z', done_at: '2026-11-21T09:00:00Z' }), // 2 days, done 11-21
+      card('e', { group_project_id: 'p5', status: 'done', created_at: '2026-10-01T09:00:00Z', done_at: '2026-10-30T09:00:00Z' }), // 30 days, done 10-30
+    ]
+    const out = workRecords(more, slots, 'done', '2026-11-28')
+    expect(out.map((x) => [x.card.group_project_id, x.days, x.done])).toEqual([
+      ['p4', 2, true],
+      ['p3', 8, true],
+      ['p5', 30, true],
     ])
     expect(out.find((x) => x.card.group_project_id === 'p3')!.hours).toBe(0.5)
   })
@@ -94,6 +108,8 @@ describe('workRecords: Repeat cards (0039) are no record', () => {
     expect(workRecords(repeat, slots, 'month', '2026-11-28').map((x) => x.card.id)).toEqual(['a'])
     expect(workRecords([card('a'), card('r', { group_project_id: 'p2', status: 'doing', repeat: true })], slots, 'month', '2026-11-28').map((x) => x.card.id)).toEqual(['a'])
     expect(workRecords([card('a'), card('r', { group_project_id: 'p2', status: 'wait', repeat: false })], slots, 'month', '2026-11-28').map((x) => x.card.id)).toEqual(['r', 'a']) // r has the hours
+    // nor under 완료: a Repeat card marked done is still a weekly meeting (2026-12-08)
+    expect(workRecords([card('r', { group_project_id: 'p2', status: 'done', repeat: true, done_at: '2026-11-26T09:00:00Z' })], slots, 'done', '2026-11-28')).toEqual([])
   })
 })
 

@@ -22,7 +22,7 @@ const readDismissed = (): string[] => {
 
 /**
  * 긴급 업무 요청 popup (2단계), anywhere in the app: a request sent to you that is still open, with what
- * you are Doing now (it goes on Hold if you start the request) — 지금 시작 · 일정 잡기 · 연기, or 나중에
+ * you are Doing now (it goes to Paused if you start the request) — 지금 시작 · 일정 잡기 · 연기, or 나중에
  * (asked again next time the app opens).
  */
 export function RequestPopup() {
@@ -89,7 +89,7 @@ export function RequestPopup() {
           </div>
         </div>
         <div>
-          <div className="text-xs font-semibold text-muted">지금 {KANBAN_LABEL.doing}인 일 (지금 시작하면 Hold로, 이동 기록에 "긴급 요청으로 중단")</div>
+          <div className="text-xs font-semibold text-muted">지금 {KANBAN_LABEL.doing}인 일 (지금 시작하면 {KANBAN_LABEL.wait}로, 이동 기록에 "긴급 요청으로 중단")</div>
           <ul className="mt-1 list-disc pl-5" data-testid="popup-doing">
             {doing.length ? doing.map((d) => <li key={d}>{d}</li>) : <li className="list-none text-muted">없음</li>}
           </ul>

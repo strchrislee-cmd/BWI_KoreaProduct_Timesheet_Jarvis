@@ -107,12 +107,12 @@ const report = createReport({
   const bBox = await more('09:00').boundingBox()
   const c2 = report.check({
     name: '메뉴: 이동이 먼저, 그다음 상세 보기 · 카드 삭제',
-    expected: "맨 위 '이동 · 지금 Doing', → Backlog · ToDo · Hold · DoneCheck · Done · Repeat(지금 칸 Doing 빼고), 상세 보기, 카드 삭제 — … 바로 옆에",
+    expected: "맨 위 '이동 · 지금 Doing', → Backlog · ToDo · Paused · DoneCheck · Done · Repeat(지금 칸 Doing 빼고), 상세 보기, 카드 삭제 — … 바로 옆에",
     actual: `'${head}' / ${items.map((t) => t.trim()).join(' · ')} / 메뉴 왼쪽 ${Math.round(mBox.x)} (… 오른쪽 ${Math.round(bBox.x + bBox.width)})`,
     how: "role=menu 'Card menu'의 첫 줄과 menuitem 순서, 위치",
     pass:
       head === '이동 · 지금 Doing' &&
-      items.map((t) => t.trim()).join('|') === '→ Backlog|→ ToDo|→ Hold|→ DoneCheck|→ Done|→ Repeat|상세 보기|카드 삭제' &&
+      items.map((t) => t.trim()).join('|') === '→ Backlog|→ ToDo|→ Paused|→ DoneCheck|→ Done|→ Repeat|상세 보기|카드 삭제' &&
       mBox.x >= bBox.x + bBox.width &&
       Math.abs(mBox.y - bBox.y) < 4,
   })
@@ -141,10 +141,10 @@ const report = createReport({
   await page.keyboard.press('Escape')
   const c3 = report.check({
     name: '→ Done: 이동 기록 창 → 카드가 Done, 이유가 이동 기록에',
-    expected: "창에 '· 주간 회의'(08:00 줄의 Task)와 'Hold → Done' → 주간 회의만 done, 같은 Project · Type의 고객 회의는 다른 카드라 Hold 그대로(2026-12-08), 이동 기록 1건 wait→done:회의 끝, 08:30 줄 메뉴 맨 위 '이동 · 지금 Hold'",
+    expected: "창에 '· 주간 회의'(08:00 줄의 Task)와 'Paused → Done' → 주간 회의만 done, 같은 Project · Type의 고객 회의는 다른 카드라 Paused 그대로(2026-12-08), 이동 기록 1건 wait→done:회의 끝, 08:30 줄 메뉴 맨 위 '이동 · 지금 Paused'",
     actual: `창 '${noteText.slice(0, 60)}…' → 줄 [${doneRows}], 이동 [${doneMoves}], 메뉴 '${headAfter}'`,
     how: 'MoveNoteDialog 글, localStorage kanbanCards · kanbanMoves, 다시 연 메뉴 첫 줄',
-    pass: noteText.includes('· 주간 회의') && noteText.includes('Hold → Done') && doneRows.join() === '고객 회의:wait,주간 회의:done' && doneMoves.join() === 'wait→done:회의 끝' && headAfter === '이동 · 지금 Hold',
+    pass: noteText.includes('· 주간 회의') && noteText.includes('Paused → Done') && doneRows.join() === '고객 회의:wait,주간 회의:done' && doneMoves.join() === 'wait→done:회의 끝' && headAfter === '이동 · 지금 Paused',
   })
 
   // ── 4: 상세 보기 → the card detail, moved with its buttons ────────────────────

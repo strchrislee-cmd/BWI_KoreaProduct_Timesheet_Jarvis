@@ -1,5 +1,5 @@
 // 2026-12-07: Daily Kanban Repeat (0039) — a column after Done for work that comes back every time (a weekly meeting).
-// Logged in the Daily Log a Repeat card is Doing; when another task is logged it goes back to Repeat (not Hold).
+// Logged in the Daily Log a Repeat card is Doing; when another task is logged it goes back to Repeat (not Paused).
 // It counts no days (Repeat instead of n일째 on the board, card detail, 내 프로젝트, project page) and Home 업무 기록
 // leaves it out; 내 프로젝트's table has a Repeat column. Demo mode, made-up tasks.
 // REPORT=1 writes docs/test-reports/<date>-kanban-repeat/.
@@ -20,7 +20,7 @@ const report = createReport({
     'Kanban 에 Repeat 이라는 항목을 추가. 위클리 회의 같은 경우 매번 반복되는 업무 — 날짜를 굳이 카운팅 할 필요 없고, 홈판 업무 기록에 굳이 표시 안해도 될 일. (결정) 기록하면 Doing에 갔다가 다른 업무를 기록하면 Hold가 아니라 Repeat로 돌아감, Repeat 칸은 Done 오른쪽 맨 끝, 내 프로젝트 · 프로젝트 페이지에는 n일째 대신 Repeat(표에 Repeat 열), Home 업무 기록에서는 빠짐.',
   criteria: [
     'Daily Kanban에 Repeat 칸이 Done 다음(맨 끝)에 있고, … → 이동 → Repeat으로 옮길 수 있음. 카드에는 n일째 대신 Repeat.',
-    'Daily Log에 그 업무를 지금 시간으로 적으면 Doing, 다음 30분에 다른 업무를 적으면 Hold가 아니라 Repeat로 돌아감(이동 기록도 남음).',
+    'Daily Log에 그 업무를 지금 시간으로 적으면 Doing, 다음 30분에 다른 업무를 적으면 Paused가 아니라 Repeat로 돌아감(이동 기록도 남음).',
     'Home 업무 기록에는 Repeat 카드가 없음(다른 업무는 그대로).',
     '내 프로젝트 표에 Repeat 열(Done 다음)과 개수, 프로젝트별 카드 · 프로젝트 페이지 카드 · 카드 상세에는 n일째 대신 Repeat.',
     'Repeat 칸에서 다른 칸(Done)으로 옮기면 보통 카드로 돌아가 n일째가 다시 보임.',
@@ -166,7 +166,7 @@ const report = createReport({
   await board()
   await shot({ caption: '기록하면 Doing: 날짜 대신 Repeat (다른 업무를 기록하면 Repeat 칸으로 돌아간다는 표시)', marks: [{ target: c2shot, n: c2, label: 'Doing' }, { target: boardCard(WEEKLY).getByTestId('age'), n: c2, label: 'Repeat' }] })
 
-  // ── 3. 11:00 another task → back to Repeat, not Hold ──
+  // ── 3. 11:00 another task → back to Repeat, not Paused ──
   await page.clock.setFixedTime(new Date(`${DAY}T11:10:00`))
   await paste(22, `일반\t\t${OTHER}\t`)
   const s3 = await state()
@@ -178,13 +178,13 @@ const report = createReport({
   const inHold3 = await page.locator(`[data-column="wait"] [data-testid="kanban-card"][data-title="${WEEKLY}"]`).count()
   const otherDoing = await page.locator(`[data-column="doing"] [data-testid="kanban-card"][data-title="${OTHER}"]`).count()
   const c3 = report.check({
-    name: '11:00에 다른 업무를 적으면 위클리 회의는 Hold가 아니라 Repeat로 돌아감',
-    expected: '저장소 repeat · repeat true(보드 Repeat 칸 1장, Hold 0장, 다른 업무는 Doing), 이동 기록 … todo→repeat(manual) · repeat→doing(log) · doing→repeat(log)',
-    actual: `저장소 ${r3.status} · repeat ${r3.repeat} (Repeat 칸 ${inRepeat3}장, Hold ${inHold3}장, ${OTHER} Doing ${otherDoing}장 · 저장소 ${other?.status}), 이동 ${moves.join(', ')}`,
+    name: '11:00에 다른 업무를 적으면 위클리 회의는 Paused가 아니라 Repeat로 돌아감',
+    expected: '저장소 repeat · repeat true(보드 Repeat 칸 1장, Paused 0장, 다른 업무는 Doing), 이동 기록 … todo→repeat(manual) · repeat→doing(log) · doing→repeat(log)',
+    actual: `저장소 ${r3.status} · repeat ${r3.repeat} (Repeat 칸 ${inRepeat3}장, Paused ${inHold3}장, ${OTHER} Doing ${otherDoing}장 · 저장소 ${other?.status}), 이동 ${moves.join(', ')}`,
     how: 'Daily Log 22번 줄에 붙여넣기(가짜 시계 11:10), localStorage kanbanCards · kanbanMoves, 보드 칸',
     pass: r3.status === 'repeat' && r3.repeat === true && inRepeat3 === 1 && inHold3 === 0 && otherDoing === 1 && other?.status === 'doing' && moves.slice(-3).join(',') === 'todo→repeat(manual),repeat→doing(log),doing→repeat(log)',
   })
-  await shot({ caption: '다른 업무를 기록하면 위클리 회의는 Hold가 아니라 Repeat 칸으로 돌아감 (Kanban Flow: 10:30 위클리 회의 → 11:00 도면 검토)', marks: [{ target: page.locator('[data-column="doing"]'), n: c3, label: '다른 업무 Doing' }, { target: page.locator('[data-column="wait"] header'), n: c3, label: 'Hold 0' }] })
+  await shot({ caption: '다른 업무를 기록하면 위클리 회의는 Paused가 아니라 Repeat 칸으로 돌아감 (Kanban Flow: 10:30 위클리 회의 → 11:00 도면 검토)', marks: [{ target: page.locator('[data-column="doing"]'), n: c3, label: '다른 업무 Doing' }, { target: page.locator('[data-column="wait"] header'), n: c3, label: 'Paused 0' }] })
   await center(page.locator('[data-column="repeat"]'))
   await shot({ caption: '… 위클리 회의는 Repeat 칸으로', marks: [{ target: boardCard(WEEKLY), n: c3, label: 'Repeat로 돌아옴' }] })
 

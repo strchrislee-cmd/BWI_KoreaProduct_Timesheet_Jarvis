@@ -72,7 +72,7 @@ const report = createReport({
     await page.getByRole('dialog', { name: '카드 상세' }).getByRole('button', { name: 'Close' }).click()
     await page.waitForTimeout(200)
   }
-  // the (내용 없음) card waits in Hold since 10:00: shown with 지난 카드도 보기
+  // the (내용 없음) card waits in Paused since 10:00: shown with 지난 카드도 보기
   const earlier = page.getByRole('switch', { name: 'Show earlier cards' })
   if ((await earlier.getAttribute('aria-checked')) !== 'true') await earlier.click()
   await page.waitForTimeout(200)

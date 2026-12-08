@@ -66,7 +66,7 @@ describe('requests', () => {
     const slots = [slot('2026-11-27', 20), slot('2026-11-27', 21), slot('2026-11-26', 20), slot('2026-11-27', 22, { description: '다른 일' }), slot('2026-11-27', 23, { user_id: 'u2' })]
     expect(actualHours(req(), slots)).toBe(1)
   })
-  it('accept now: reuse the same task row, put what was Doing on Hold', () => {
+  it('accept now: reuse the same task row, put what was Doing on Paused', () => {
     const cards = [card('c1'), card('c2', { description: '긴급 견적', status: 'todo' }), card('c3', { user_id: 'u2' })]
     const now = acceptPlan(req(), cards, true)
     expect([now.existing?.id, now.to, now.hold.map((c) => c.id)]).toEqual(['c2', 'doing', ['c1']])

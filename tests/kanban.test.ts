@@ -331,7 +331,7 @@ describe('Repeat (0039): work that comes back every time', () => {
     expect([showsRepeatMark({ status: 'doing', repeat: true }), showsRepeatMark({ status: 'repeat', repeat: true }), showsRepeatMark({ status: 'doing' })]).toEqual([true, false, false])
   })
 
-  it('logged, a Repeat card is Doing; when the next task is logged it goes back to Repeat, not Hold', () => {
+  it('logged, a Repeat card is Doing; when the next task is logged it goes back to Repeat, not Paused', () => {
     const cards = [card('R', 'repeat', { ...weekly, repeat: true }), card('B', 'todo', { label: '설계', description: '도면' })]
     const day = [slot(18, weekly), slot(19, { label: '설계', description: '도면' })]
     expect(planKanbanSync(cards, day, 18).moves).toEqual([{ id: 'R', to: 'doing' }])
@@ -342,7 +342,7 @@ describe('Repeat (0039): work that comes back every time', () => {
     ])
   })
 
-  it("a new Task under a Repeat card's Project · Type is a card of its own (2026-12-08): Doing now, otherwise Hold", () => {
+  it("a new Task under a Repeat card's Project · Type is a card of its own (2026-12-08): Doing now, otherwise Paused", () => {
     const cards = [card('R', 'repeat', { ...weekly, repeat: true })]
     const next = { label: '회의', description: '위클리 (안건 정리)' }
     const task = { group_project_id: null, label: '회의', work_type_id: null, description: '위클리 (안건 정리)' }

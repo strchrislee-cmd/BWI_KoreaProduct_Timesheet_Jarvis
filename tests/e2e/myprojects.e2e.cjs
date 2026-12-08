@@ -19,7 +19,7 @@ const report = createReport({
     '1) Project를 고르자마자 Task가 비어 있는 카드가 생기고, Type · Task를 적으면서 카드가 또 생김(생성 시간이 같음) — 단발의 시간차나 엔터 · 탭으로 카드가 불필요하게 생기는 것은 관리에 안 좋음. 2) 프로젝트 메뉴에 "내 프로젝트": 프로젝트 허브처럼 프로젝트 목록, 프로젝트를 고르면 카드 이력(본인 것만), 카드 오른쪽 "선택" 체크박스로 여러 카드를 골라 칸반 상태를 바꾸기 → Hold가 몇 개 남았는지 보고 개인 카드를 관리. (결정) 쓰는 중 카드는 이어받기, 이미 생긴 기록 없는 카드는 내 프로젝트에서 표시 + 골라 지우기, 목록은 내 카드가 있는 프로젝트, 선택해서 상태 바꾸기(이동 사유는 한 번).',
   criteria: [
     'Daily Log 한 줄에 Project → Type → Task를 차례로 넣으면(저장 세 번) 카드는 한 장, Task ID는 처음 생긴 번호 그대로, 카드 상세의 Task ID도 하나.',
-    '프로젝트 메뉴에 "내 프로젝트" 탭. 목록: 내 카드가 있는 프로젝트마다 Backlog · ToDo · Hold · Doing · DoneCheck · Done 개수, 기록 없음, 내 시간, 합계 줄.',
+    '프로젝트 메뉴에 "내 프로젝트" 탭. 목록: 내 카드가 있는 프로젝트마다 Backlog · ToDo · Paused · Doing · DoneCheck · Done 개수, 기록 없음, 내 시간, 합계 줄.',
     '숫자를 누르면 그 프로젝트의 내 카드가 그 상태로 걸러져 열림. 카드마다 Type · 상태 · 시간(또는 "기록 없음") · n일째, 오른쪽에 "선택".',
     '카드 두 장 선택 → Done으로 옮기기 → "이동 기록을 남기시겠습니까?" 한 번 → 두 카드 모두 Done, 이동 기록에 같은 이유.',
     '"기록 없음" 필터 → 모두 선택 → "기록 없는 카드 N장 지우기" → 확인 → 삭제되고(프로젝트 페이지엔 삭제됨) 목록의 기록 없음 숫자도 줄어듦.',
@@ -101,7 +101,7 @@ const report = createReport({
   await report.shot(page, { caption: '카드 상세: Project → Type → Task를 차례로 넣어도 카드 한 장, Task ID 하나', marks: [{ target: page.getByTestId('card-detail').getByTestId('detail-task-id').first(), n: c1, label: 'Task ID 하나' }] })
   await page.keyboard.press('Escape')
 
-  // ── 2. 내 프로젝트: a card with no record (made the old way, yesterday) and two Hold cards with records ──
+  // ── 2. 내 프로젝트: a card with no record (made the old way, yesterday) and two Paused cards with records ──
   await page.evaluate(
     ([key, m, intId, extId, prev]) => {
       const s = JSON.parse(localStorage.getItem(key))
@@ -133,14 +133,14 @@ const report = createReport({
   const totalRow = await page.getByTestId('my-project-total').innerText()
   const c3 = report.check({
     name: '프로젝트 메뉴 "내 프로젝트": 내 카드가 있는 프로젝트마다 상태별 개수 · 기록 없음 · 내 시간, 합계 줄',
-    expected: '탭 선택됨, 열 [프로젝트, Backlog, ToDo, Hold, Doing, DoneCheck, Done, Repeat, 기록 없음, 내 시간], 회의 줄 Hold ≥ 2 · 기록 없음 ≥ 1, 합계 줄 있음',
-    actual: `탭 aria-current=${tabCurrent}, 열 [${headers.join(', ')}], 회의 줄 Hold ${before.hold} · 기록 없음 ${before.none}, 합계 "${totalRow.replace(/\s+/g, ' ').trim()}"`,
+    expected: '탭 선택됨, 열 [프로젝트, Backlog, ToDo, Paused, Doing, DoneCheck, Done, Repeat, 기록 없음, 내 시간], 회의 줄 Paused ≥ 2 · 기록 없음 ≥ 1, 합계 줄 있음',
+    actual: `탭 aria-current=${tabCurrent}, 열 [${headers.join(', ')}], 회의 줄 Paused ${before.hold} · 기록 없음 ${before.none}, 합계 "${totalRow.replace(/\s+/g, ' ').trim()}"`,
     how: '/projects/mine, my-project-row(회의 프로젝트 링크), td[data-status], my-project-total',
-    pass: tabCurrent === 'page' && headers.join('|') === '프로젝트|Backlog|ToDo|Hold|Doing|DoneCheck|Done|Repeat|기록 없음|내 시간' && Number(before.hold) >= 2 && Number(before.none) >= 1 && totalRow.startsWith('합계'),
+    pass: tabCurrent === 'page' && headers.join('|') === '프로젝트|Backlog|ToDo|Paused|Doing|DoneCheck|Done|Repeat|기록 없음|내 시간' && Number(before.hold) >= 2 && Number(before.none) >= 1 && totalRow.startsWith('합계'),
   })
-  await report.shot(page, { caption: '내 프로젝트: 프로젝트별 상태 개수 · 기록 없음 · 내 시간', marks: [{ target: meetRow.locator('td[data-status="wait"]'), n: c3, label: 'Hold' }, { target: meetRow.locator('td[data-status="none"]'), n: c3, label: '기록 없음' }] })
+  await report.shot(page, { caption: '내 프로젝트: 프로젝트별 상태 개수 · 기록 없음 · 내 시간', marks: [{ target: meetRow.locator('td[data-status="wait"]'), n: c3, label: 'Paused' }, { target: meetRow.locator('td[data-status="none"]'), n: c3, label: '기록 없음' }] })
 
-  // the Hold number opens the project's cards filtered to Hold
+  // the Paused number opens the project's cards filtered to Paused
   await meetRow.locator('td[data-status="wait"] a').click()
   await page.getByTestId('my-project-page').waitFor()
   const pressed = await page.getByRole('group', { name: 'Card filter' }).locator('[aria-pressed="true"]').innerText()
@@ -149,11 +149,11 @@ const report = createReport({
   const tileA = page.locator('[data-testid="my-card"][data-title="고객 회의 준비"]')
   const tileText = (await tileA.innerText()).replace(/\s+/g, ' ').trim()
   report.check({
-    name: 'Hold 숫자 → 그 프로젝트의 내 카드가 Hold로 걸러져 열림, 카드마다 Type · 상태 · 시간 · n일째 · 선택',
-    expected: "필터 'Hold N' 눌림, 보이는 카드는 모두 Hold, '고객 회의 준비' 카드에 회의-INT · Hold · 0.5h · 2일째 · 선택",
+    name: 'Paused 숫자 → 그 프로젝트의 내 카드가 Paused로 걸러져 열림, 카드마다 Type · 상태 · 시간 · n일째 · 선택',
+    expected: "필터 'Paused N' 눌림, 보이는 카드는 모두 Paused, '고객 회의 준비' 카드에 회의-INT · Paused · 0.5h · 2일째 · 선택",
     actual: `필터 '${pressed}', 카드 [${holdTiles.join(', ')}], '고객 회의 준비': "${tileText}"`,
-    how: 'my-project-row Hold 링크, Card filter aria-pressed, my-card data-status · 글자',
-    pass: pressed.startsWith('Hold') && holdTiles.length >= 2 && holdTiles.every((t) => t.endsWith(':wait')) && /회의-INT/.test(tileText) && /Hold/.test(tileText) && /0\.5h/.test(tileText) && /2일째/.test(tileText) && /선택/.test(tileText),
+    how: 'my-project-row Paused 링크, Card filter aria-pressed, my-card data-status · 글자',
+    pass: pressed.startsWith('Paused') && holdTiles.length >= 2 && holdTiles.every((t) => t.endsWith(':wait')) && /회의-INT/.test(tileText) && /Paused/.test(tileText) && /0\.5h/.test(tileText) && /2일째/.test(tileText) && /선택/.test(tileText),
   })
 
   // ── 3. tick two cards → Done, one reason for both ──
@@ -178,14 +178,14 @@ const report = createReport({
   const mb = lastMove('mp-b')
   report.check({
     name: '두 장 선택 → Done으로 옮기기: 이동 사유는 한 번, 두 카드 모두 Done, 같은 이유로 기록',
-    expected: "'2장 선택', 버튼 '2장 Done(으)로 옮기기', 창 '카드 2장 · Hold → Done', 두 카드 Done, 마지막 이동 Hold → Done (손으로, '분기 마감 정리')",
+    expected: "'2장 선택', 버튼 '2장 Done(으)로 옮기기', 창 '카드 2장 · Paused → Done', 두 카드 Done, 마지막 이동 Paused → Done (손으로, '분기 마감 정리')",
     actual: `'${picked}', 버튼 '${moveLabel}', 창 "${dialogText.slice(0, 60)}…", 상태 ${statusOf('mp-a')} · ${statusOf('mp-b')}, 이동 ${ma?.from_status}→${ma?.to_status} ${ma?.reason} '${ma?.note}' / ${mb?.from_status}→${mb?.to_status} ${mb?.reason} '${mb?.note}'`,
     how: 'Select 고객 회의 준비 · Select 협력사 회의 체크 → Move to = Done → 옮기기 → Move reason 입력 → 예, localStorage kanbanCards · kanbanMoves',
     pass:
       picked.startsWith('2장') &&
       moveLabel.startsWith('2장') &&
       /카드 2장/.test(dialogText) &&
-      /Hold → Done/.test(dialogText) &&
+      /Paused → Done/.test(dialogText) &&
       statusOf('mp-a') === 'done' &&
       statusOf('mp-b') === 'done' &&
       [ma, mb].every((m) => m && m.from_status === 'wait' && m.to_status === 'done' && m.reason === 'manual' && m.note === '분기 마감 정리'),

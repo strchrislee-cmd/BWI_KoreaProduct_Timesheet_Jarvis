@@ -52,7 +52,7 @@ import { CardDetail, CardMenuItems, MoveNoteDialog, confirmCardDelete } from './
 const COLUMN_HINT: Record<KanbanStatus, string> = {
   backlog: '언젠가 할 일',
   todo: '곧 할 일',
-  wait: 'Hold: 하다가 멈춘 일 (Daily Log에서 다른 업무로 넘어가면 여기로)',
+  wait: 'Paused: 하다가 멈춘 일 (Daily Log에서 다른 업무로 넘어가면 여기로)',
   doing: '지금 하는 일 (Daily Log에 지금 시간으로 기록한 업무)',
   donecheck: '끝났는지 확인할 일',
   done: '끝난 일',

@@ -21,7 +21,7 @@ const report = createReport({
   request:
     '1) 내 프로젝트 맨 아래 합계 숫자를 눌렀을 때 모든 프로젝트의 그 상태 카드를 볼 수 있게. 2) 카드 상세에서 Task 이름처럼 Project와 Type도 고칠 수 있게. 3) Daily Log처럼 타이핑하면 연관 내용을 리스트업해서 클릭. (결정) 합계 → 전체 프로젝트 카드 화면, 카드 전체 + 지난 기록을 옮김(같은 Task 이름은 합침, 다른 프로젝트면 새 Task ID 번호, 내 카드만), 칩 더블클릭 + 검색 목록, Task 이름 칸도 같은 Project · Type의 이전 Task 제안.',
   criteria: [
-    '합계 줄의 숫자(예: Hold)를 누르면 "전체 프로젝트" 화면이 그 상태로 걸러져 열리고, 여러 프로젝트의 내 카드가 카드마다 Project 칩과 함께 보인다.',
+    '합계 줄의 숫자(예: Paused)를 누르면 "전체 프로젝트" 화면이 그 상태로 걸러져 열리고, 여러 프로젝트의 내 카드가 카드마다 Project 칩과 함께 보인다.',
     '카드 상세에서 Project 칩을 더블클릭하면 검색 칸 + 목록(대분류 제목, No, 색 칩). 별칭으로 찾으면 그 프로젝트가 나온다.',
     '고르면 확인 후 카드와 지난 Daily Log 기록이 그 프로젝트로 옮겨지고, 새 프로젝트의 다음 Task ID 번호를 받는다. 상세는 열린 채 새 Project를 보여 준다.',
     'Type 칩을 더블클릭해 다른 Type을 고르면 카드와 기록의 Type이 바뀐다.',
@@ -49,7 +49,7 @@ const report = createReport({
   const typeId = (name) => s0.workTypes.find((w) => w.name === name).id
   const [INT, DEV] = [typeId('회의-INT'), typeId('개발-신규')]
 
-  // my cards: rt-a (회의 · 회의-INT, Hold, 2 half hours), rt-b and rt-m (일반 · 개발-신규 — one card on the board, Hold;
+  // my cards: rt-a (회의 · 회의-INT, Paused, 2 half hours), rt-b and rt-m (일반 · 개발-신규 — one card on the board, Paused;
   // rt-m has the same Task name as rt-a), rt-x (회의 · 개발-신규 — another project, never suggested on 일반)
   await page.evaluate(
     ([key, m, g, int, dev, prev]) => {
@@ -74,14 +74,14 @@ const report = createReport({
     [STORE, meeting.id, general.id, INT, DEV, PREV],
   )
 
-  // ── 1. the 합계 row's Hold number → 전체 프로젝트 in Hold ──
+  // ── 1. the 합계 row's Paused number → 전체 프로젝트 in Paused ──
   await page.goto(BASE + `/projects/mine?date=${DAY}`)
   const total = page.getByTestId('my-project-total')
   await total.waitFor()
   const holdTotal = Number(await total.locator('td[data-status="wait"]').innerText())
   const holdLink = total.locator('td[data-status="wait"] a')
   const linkCount = await total.locator('a').count()
-  await report.shot(page, { caption: '내 프로젝트: 합계 줄의 숫자도 누를 수 있음', marks: [{ target: holdLink, n: 1, label: 'Hold 합계' }] })
+  await report.shot(page, { caption: '내 프로젝트: 합계 줄의 숫자도 누를 수 있음', marks: [{ target: holdLink, n: 1, label: 'Paused 합계' }] })
   await holdLink.click()
   await page.getByTestId('my-project-page').waitFor()
   const title = await page.getByTestId('my-project-title').innerText()
@@ -89,20 +89,20 @@ const report = createReport({
   const tiles = await page.getByTestId('my-card').evaluateAll((els) => els.map((e) => ({ status: e.dataset.status, project: e.dataset.project, chip: !!e.querySelector('[data-chip="project"]') })))
   const projectsShown = new Set(tiles.map((t) => t.project))
   const c1 = report.check({
-    name: '합계 줄 Hold 숫자 → "전체 프로젝트" 화면, Hold로 걸러짐, 여러 프로젝트의 카드에 Project 칩',
-    expected: `주소 /projects/mine/all?status=wait, 제목 "전체 프로젝트", 필터 "Hold ${holdTotal}", 카드 ${holdTotal}장 모두 Hold · Project 칩, 프로젝트 2개 이상 (합계 줄 링크: 합계 + 0 아닌 숫자)`,
-    actual: `주소 ${new URL(page.url()).pathname}?status=${new URL(page.url()).searchParams.get('status')}, 제목 "${title}", 필터 "${pressed}", 카드 ${tiles.length}장 (Hold ${tiles.filter((t) => t.status === 'wait').length} · 칩 ${tiles.filter((t) => t.chip).length}), 프로젝트 [${[...projectsShown].join(', ')}], 합계 줄 링크 ${linkCount}개`,
+    name: '합계 줄 Paused 숫자 → "전체 프로젝트" 화면, Paused로 걸러짐, 여러 프로젝트의 카드에 Project 칩',
+    expected: `주소 /projects/mine/all?status=wait, 제목 "전체 프로젝트", 필터 "Paused ${holdTotal}", 카드 ${holdTotal}장 모두 Paused · Project 칩, 프로젝트 2개 이상 (합계 줄 링크: 합계 + 0 아닌 숫자)`,
+    actual: `주소 ${new URL(page.url()).pathname}?status=${new URL(page.url()).searchParams.get('status')}, 제목 "${title}", 필터 "${pressed}", 카드 ${tiles.length}장 (Paused ${tiles.filter((t) => t.status === 'wait').length} · 칩 ${tiles.filter((t) => t.chip).length}), 프로젝트 [${[...projectsShown].join(', ')}], 합계 줄 링크 ${linkCount}개`,
     how: '/projects/mine → my-project-total td[data-status=wait] a 클릭, my-project-title, Card filter aria-pressed, my-card data-status · data-project · [data-chip=project]',
     pass:
       new URL(page.url()).pathname === '/projects/mine/all' &&
       new URL(page.url()).searchParams.get('status') === 'wait' &&
       title === '전체 프로젝트' &&
-      pressed === `Hold ${holdTotal}` &&
+      pressed === `Paused ${holdTotal}` &&
       tiles.length === holdTotal &&
       tiles.every((t) => t.status === 'wait' && t.chip) &&
       projectsShown.size >= 2,
   })
-  await report.shot(page, { caption: '전체 프로젝트 (Hold): 카드마다 Project 칩', marks: [{ target: page.locator('[data-testid="my-card"] [data-chip="project"]'), n: c1, label: 'Project 칩' }, { target: page.getByTestId('my-project-title'), n: c1, label: '전체 프로젝트' }] })
+  await report.shot(page, { caption: '전체 프로젝트 (Paused): 카드마다 Project 칩', marks: [{ target: page.locator('[data-testid="my-card"] [data-chip="project"]'), n: c1, label: 'Project 칩' }, { target: page.getByTestId('my-project-title'), n: c1, label: '전체 프로젝트' }] })
 
   // ── 2. card detail: double-click the Project chip → search by alias ──
   // the same Task name on two projects: the Project chip tells them apart
@@ -191,7 +191,7 @@ const report = createReport({
   const movedMove = s4.kanbanMoves.find((m) => m.id === 'rt-move-rt-a')
   report.check({
     name: '옮긴 곳(일반 · 개발-신규)에 같은 Task 이름 → 하나로 합쳐짐, 이동 기록도 따라감',
-    expected: 'rt-a 없어짐, rt-m 그대로(Hold, project_no 953), rt-a의 이동 기록이 rt-m으로, 20·21번 칸: 일반 · 개발-신규 · label "일반"',
+    expected: 'rt-a 없어짐, rt-m 그대로(Paused, project_no 953), rt-a의 이동 기록이 rt-m으로, 20·21번 칸: 일반 · 개발-신규 · label "일반"',
     actual: `rt-a ${s4.kanbanCards.some((c) => c.id === 'rt-a') ? '남아 있음' : '없어짐'}, rt-m ${m4 ? `${m4.status} · project_no ${m4.project_no}` : '없음'}, 이동 기록 card_id ${movedMove?.card_id}, 칸: ${slots4.map((x) => `${x.slot_index}=${x.group_project_id === general.id ? '일반' : '?'}·${x.work_type_id === DEV ? '개발-신규' : '?'}/${x.label}`).join(', ')}`,
     how: 'Project 칩 더블클릭 → "일반" → 첫 option, localStorage kanbanCards · kanbanMoves · slots',
     pass:

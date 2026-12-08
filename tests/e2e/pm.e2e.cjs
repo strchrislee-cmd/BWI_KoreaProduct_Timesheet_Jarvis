@@ -1,4 +1,4 @@
-// 2026-11-29 (2단계 PM 기능): work requests (send, the popup, start now → current Doing on Hold, Task ID,
+// 2026-11-29 (2단계 PM 기능): work requests (send, the popup, start now → current Doing on Paused, Task ID,
 // budget vs actual, done), Admin → Teams address (PM view and the weekly report were removed on 2026-12-04). Demo mode (Teams is not
 // sent). REPORT=1 writes docs/test-reports/<date>-pm/ (see report.cjs).
 const { chromium } = require('playwright')
@@ -15,7 +15,7 @@ const report = createReport({
     '2단계 PM 관리 기능: 업무 고유 번호(Task ID), 긴급 업무 요청(현재 업무 중단 → 우선순위와 예산 파악 → 일정 재배분 → 진행, 예산 대비 실제 투입 시간), Teams 알림, PM용 보기(팀 Doing · 부하), 주간 보고 초안 자동 작성. (결정) Task ID는 업무(Task)마다, 요청은 누구나 누구에게, Teams는 팀 채널 하나(Workflows 주소), 주간 보고는 자동 요약 + AI 다듬기.',
   criteria: [
     '요청 보내기: 받는 사람 · Project · Task · 이유 · 우선순위 · 마감 · 예산. 보낸 요청에 상태, Teams 결과 안내(데모는 보내지 않음).',
-    '받은 사람: 앱 어디서나 팝업(지금 Doing인 일 함께). 지금 시작 → 하던 Doing은 Hold(이동 기록 "긴급 요청으로 중단"), 요청한 업무가 Doing, 업무에 Task ID.',
+    '받은 사람: 앱 어디서나 팝업(지금 Doing인 일 함께). 지금 시작 → 하던 Doing은 Paused(이동 기록 "긴급 요청으로 중단"), 요청한 업무가 Doing, 업무에 Task ID.',
     '예산 대비 실제: Daily Log에 그 업무를 적으면 실제 시간이 늘어남. 완료로 표시.',
     'PM 보기: 볼 수 있는 사람마다 지금 · 이번 주 시간/목표 · 열린 요청(예산 · 실제) · 오래 머문 카드. 주간 보고 초안: 한 일 · 요청 받은 일(Task ID, 예산 · 실제).',
     '관리자 Teams 알림: 주소는 끝 6자리만 보임, 시험 메시지(데모는 보내지 않음).',
@@ -93,7 +93,7 @@ const report = createReport({
   await popup.waitFor()
   const pop = { text: (await popup.innerText()).replace(/\s+/g, ' '), doing: await page.getByTestId('popup-doing').locator('li').allInnerTexts() }
   await page.mouse.move(700, 10)
-  await report.shot(page, { caption: '앱 어디서나 요청 팝업: 요청 내용과 지금 Doing인 일 (지금 시작하면 Hold로)', marks: [{ target: popup, n: 2, label: '요청 팝업' }] })
+  await report.shot(page, { caption: '앱 어디서나 요청 팝업: 요청 내용과 지금 Doing인 일 (지금 시작하면 Paused로)', marks: [{ target: popup, n: 2, label: '요청 팝업' }] })
   await popup.getByRole('button', { name: '지금 시작' }).click()
   await popup.waitFor({ state: 'detached' })
   await page.waitForTimeout(500)
@@ -103,8 +103,8 @@ const report = createReport({
   const oldCard = s1.kanbanCards.find((c) => c.description === '설계 검토' && c.user_id === 'demo-admin')
   const holdMove = s1.kanbanMoves.filter((m) => m.card_id === oldCard?.id).at(-1)
   report.check({
-    name: '요청 팝업 → 지금 시작: 하던 Doing은 Hold(이유 "긴급 요청으로 중단"), 요청한 업무가 Doing, Task ID',
-    expected: "팝업에 '긴급 고객 대응' · 서지아 · 라인 정지 문의 · 예산 2h, 지금 Doing [설계 검토] → 요청 진행 중(card 연결), 새 업무 Doing + Task ID, 설계 검토 Hold('긴급 요청으로 중단: 긴급 고객 대응')",
+    name: '요청 팝업 → 지금 시작: 하던 Doing은 Paused(이유 "긴급 요청으로 중단"), 요청한 업무가 Doing, Task ID',
+    expected: "팝업에 '긴급 고객 대응' · 서지아 · 라인 정지 문의 · 예산 2h, 지금 Doing [설계 검토] → 요청 진행 중(card 연결), 새 업무 Doing + Task ID, 설계 검토 Paused('긴급 요청으로 중단: 긴급 고객 대응')",
     actual: `팝업 '${pop.text.slice(0, 90)}…', Doing [${pop.doing}] → 요청 ${req1.status}, 새 업무 ${newCard ? `${newCard.description} ${newCard.status} T-${newCard.task_no}` : '없음'}, 설계 검토 ${oldCard?.status} '${holdMove?.note ?? ''}'`,
     how: 'localStorage에 서지아 → 나 요청을 넣고 화면 열기, request-popup, 지금 시작, workRequests / kanbanCards / kanbanMoves',
     pass:

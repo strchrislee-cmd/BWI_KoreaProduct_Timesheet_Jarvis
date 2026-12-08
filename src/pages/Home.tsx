@@ -442,6 +442,7 @@ const PERIODS: { value: WorkPeriod; label: string }[] = [
   { value: 'week', label: '이번 주' },
   { value: 'month', label: '이번 달' },
   { value: 'all', label: '전체' },
+  { value: 'done', label: '완료' },
 ]
 
 /** the 상태 column of 업무 기록: room for the longest label (DoneCheck) + the chip's px-1 */
@@ -449,7 +450,7 @@ const STATUS_W = 'calc(6.5em + 0.5rem)'
 
 /**
  * 업무 기록: my cards open in the period, the ones that took the most days first, with the hours logged
- * in it. … opens the card detail (as on the Daily Kanban), where a Task's name can be changed.
+ * in it; done cards under 완료 only (2026-12-08). … opens the card detail (as on the Daily Kanban), where a Task's name can be changed.
  */
 function WorkLogWidget({ d, today, onChanged }: { d: HomeData; today: string; onChanged: () => void }) {
   const { store } = useStore()
@@ -463,7 +464,7 @@ function WorkLogWidget({ d, today, onChanged }: { d: HomeData; today: string; on
   /** my card rows as the board shows them (a merged card under the card it was merged into, 0025) */
   const cards = mergeRows(d.myCards, d.merges)
   const first = d.myCards.map((c) => local(c.created_at)).sort()[0] ?? today
-  const from = period === 'all' ? first : periodStart(period, today)
+  const from = period === 'all' || period === 'done' ? first : periodStart(period, today)
   const slots = useAsync(() => store.listSlots(user.id, from, today), [store, user.id, from, today])
   const rows = slots.data ? workRecords(cards, mergeSlots(slots.data, d.merges), period, today, local) : null
   const projectsById = new Map(d.projects.map((p) => [p.id, p]))
@@ -569,7 +570,7 @@ function WorkLogWidget({ d, today, onChanged }: { d: HomeData; today: string; on
       {!rows ? (
         <Loading />
       ) : rows.length === 0 ? (
-        <p className="text-sm text-muted">이 기간에 진행한 업무가 없습니다.</p>
+        <p className="text-sm text-muted">{period === 'done' ? '완료한 업무가 없습니다.' : '이 기간에 진행한 업무가 없습니다.'}</p>
       ) : (
         <ul className="space-y-1.5">
           {rows.map(({ card, days, hours, done }) => (

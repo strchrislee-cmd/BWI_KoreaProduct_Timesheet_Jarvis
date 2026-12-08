@@ -70,7 +70,7 @@ export function actualHours(r: WorkRequest, slots: TimeSlot[], localDay: (iso: s
 /**
  * Accepting (start now) or scheduling (later) a request on the person's board: the task row to use
  * (an existing one with the same Project · Type · Task, else a new one) and where it goes; starting
- * now puts what was Doing on Hold ("interrupted").
+ * now moves what was Doing to Paused ("interrupted").
  */
 export function acceptPlan(
   r: WorkRequest,
