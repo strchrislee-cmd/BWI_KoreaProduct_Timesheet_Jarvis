@@ -1,7 +1,7 @@
 -- 읽기용 · 실행하지 마세요 (for reading only, do not run).
 -- supabase/migrations 0001~ 를 차례로 적용한 뒤의 public · private 스키마 (pg_dump --schema-only, 로컬 테스트 DB).
 -- 새 DB는 이 파일이 아니라 migrations를 순서대로 적용해서 만듭니다. Supabase 전용인 0023(pg_cron 예약) ·
--- 0028(Storage 버킷)은 로컬 테스트 DB에 없어서 빠져 있습니다. 다시 만들기: SNAPSHOT=1 npm run test:db
+-- 0028 · 0043(Storage 버킷)은 로컬 테스트 DB에 없어서 빠져 있습니다. 다시 만들기: SNAPSHOT=1 npm run test:db
 
 --
 -- PostgreSQL database dump
@@ -693,6 +693,36 @@ end $$;
 
 
 --
+-- Name: decide_galaxy_suggestion(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.decide_galaxy_suggestion(p_id uuid, p_status text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if p_status is null or p_status not in ('suggested', 'confirmed', 'dismissed') then
+    raise exception 'bad status' using errcode = '22023';
+  end if;
+  if not exists (
+    select 1 from public.galaxy_suggestions s
+      join public.kanban_cards a on a.id = s.card_a
+      join public.kanban_cards b on b.id = s.card_b
+    where s.id = p_id
+      and a.user_id in (select public.visible_user_ids())
+      and b.user_id in (select public.visible_user_ids())
+  ) then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  update public.galaxy_suggestions
+     set status = p_status,
+         decided_by = case when p_status = 'suggested' then null else auth.uid() end,
+         decided_at = case when p_status = 'suggested' then null else now() end
+   where id = p_id;
+end $$;
+
+
+--
 -- Name: decide_project_share(uuid, boolean, boolean); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1208,6 +1238,17 @@ begin
 exception when unique_violation then
   raise exception '이 카드는 이미 다른 카드에 합쳐졌습니다';
 end $$;
+
+
+--
+-- Name: moment_tags_ok(text[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.moment_tags_ok(t text[]) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  select coalesce(bool_and(char_length(x) between 1 and 20 and x !~ '[[:space:]#,]'), true) from unnest(t) as x
+$$;
 
 
 --
@@ -1868,6 +1909,30 @@ end $$;
 
 
 --
+-- Name: task_moments_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.task_moments_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+begin
+  new.card_id := old.card_id;
+  new.author_id := old.author_id;
+  new.created_at := old.created_at;
+  if coalesce(public.request_role(), '') <> 'service_role' then
+    new.ai_tags := array(select t from unnest(old.ai_tags) as t where t = any (new.ai_tags));
+    new.ai_tagged_at := old.ai_tagged_at;
+  end if;
+  if new.title is distinct from old.title or new.body is distinct from old.body
+     or new.images is distinct from old.images or new.tags is distinct from old.tags then
+    new.edited_at := now();
+  end if;
+  return new;
+end $$;
+
+
+--
 -- Name: team_of(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2193,6 +2258,30 @@ CREATE TABLE public.correction_proposals (
     CONSTRAINT correction_proposals_items_check CHECK (((jsonb_typeof(items) = 'array'::text) AND ((jsonb_array_length(items) >= 1) AND (jsonb_array_length(items) <= 48)))),
     CONSTRAINT correction_proposals_note_check CHECK ((length(note) <= 1000)),
     CONSTRAINT correction_proposals_status_check CHECK ((status = ANY (ARRAY['open'::text, 'answered'::text])))
+);
+
+
+--
+-- Name: galaxy_suggestions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.galaxy_suggestions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    group_project_id uuid NOT NULL,
+    card_a uuid NOT NULL,
+    card_b uuid NOT NULL,
+    reason text NOT NULL,
+    tags text[] DEFAULT '{}'::text[] NOT NULL,
+    sources jsonb DEFAULT '[]'::jsonb NOT NULL,
+    status text DEFAULT 'suggested'::text NOT NULL,
+    decided_by uuid,
+    decided_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT galaxy_suggestions_check CHECK ((card_a < card_b)),
+    CONSTRAINT galaxy_suggestions_reason_check CHECK (((char_length(btrim(reason)) >= 1) AND (char_length(btrim(reason)) <= 300))),
+    CONSTRAINT galaxy_suggestions_sources_check CHECK ((jsonb_typeof(sources) = 'array'::text)),
+    CONSTRAINT galaxy_suggestions_status_check CHECK ((status = ANY (ARRAY['suggested'::text, 'confirmed'::text, 'dismissed'::text]))),
+    CONSTRAINT galaxy_suggestions_tags_check CHECK (((cardinality(tags) <= 6) AND public.moment_tags_ok(tags)))
 );
 
 
@@ -2581,6 +2670,30 @@ CREATE TABLE public.quick_links (
 
 
 --
+-- Name: task_moments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.task_moments (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    card_id uuid NOT NULL,
+    author_id uuid DEFAULT auth.uid() NOT NULL,
+    title text NOT NULL,
+    body text DEFAULT ''::text NOT NULL,
+    images text[] DEFAULT '{}'::text[] NOT NULL,
+    tags text[] DEFAULT '{}'::text[] NOT NULL,
+    ai_tags text[] DEFAULT '{}'::text[] NOT NULL,
+    ai_tagged_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    edited_at timestamp with time zone,
+    CONSTRAINT task_moments_ai_tags_check CHECK (((cardinality(ai_tags) <= 6) AND public.moment_tags_ok(ai_tags))),
+    CONSTRAINT task_moments_body_check CHECK ((char_length(body) <= 2000)),
+    CONSTRAINT task_moments_images_check CHECK ((cardinality(images) <= 4)),
+    CONSTRAINT task_moments_tags_check CHECK (((cardinality(tags) <= 8) AND public.moment_tags_ok(tags))),
+    CONSTRAINT task_moments_title_check CHECK (((char_length(btrim(title)) >= 1) AND (char_length(btrim(title)) <= 80)))
+);
+
+
+--
 -- Name: task_templates; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2812,6 +2925,22 @@ ALTER TABLE ONLY public.correction_proposals
 
 
 --
+-- Name: galaxy_suggestions galaxy_suggestions_group_project_id_card_a_card_b_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.galaxy_suggestions
+    ADD CONSTRAINT galaxy_suggestions_group_project_id_card_a_card_b_key UNIQUE (group_project_id, card_a, card_b);
+
+
+--
+-- Name: galaxy_suggestions galaxy_suggestions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.galaxy_suggestions
+    ADD CONSTRAINT galaxy_suggestions_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: group_projects group_projects_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3009,6 +3138,14 @@ ALTER TABLE ONLY public.quick_link_notes
 
 ALTER TABLE ONLY public.quick_links
     ADD CONSTRAINT quick_links_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: task_moments task_moments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.task_moments
+    ADD CONSTRAINT task_moments_pkey PRIMARY KEY (id);
 
 
 --
@@ -3311,6 +3448,20 @@ CREATE INDEX quick_links_user_idx ON public.quick_links USING btree (user_id);
 
 
 --
+-- Name: task_moments_card_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX task_moments_card_idx ON public.task_moments USING btree (card_id, created_at);
+
+
+--
+-- Name: task_moments_new_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX task_moments_new_idx ON public.task_moments USING btree (COALESCE(edited_at, created_at));
+
+
+--
 -- Name: task_templates_user_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3493,6 +3644,13 @@ CREATE TRIGGER quick_links_news AFTER INSERT OR DELETE OR UPDATE ON public.quick
 
 
 --
+-- Name: task_moments task_moments_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER task_moments_guard BEFORE UPDATE ON public.task_moments FOR EACH ROW EXECUTE FUNCTION public.task_moments_guard();
+
+
+--
 -- Name: time_slots time_slots_touch; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -3646,6 +3804,38 @@ ALTER TABLE ONLY public.correction_proposals
 
 ALTER TABLE ONLY public.correction_proposals
     ADD CONSTRAINT correction_proposals_resent_from_fkey FOREIGN KEY (resent_from) REFERENCES public.correction_proposals(id) ON DELETE SET NULL;
+
+
+--
+-- Name: galaxy_suggestions galaxy_suggestions_card_a_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.galaxy_suggestions
+    ADD CONSTRAINT galaxy_suggestions_card_a_fkey FOREIGN KEY (card_a) REFERENCES public.kanban_cards(id) ON DELETE CASCADE;
+
+
+--
+-- Name: galaxy_suggestions galaxy_suggestions_card_b_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.galaxy_suggestions
+    ADD CONSTRAINT galaxy_suggestions_card_b_fkey FOREIGN KEY (card_b) REFERENCES public.kanban_cards(id) ON DELETE CASCADE;
+
+
+--
+-- Name: galaxy_suggestions galaxy_suggestions_decided_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.galaxy_suggestions
+    ADD CONSTRAINT galaxy_suggestions_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: galaxy_suggestions galaxy_suggestions_group_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.galaxy_suggestions
+    ADD CONSTRAINT galaxy_suggestions_group_project_id_fkey FOREIGN KEY (group_project_id) REFERENCES public.group_projects(id) ON DELETE CASCADE;
 
 
 --
@@ -3993,6 +4183,22 @@ ALTER TABLE ONLY public.quick_links
 
 
 --
+-- Name: task_moments task_moments_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.task_moments
+    ADD CONSTRAINT task_moments_author_id_fkey FOREIGN KEY (author_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: task_moments task_moments_card_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.task_moments
+    ADD CONSTRAINT task_moments_card_id_fkey FOREIGN KEY (card_id) REFERENCES public.kanban_cards(id) ON DELETE CASCADE;
+
+
+--
 -- Name: task_templates task_templates_group_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4276,6 +4482,23 @@ CREATE POLICY board_reads_own ON public.board_reads TO authenticated USING ((use
 --
 
 ALTER TABLE public.correction_proposals ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: galaxy_suggestions; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.galaxy_suggestions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: galaxy_suggestions galaxy_suggestions_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY galaxy_suggestions_select ON public.galaxy_suggestions FOR SELECT TO authenticated USING (((EXISTS ( SELECT 1
+   FROM public.kanban_cards c
+  WHERE (c.id = galaxy_suggestions.card_a))) AND (EXISTS ( SELECT 1
+   FROM public.kanban_cards c
+  WHERE (c.id = galaxy_suggestions.card_b)))));
+
 
 --
 -- Name: group_projects; Type: ROW SECURITY; Schema: public; Owner: -
@@ -4703,6 +4926,44 @@ CREATE POLICY slots_write ON public.time_slots TO authenticated USING (((user_id
 
 
 --
+-- Name: task_moments; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.task_moments ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: task_moments task_moments_delete; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY task_moments_delete ON public.task_moments FOR DELETE TO authenticated USING (((author_id = auth.uid()) OR public.is_admin()));
+
+
+--
+-- Name: task_moments task_moments_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY task_moments_insert ON public.task_moments FOR INSERT TO authenticated WITH CHECK (((author_id = auth.uid()) AND (ai_tags = '{}'::text[]) AND (ai_tagged_at IS NULL) AND (EXISTS ( SELECT 1
+   FROM public.kanban_cards c
+  WHERE (c.id = task_moments.card_id)))));
+
+
+--
+-- Name: task_moments task_moments_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY task_moments_select ON public.task_moments FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+   FROM public.kanban_cards c
+  WHERE (c.id = task_moments.card_id))));
+
+
+--
+-- Name: task_moments task_moments_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY task_moments_update ON public.task_moments FOR UPDATE TO authenticated USING (((author_id = auth.uid()) OR public.is_admin())) WITH CHECK (((author_id = auth.uid()) OR public.is_admin()));
+
+
+--
 -- Name: task_templates; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5047,6 +5308,15 @@ GRANT ALL ON FUNCTION public.decide_access_request(p_id uuid, p_approve boolean,
 
 
 --
+-- Name: FUNCTION decide_galaxy_suggestion(p_id uuid, p_status text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.decide_galaxy_suggestion(p_id uuid, p_status text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.decide_galaxy_suggestion(p_id uuid, p_status text) TO authenticated;
+GRANT ALL ON FUNCTION public.decide_galaxy_suggestion(p_id uuid, p_status text) TO service_role;
+
+
+--
 -- Name: FUNCTION decide_project_share(p_id uuid, p_approve boolean, p_all boolean); Type: ACL; Schema: public; Owner: -
 --
 
@@ -5237,6 +5507,14 @@ GRANT ALL ON FUNCTION public.mark_proposals_read(p_ids uuid[]) TO service_role;
 REVOKE ALL ON FUNCTION public.merge_kanban_cards(p_from uuid, p_to uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.merge_kanban_cards(p_from uuid, p_to uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.merge_kanban_cards(p_from uuid, p_to uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION moment_tags_ok(t text[]); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.moment_tags_ok(t text[]) TO authenticated;
+GRANT ALL ON FUNCTION public.moment_tags_ok(t text[]) TO service_role;
 
 
 --
@@ -5471,6 +5749,14 @@ GRANT ALL ON FUNCTION public.share_quick_link(p_id uuid) TO service_role;
 
 
 --
+-- Name: FUNCTION task_moments_guard(); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.task_moments_guard() TO authenticated;
+GRANT ALL ON FUNCTION public.task_moments_guard() TO service_role;
+
+
+--
 -- Name: FUNCTION team_of(p_user uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -5602,6 +5888,14 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.board_reads TO service_role;
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.correction_proposals TO authenticated;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.correction_proposals TO service_role;
+
+
+--
+-- Name: TABLE galaxy_suggestions; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.galaxy_suggestions TO service_role;
+GRANT SELECT ON TABLE public.galaxy_suggestions TO authenticated;
 
 
 --
@@ -5762,6 +6056,14 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.quick_link_notes TO service_ro
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.quick_links TO authenticated;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.quick_links TO service_role;
+
+
+--
+-- Name: TABLE task_moments; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.task_moments TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.task_moments TO service_role;
 
 
 --

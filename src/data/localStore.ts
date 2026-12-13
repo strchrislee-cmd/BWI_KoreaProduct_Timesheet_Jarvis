@@ -46,6 +46,8 @@ import { canEditPlan, cleanPlan, planProblem, type PlanEvent, type PlanEventInpu
 import type { NewsKind, TeamNews } from '../domain/news'
 import { LEAVE_EDIT_PROBLEM, LEAVE_FOR_OTHERS_PROBLEM, LEAVE_LABEL, canDeleteLeave, canSetLeaveFor, leaveRange, type LeaveBalance, type LeaveEdit } from '../domain/leave'
 import { unappliedItems } from '../domain/proposals'
+import { momentProblem, type GalaxySuggestion, type MomentInput, type SuggestionStatus, type TaskMoment } from '../domain/galaxy'
+import { addDays, isWeekend } from '../domain/time'
 
 // Demo mode: same behaviour as the Supabase schema, persisted in localStorage.
 const KEY = 'timecrumbs-demo-v1'
@@ -104,6 +106,10 @@ interface DemoState {
   quickLinkNotes: QuickLinkNote[]
   /** Gantt Planner (0037) */
   planEvents: PlanEvent[]
+  /** Galaxy (0042): moments, their pictures as data URLs by path, AI 제안선 */
+  moments: TaskMoment[]
+  momentImages: Record<string, string>
+  galaxySuggestions: GalaxySuggestion[]
 }
 
 const uid = () => crypto.randomUUID()
@@ -187,6 +193,9 @@ function seed(): DemoState {
     projectDeletions: [],
     quickLinks: [],
     quickLinkNotes: [],
+    moments: [],
+    momentImages: {},
+    galaxySuggestions: [],
   }
 }
 
@@ -220,7 +229,7 @@ export class LocalStore implements DataStore {
     const legacy = localStorage.getItem(LEGACY_KEY)
     const raw = localStorage.getItem(KEY) ?? legacy
     if (raw) {
-      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'leaveBalances' | 'planEvents' | 'projectLinks' | 'workRequests' | 'teamsHint' | 'nextTaskNo' | 'nonworkItems' | 'shareRequests' | 'projectDeletions' | 'quickLinks' | 'quickLinkNotes'>
+      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'leaveBalances' | 'planEvents' | 'projectLinks' | 'workRequests' | 'teamsHint' | 'nextTaskNo' | 'nonworkItems' | 'shareRequests' | 'projectDeletions' | 'quickLinks' | 'quickLinkNotes' | 'moments' | 'momentImages' | 'galaxySuggestions'>
       // demo data saved by older versions lacks these collections / fields
       const epoch = '2026-01-01T00:00:00.000Z'
       this.state = {
@@ -257,6 +266,9 @@ export class LocalStore implements DataStore {
         projectDeletions: saved.projectDeletions ?? [],
         quickLinks: saved.quickLinks ?? [],
         quickLinkNotes: saved.quickLinkNotes ?? [],
+        moments: saved.moments ?? [],
+        momentImages: saved.momentImages ?? {},
+        galaxySuggestions: saved.galaxySuggestions ?? [],
         profiles: saved.profiles.map((p) => ({
           ...p,
           email: ['demo@jarvis.local', 'demo@timecrumbs.local'].includes(p.email) ? DEMO_EMAIL : p.email,
@@ -450,6 +462,92 @@ export class LocalStore implements DataStore {
       s.projects.push(checklist, own(5, '시험 장비 점검표', 2))
       s.shareRequests.push({ id: uid(), group_project_id: checklist.id, requested_by: `${DEMO_TEAM}3`, approver_id: DEMO_USER_ID, status: 'pending', result_scope: null, decided_by: null, created_at: now, decided_at: null })
     })
+  }
+
+  /**
+   * Demo only: an example galaxy — a made-up project "NOVA 센서 모듈" with 12 weeks of logs by the demo team up to
+   * `today`, its cards, a request, moments (with [[Task ID]] links and AI tags) and two AI 제안선. Returns its id.
+   */
+  async seedDemoGalaxy(today: string): Promise<string> {
+    const had = this.state.projects.find((p) => p.id_code === 'NOVA')
+    if (had) return had.id
+    await this.seedDemoTeam(today)
+    const who = (n: number) => (n === 0 ? DEMO_USER_ID : `${DEMO_TEAM}${n}`)
+    const type = (name: string) => this.state.workTypes.find((w) => w.name === name)?.id ?? null
+    // Task, Type, then per person: [person, days ago it starts, weekdays logged, first half hour]
+    const tasks: [string, string, [number, number, number, number][]][] = [
+      ['요구사항 정리', '개발-선행검토', [[3, 84, 5, 18]]],
+      ['센서 선정', '개발-선행검토', [[3, 77, 6, 18], [4, 75, 3, 26]]],
+      ['회로도 1차', '개발-신규', [[4, 68, 10, 18]]],
+      ['전원부 설계', '개발-신규', [[3, 66, 8, 26]]],
+      ['부트로더', '개발-파생', [[0, 60, 8, 18]]],
+      ['PCB 아트웍', '개발-신규', [[4, 52, 9, 18]]],
+      ['센서 보정 펌웨어', '개발-파생', [[0, 45, 12, 18], [3, 40, 6, 26]]],
+      ['보정 지그', '지원-생산', [[5, 38, 5, 18]]],
+      ['시제품 조립', '검증-시제품', [[5, 30, 6, 26]]],
+      ['온도 시험', '검증-시험·인증', [[2, 26, 8, 18]]],
+      ['EMC 사전 시험', '검증-시험·인증', [[2, 14, 6, 26]]],
+      ['회로도 2차', '개발-설계변경', [[4, 12, 7, 18]]],
+    ]
+    const at = (date: string, hhmm = '01:00') => `${date}T${hhmm}:00.000Z`
+    const id = uid()
+    this.mutate((s) => {
+      const order = Math.max(0, ...s.projects.filter((p) => p.kind === 'project').map((p) => p.sort_order))
+      s.projects.push({ id, code: null, name: 'NOVA 센서 모듈', kind: 'project', system_key: null, counts_toward_total: true, sort_order: order + 1, status: 'active', hidden: false, manual: true, sheet_name: null, first_seen_import_id: null, last_seen_import_id: null, created_at: at(addDays(today, -90)), id_code: 'NOVA', scope: 'all', scope_owner: null, created_by: DEMO_USER_ID })
+      const taken = new Set(s.slots.map((x) => `${x.user_id}|${x.work_date}|${x.slot_index}`))
+      const log = (user: string, date: string, slot: number, task: string, typeId: string | null) => {
+        const k = `${user}|${date}|${slot}`
+        if (taken.has(k)) return
+        taken.add(k)
+        s.slots.push({ user_id: user, work_date: date, slot_index: slot, kind: 'work', group_project_id: id, label: '', description: task, details: '', focus: null, work_type_id: typeId })
+      }
+      const cardOf = new Map<string, KanbanCard>()
+      let no = 0
+      for (const [task, typeName, people] of tasks) {
+        const typeId = type(typeName)
+        for (const [n, ago, days, first] of people) {
+          let date = addDays(today, -ago)
+          let last = date
+          for (let d = 0; d < days; date = addDays(date, 1)) {
+            if (isWeekend(date)) continue
+            for (let i = 0; i < 6; i++) log(who(n), date, first + i, task, typeId)
+            last = date
+            d++
+          }
+          const recent = last >= addDays(today, -7)
+          const card: KanbanCard = { id: uid(), user_id: who(n), group_project_id: id, label: '', work_type_id: typeId, description: task, status: recent ? 'doing' : 'done', sort_order: ++no, created_at: at(addDays(today, -ago), '00:00'), updated_at: at(last, '08:00'), done_at: recent ? null : at(last, '08:00'), task_no: s.nextTaskNo++, project_no: no }
+          s.kanbanCards.push(card)
+          if (!cardOf.has(task)) cardOf.set(task, card)
+          cardOf.set(`${task}|${n}`, card)
+        }
+      }
+      // 주간 회의: a Repeat card on Mondays (draws no 이어짐)
+      const meeting = type('회의-EXT')
+      for (const n of [1, 3, 4]) {
+        for (let d = addDays(today, -84); d <= today; d = addDays(d, 1)) if (new Date(`${d}T00:00:00Z`).getUTCDay() === 1) log(who(n), d, 16, '주간 회의', meeting)
+        s.kanbanCards.push({ id: uid(), user_id: who(n), group_project_id: id, label: '', work_type_id: meeting, description: '주간 회의', status: 'repeat', repeat: true, sort_order: ++no, created_at: at(addDays(today, -84), '00:00'), updated_at: at(addDays(today, -84), '00:00'), done_at: null, task_no: s.nextTaskNo++, project_no: no })
+      }
+      const tid = (task: string) => `NOVA-${String(cardOf.get(task)!.project_no).padStart(4, '0')}`
+      // 요청: 윤도현 asks 강민호 for a jig the day before it starts (11:00 in Korea)
+      const jig = cardOf.get('보정 지그')!
+      const asked = addDays(today, -39)
+      s.workRequests.push({ id: uid(), from_id: who(3), to_id: who(5), group_project_id: id, label: '', work_type_id: jig.work_type_id, task: '보정 지그', reason: '센서 보정을 반복해서 재려면 지그가 필요합니다.', priority: 'high', due_date: null, budget_hours: null, status: 'accepted', answer: '', answered_at: at(asked, '03:00'), card_id: jig.id, created_at: at(asked, '02:00') })
+      const moment = (task: string, n: number, ago: number, title: string, body: string, tags: string[], ai: string[] = []) =>
+        s.moments.push({ id: uid(), card_id: (cardOf.get(`${task}|${n}`) ?? cardOf.get(task)!).id, author_id: who(n), title, body, images: [], tags, ai_tags: ai, ai_tagged_at: ai.length ? at(addDays(today, -ago + 1), '17:30') : null, created_at: at(addDays(today, -ago), '06:00'), edited_at: null })
+      moment('센서 선정', 3, 74, '온도 센서 후보 2개로 좁힘', '정확도 ±0.5℃ 조건으로 후보를 2개로 줄였습니다. 보정 없이는 둘 다 부족합니다.', ['결정', '센서'], ['센서-온도특성'])
+      moment('회로도 1차', 4, 60, 'RC 필터 값 변경', '센서 입력 노이즈 때문에 RC 필터를 10k · 100nF로 바꿨습니다. [[' + tid('센서 선정') + ' 센서 선정]]의 후보 B 기준입니다.', ['결정', '필터'], ['노이즈'])
+      moment('센서 보정 펌웨어', 0, 33, '보정 계수 3점 → 5점', '저온 구간 오차가 커서 보정점을 5개로 늘렸습니다. [[' + tid('보정 지그') + ']]로 다시 재야 합니다.', ['보정', '결정'], ['센서-온도특성', '보정'])
+      moment('온도 시험', 2, 20, '-20℃에서 오차 0.8℃', '[[' + tid('센서 보정 펌웨어') + ' 센서 보정]] 5점 보정 후에도 -20℃에서 0.8℃ 벗어납니다. 센서 자체 특성으로 보입니다.', ['측정', '문제'], ['센서-온도특성'])
+      moment('EMC 사전 시험', 2, 9, '방사 노이즈 3dB 초과', '30MHz 근처에서 기준을 3dB 넘었습니다. 전원부 스위칭 주파수와 겹칩니다.', ['측정', '문제'], ['노이즈', '전원'])
+      moment('회로도 2차', 4, 6, '필터 · 접지 다시 설계', '[[' + tid('회로도 1차') + ']]의 필터와 접지를 바꿉니다. EMC 결과를 반영합니다.', ['결정'])
+      const suggest = (a: string, b: string, reason: string, tags: string[]) => {
+        const [card_a, card_b] = [cardOf.get(a)!.id, cardOf.get(b)!.id].sort()
+        s.galaxySuggestions.push({ id: uid(), group_project_id: id, card_a, card_b, reason, tags, sources: [{ source: 'wiki/links.md', as_of: addDays(today, -1) }], status: 'suggested', decided_by: null, decided_at: null, created_at: at(addDays(today, -1), '17:30') })
+      }
+      suggest('센서 선정', '온도 시험', '센서 선정 때 본 온도 특성이 온도 시험의 -20℃ 오차와 같은 원인으로 보입니다.', ['센서-온도특성'])
+      suggest('전원부 설계', 'EMC 사전 시험', 'EMC 초과 주파수가 전원부 스위칭 주파수와 겹칩니다.', ['노이즈', '전원'])
+    })
+    return id
   }
 
   private me() {
@@ -1465,6 +1563,85 @@ export class LocalStore implements DataStore {
     const old = this.state.planEvents.find((x) => x.id === id)
     if (old && !canEditPlan(old, this.me())) throw new Error('일정은 넣은 사람 · 관리자 · L3만 지울 수 있습니다.')
     this.mutate((s) => (s.planEvents = s.planEvents.filter((x) => x.id !== id)))
+  }
+
+  // Galaxy (0042), as the database: a moment follows its card's rules; its writer and admins change it
+  private visibleCard(cardId: string) {
+    const c = this.state.kanbanCards.find((x) => x.id === cardId)
+    return c && this.canRead(c.user_id) ? c : null
+  }
+  private myMoment(id: string, what: string) {
+    const m = this.state.moments.find((x) => x.id === id)
+    if (!m || !this.visibleCard(m.card_id)) throw new Error('모멘트를 찾을 수 없습니다.')
+    if (m.author_id !== DEMO_USER_ID && this.me().role !== 'admin') throw new Error(`모멘트는 쓴 사람과 관리자만 ${what}.`)
+    return m
+  }
+  async listMoments(projectId: string) {
+    return this.state.moments
+      .filter((m) => this.visibleCard(m.card_id)?.group_project_id === projectId)
+      .map((m) => ({ ...m, images: [...m.images], tags: [...m.tags], ai_tags: [...m.ai_tags] }))
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+  }
+  async saveMoment(cardId: string, m: MomentInput, id?: string) {
+    const problem = momentProblem(m)
+    if (problem) throw new Error(problem)
+    const fields = { title: m.title.trim(), body: m.body, images: [...m.images], tags: [...m.tags] }
+    const now = new Date().toISOString()
+    if (id) {
+      const old = this.myMoment(id, '고칠 수 있습니다')
+      const gone = old.images.filter((p) => !fields.images.includes(p))
+      const changed = JSON.stringify([old.title, old.body, old.images, old.tags]) !== JSON.stringify([fields.title, fields.body, fields.images, fields.tags])
+      this.mutate((s) => {
+        Object.assign(s.moments.find((x) => x.id === id)!, fields, changed ? { edited_at: now } : {})
+        for (const p of gone) delete s.momentImages[p]
+      })
+      return id
+    }
+    if (!this.visibleCard(cardId)) throw new Error('볼 수 있는 카드에만 모멘트를 쓸 수 있습니다.')
+    const newId = uid()
+    this.mutate((s) => s.moments.push({ id: newId, card_id: cardId, author_id: DEMO_USER_ID, ...fields, ai_tags: [], ai_tagged_at: null, created_at: now, edited_at: null }))
+    return newId
+  }
+  async deleteMoment(id: string) {
+    const old = this.myMoment(id, '지울 수 있습니다')
+    this.mutate((s) => {
+      s.moments = s.moments.filter((x) => x.id !== id)
+      for (const p of old.images) delete s.momentImages[p]
+    })
+  }
+  async removeMomentAiTag(id: string, tag: string) {
+    this.myMoment(id, 'AI 태그를 지울 수 있습니다')
+    this.mutate((s) => {
+      const m = s.moments.find((x) => x.id === id)!
+      m.ai_tags = m.ai_tags.filter((t) => t !== tag)
+    })
+  }
+  async uploadMomentImage(image: Blob, ext: 'webp' | 'jpg') {
+    // as the bucket (0043): 1 MB at most; demo: the picture lives in this browser (as a data URL)
+    if (image.size > 1048576) throw new Error('사진이 1MB보다 큽니다.')
+    const url = await new Promise<string>((resolve, reject) => {
+      const r = new FileReader()
+      r.onload = () => resolve(String(r.result))
+      r.onerror = () => reject(r.error)
+      r.readAsDataURL(image)
+    })
+    const path = `${DEMO_USER_ID}/${uid()}.${ext}`
+    this.mutate((s) => (s.momentImages[path] = url))
+    return path
+  }
+  async momentImageUrls(paths: string[]) {
+    return Object.fromEntries(paths.filter((p) => this.state.momentImages[p]).map((p) => [p, this.state.momentImages[p]]))
+  }
+  async listGalaxySuggestions(projectId: string) {
+    return this.state.galaxySuggestions
+      .filter((g) => g.group_project_id === projectId && this.visibleCard(g.card_a) && this.visibleCard(g.card_b))
+      .map((g) => ({ ...g, tags: [...g.tags], sources: g.sources.map((x) => ({ ...x })) }))
+  }
+  async decideGalaxySuggestion(id: string, status: SuggestionStatus) {
+    const g = this.state.galaxySuggestions.find((x) => x.id === id)
+    if (!g || !this.visibleCard(g.card_a) || !this.visibleCard(g.card_b)) throw new Error('이 제안선은 두 카드를 다 볼 수 있는 사람만 판단합니다.')
+    const decided = status === 'suggested' ? { decided_by: null, decided_at: null } : { decided_by: DEMO_USER_ID, decided_at: new Date().toISOString() }
+    this.mutate((s) => Object.assign(s.galaxySuggestions.find((x) => x.id === id)!, { status, ...decided }))
   }
   async updateLeave(id: string, edit: LeaveEdit) {
     // as 0038: the person, whoever put it in, an admin; whose it is and who put it in stay; the news follows

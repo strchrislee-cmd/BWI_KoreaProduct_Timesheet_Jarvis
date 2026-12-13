@@ -1,0 +1,331 @@
+// Galaxy (2026-12-13, DB 0042): one galaxy per project, one star per task (Project · Type · Task, of anyone).
+// Solid lines come straight from the records (이어짐 · 요청 · 모멘트 링크); dashed ones are AI suggestions.
+import { isRepeat, slotTask, taskKey, type KanbanCard, type KanbanStatus } from './kanban.js'
+import type { WorkRequest } from './requests.js'
+import { taskIdText } from './taskIds.js'
+import { SLOT_HOURS, addDays } from './time.js'
+import type { GroupProject, TimeSlot } from './types.js'
+
+// ── 모멘트 ──
+
+export interface TaskMoment {
+  id: string
+  card_id: string
+  author_id: string
+  title: string
+  /** plain text; [[NOVA-0004 회로도 1차]] points at another Task */
+  body: string
+  /** storage paths (<writer id>/<file>.webp), up to 4 */
+  images: string[]
+  /** the writer's tags, without '#' */
+  tags: string[]
+  /** tags the server added at night (the writer and admins may take them off) */
+  ai_tags: string[]
+  ai_tagged_at: string | null
+  created_at: string
+  edited_at: string | null
+}
+
+export type MomentInput = Pick<TaskMoment, 'title' | 'body' | 'images' | 'tags'>
+
+export const MOMENT_LIMITS = { title: 80, body: 2000, images: 4, tags: 8, tag: 20 } as const
+
+/** a tag as stored: no '#', spaces or commas, 20 characters at most ('' = not a tag) */
+export const cleanTag = (t: string) => t.replace(/[#\s,]/g, '').slice(0, MOMENT_LIMITS.tag)
+
+/** '#결정 보정, #EMC' → ['결정', '보정', 'EMC'] (each once, in order) */
+export function parseTags(text: string): string[] {
+  const out: string[] = []
+  for (const part of text.split(/[\s,#]+/)) {
+    const t = cleanTag(part)
+    if (t && !out.includes(t)) out.push(t)
+  }
+  return out
+}
+
+/** what is wrong with a moment (null = fine); the same limits as the database */
+export function momentProblem(m: MomentInput): string | null {
+  if (!m.title.trim()) return '제목을 써 주세요.'
+  if (m.title.trim().length > MOMENT_LIMITS.title) return `제목은 ${MOMENT_LIMITS.title}자까지입니다.`
+  if (m.body.length > MOMENT_LIMITS.body) return `내용은 ${MOMENT_LIMITS.body}자까지입니다.`
+  if (m.images.length > MOMENT_LIMITS.images) return `사진은 ${MOMENT_LIMITS.images}장까지입니다.`
+  if (m.tags.length > MOMENT_LIMITS.tags) return `태그는 ${MOMENT_LIMITS.tags}개까지입니다.`
+  if (m.tags.some((t) => !t || t !== cleanTag(t))) return '태그에는 # · 띄어쓰기 · 쉼표를 쓸 수 없습니다.'
+  return null
+}
+
+const LINK = /\[\[([A-Z0-9]{2,6}-\d{4})([^\]]*)\]\]/g
+
+/** the Task IDs a moment points at, each once */
+export const momentLinkIds = (body: string) => [...new Set([...body.matchAll(LINK)].map((m) => m[1]))]
+
+/** a moment's text in pieces, for showing: links as their own pieces */
+export function momentParts(body: string): { text: string; link: string | null }[] {
+  const out: { text: string; link: string | null }[] = []
+  let at = 0
+  for (const m of body.matchAll(LINK)) {
+    if (m.index! > at) out.push({ text: body.slice(at, m.index), link: null })
+    out.push({ text: m[0], link: m[1] })
+    at = m.index! + m[0].length
+  }
+  if (at < body.length) out.push({ text: body.slice(at), link: null })
+  return out
+}
+
+/** while typing: the Task ID being written after an open '[[' just before the caret (null = none) */
+export function linkQueryAt(body: string, caret: number): { start: number; query: string } | null {
+  const before = body.slice(0, caret)
+  const open = before.lastIndexOf('[[')
+  if (open < 0 || before.indexOf(']]', open) >= 0) return null
+  const query = before.slice(open + 2)
+  return /^[^\n\]]{0,30}$/.test(query) ? { start: open, query } : null
+}
+
+/** a moment's picture after shrinking: 720p (long side 1280, short side 720), WebP at a low quality */
+export const MOMENT_IMAGE = { long: 1280, short: 720, quality: 0.75 } as const
+
+// ── AI 제안선 ──
+
+export type SuggestionStatus = 'suggested' | 'confirmed' | 'dismissed'
+
+export interface GalaxySuggestion {
+  id: string
+  group_project_id: string
+  /** card_a < card_b */
+  card_a: string
+  card_b: string
+  reason: string
+  /** the tags both sides share */
+  tags: string[]
+  sources: { source: string; as_of: string }[]
+  status: SuggestionStatus
+  decided_by: string | null
+  decided_at: string | null
+  created_at: string
+}
+
+// ── 별 ──
+
+export interface GalaxyStar {
+  /** taskKey: one star per Project · Type · Task, whoever logged it */
+  key: string
+  /** the card rows of this task (one per person): their moments and suggestions belong to the star */
+  cardIds: string[]
+  /** the Task ID of the first card (NOVA-0007) */
+  taskId: string
+  name: string
+  typeId: string | null
+  /** first and last day logged (a card with no log yet: the day it was made) */
+  first: string
+  last: string
+  hours: number
+  /** hours by day, oldest first (for the replay) */
+  days: { date: string; hours: number }[]
+  /** who logged it, most hours first */
+  people: { userId: string; hours: number }[]
+  /** the column of the card changed last */
+  status: KanbanStatus | null
+  /** a Repeat card (weekly meeting): never the start of an 이어짐 line */
+  repeat: boolean
+}
+
+const seoulDate = (iso: string) => new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(0, 10)
+/** (date, half hour) in Korea of a time, to compare with Daily Log slots */
+function seoulSlot(iso: string): { date: string; slot: number } {
+  const d = new Date(Date.parse(iso) + 9 * 3600_000)
+  return { date: d.toISOString().slice(0, 10), slot: Math.floor((d.getUTCHours() * 60 + d.getUTCMinutes()) / 30) }
+}
+const bySlot = (a: TimeSlot, b: TimeSlot) => a.work_date.localeCompare(b.work_date) || a.slot_index - b.slot_index
+
+/**
+ * The stars of one project: every task with half hours logged on it, and every card still on someone's board.
+ * `slots`: the project's task half hours (see ganttSlots); `cards`: the project's cards (deleted ones count only
+ * through their half hours).
+ */
+export function galaxyStars(slots: TimeSlot[], cards: KanbanCard[], projectsById: Map<string, Pick<GroupProject, 'id_code'>>): GalaxyStar[] {
+  type Building = GalaxyStar & { byDay: Map<string, number>; byUser: Map<string, number>; changed: string; firstCard: KanbanCard | null }
+  const stars = new Map<string, Building>()
+  const star = (key: string, name: string, typeId: string | null, date: string) => {
+    let s = stars.get(key)
+    if (!s) {
+      s = { key, cardIds: [], taskId: '', name, typeId, first: date, last: date, hours: 0, days: [], people: [], status: null, repeat: false, byDay: new Map(), byUser: new Map(), changed: '', firstCard: null }
+      stars.set(key, s)
+    }
+    return s
+  }
+  for (const sl of slots) {
+    const s = star(taskKey(slotTask(sl)), sl.description.trim(), sl.work_type_id ?? null, sl.work_date)
+    if (sl.work_date < s.first) s.first = sl.work_date
+    if (sl.work_date > s.last) s.last = sl.work_date
+    s.hours += SLOT_HOURS
+    s.byDay.set(sl.work_date, (s.byDay.get(sl.work_date) ?? 0) + SLOT_HOURS)
+    s.byUser.set(sl.user_id, (s.byUser.get(sl.user_id) ?? 0) + SLOT_HOURS)
+  }
+  for (const c of cards) {
+    const key = taskKey(c)
+    if (c.deleted_at && !stars.has(key)) continue
+    const s = star(key, c.description.trim(), c.work_type_id, seoulDate(c.created_at))
+    s.cardIds.push(c.id)
+    const no = (x: KanbanCard) => x.project_no ?? x.task_no ?? Infinity
+    if (!s.firstCard || no(c) < no(s.firstCard)) s.firstCard = c
+    if (!c.deleted_at && c.updated_at >= s.changed) {
+      s.changed = c.updated_at
+      s.status = c.status
+    }
+    if (isRepeat(c)) s.repeat = true
+  }
+  return [...stars.values()]
+    .map(({ byDay, byUser, changed: _c, firstCard, ...s }) => ({
+      ...s,
+      taskId: firstCard ? taskIdText(firstCard, projectsById) : '',
+      name: s.name || '(내용 없음)',
+      days: [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([date, hours]) => ({ date, hours })),
+      people: [...byUser].sort((a, b) => b[1] - a[1]).map(([userId, hours]) => ({ userId, hours })),
+    }))
+    .sort((a, b) => a.first.localeCompare(b.first) || a.key.localeCompare(b.key))
+}
+
+/** a star's hours up to a day (the replay) */
+export const hoursUntil = (s: Pick<GalaxyStar, 'days'>, date: string) => s.days.reduce((n, d) => (d.date <= date ? n + d.hours : n), 0)
+
+/** 8 hours = 1 day; anything logged is at least 1 day */
+export const starDays = (hours: number) => (hours > 0 ? Math.max(1, Math.ceil(hours / 8 - 1e-9)) : 0)
+
+// ── 선 ──
+
+export type LineKind = 'flow' | 'request' | 'moment' | 'ai'
+
+export interface GalaxyLine {
+  kind: LineKind
+  /** star keys */
+  from: string
+  to: string
+  /** who made it (the person, the sender, the writer) */
+  who: string | null
+  date: string
+  /** the record behind it: a request, a moment or a suggestion id */
+  ref: string | null
+}
+
+/**
+ * 이어짐: a person starts a task right after another one of the same project — from the task of their half hour
+ * before the first half hour of the new one. Repeat tasks such as the weekly meeting draw no 이어짐 (neither end).
+ * One line per pair of tasks (the first time).
+ */
+export function flowLines(slots: TimeSlot[], repeatKeys: ReadonlySet<string> = new Set()): GalaxyLine[] {
+  const byUser = new Map<string, TimeSlot[]>()
+  for (const s of slots) byUser.set(s.user_id, [...(byUser.get(s.user_id) ?? []), s])
+  const out = new Map<string, GalaxyLine>()
+  for (const [user, list] of byUser) {
+    list.sort(bySlot)
+    const seen = new Set<string>()
+    let prev: string | null = null
+    for (const s of list) {
+      const key = taskKey(slotTask(s))
+      if (!seen.has(key)) {
+        seen.add(key)
+        const pair = prev && prev !== key && !repeatKeys.has(key) ? [prev, key].sort().join('>') : null
+        if (pair && !out.has(pair)) out.set(pair, { kind: 'flow', from: prev!, to: key, who: user, date: s.work_date, ref: null })
+      }
+      if (!repeatKeys.has(key)) prev = key
+    }
+  }
+  return [...out.values()].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/**
+ * 요청: from the task the sender logged last (in the project, before sending) to the card the request became.
+ * Requests with no card, or whose sender logged nothing on the project before, draw no line.
+ */
+export function requestLines(requests: WorkRequest[], slots: TimeSlot[], cards: KanbanCard[]): GalaxyLine[] {
+  const cardById = new Map(cards.map((c) => [c.id, c]))
+  const out: GalaxyLine[] = []
+  for (const r of requests) {
+    const card = r.card_id ? cardById.get(r.card_id) : undefined
+    if (!card) continue
+    const at = seoulSlot(r.created_at)
+    const before = slots
+      .filter((s) => s.user_id === r.from_id && (s.work_date < at.date || (s.work_date === at.date && s.slot_index < at.slot)))
+      .sort(bySlot)
+      .pop()
+    if (!before) continue
+    const from = taskKey(slotTask(before))
+    const to = taskKey(card)
+    if (from !== to) out.push({ kind: 'request', from, to, who: r.from_id, date: at.date, ref: r.id })
+  }
+  return out
+}
+
+/** 모멘트 링크: from the moment's task to each task its text points at (Task IDs of this project only) */
+export function momentLines(moments: TaskMoment[], stars: GalaxyStar[]): GalaxyLine[] {
+  const byCard = new Map<string, string>()
+  const byId = new Map<string, string>()
+  for (const s of stars) {
+    for (const c of s.cardIds) byCard.set(c, s.key)
+    if (s.taskId) byId.set(s.taskId, s.key)
+  }
+  const out = new Map<string, GalaxyLine>()
+  for (const m of [...moments].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+    const from = byCard.get(m.card_id)
+    if (!from) continue
+    for (const id of momentLinkIds(m.body)) {
+      const to = byId.get(id)
+      const pair = to && to !== from ? [from, to].sort().join('>') : null
+      if (pair && !out.has(pair)) out.set(pair, { kind: 'moment', from, to: to!, who: m.author_id, date: seoulDate(m.created_at), ref: m.id })
+    }
+  }
+  return [...out.values()]
+}
+
+/** AI 제안선 still open or confirmed (dismissed ones draw nothing) */
+export function suggestionLines(suggestions: GalaxySuggestion[], stars: GalaxyStar[]): GalaxyLine[] {
+  const byCard = new Map<string, string>()
+  for (const s of stars) for (const c of s.cardIds) byCard.set(c, s.key)
+  return suggestions.flatMap((g) => {
+    const from = byCard.get(g.card_a)
+    const to = byCard.get(g.card_b)
+    if (!from || !to || from === to || g.status === 'dismissed') return []
+    return [{ kind: 'ai' as const, from, to, who: g.decided_by, date: seoulDate(g.created_at), ref: g.id }]
+  })
+}
+
+// ── 배치 ──
+
+export const GALAXY_TWIST = 150
+const hash = (s: string) => {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
+  return (h >>> 0) / 4294967295
+}
+
+/** days from a to b (b later) */
+export const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000)
+
+/** the angle (degrees) of each Type's arm: evenly round, the first at the top; no Type is an arm of its own */
+export function armAngles(typeIds: (string | null)[]): Map<string | null, number> {
+  const uniq = [...new Set(typeIds)]
+  return new Map(uniq.map((t, i) => [t, -90 + (i * 360) / Math.max(1, uniq.length)]))
+}
+
+/**
+ * Where a point of an arm is, in a circle of radius 1 around (0, 0): days from the project's first day push it out
+ * and turn it (a spiral); `jitter` (degrees) keeps stars of the same day apart.
+ */
+export function spiralPoint(angle: number, day: number, total: number, jitter = 0, inner = 0.1): { x: number; y: number } {
+  const f = total > 0 ? Math.min(1, Math.max(0, day / total)) : 0
+  const r = inner + f * (1 - inner)
+  const th = ((angle + GALAXY_TWIST * f + jitter) * Math.PI) / 180
+  return { x: r * Math.cos(th), y: r * Math.sin(th) }
+}
+
+/** each star's place: on its Type's arm at its first day, a little to the side by its key */
+export function starPlaces(stars: GalaxyStar[], start: string, end: string, angles: Map<string | null, number>): Map<string, { x: number; y: number }> {
+  const total = Math.max(1, daysBetween(start, end))
+  return new Map(stars.map((s) => [s.key, spiralPoint(angles.get(s.typeId) ?? -90, daysBetween(start, s.first), total, (hash(s.key) - 0.5) * 24)]))
+}
+
+/** the days the galaxy covers: from the first record to `today` (at least a week) */
+export function galaxySpan(stars: GalaxyStar[], today: string): { start: string; end: string } {
+  const first = stars.reduce((m, s) => (s.first < m ? s.first : m), today)
+  return { start: first, end: daysBetween(first, today) < 7 ? addDays(first, 7) : today }
+}

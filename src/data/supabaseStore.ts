@@ -39,6 +39,7 @@ import { postProblem, type BoardComment, type BoardPost, type BoardPostEdit, typ
 import { cleanPlan, planProblem, type PlanEvent, type PlanEventInput } from '../domain/planner'
 import { currentPushEndpoint } from '../lib/push'
 import { CHIP_CHARS } from '../domain/chips'
+import { momentProblem, type GalaxySuggestion, type MomentInput, type SuggestionStatus, type TaskMoment } from '../domain/galaxy'
 
 type Result<T> = { data: T | null; error: { message: string } | null }
 
@@ -63,6 +64,9 @@ const NEEDS_0028 = '게시판 사진은 DB 변경 0028(사진 저장소)을 실�
 const NEEDS_0029 = '팀 링크로 전환 · 새로운 소식은 DB 변경 0029를 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0030 = '카드 삭제는 DB 변경 0030을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0031 = 'Parental leave · Gemba walk는 DB 변경 0031을 실행한 뒤에 쓸 수 있습니다.'
+const NEEDS_0042 = 'Galaxy 모멘트 · 제안선은 DB 변경 0042를 실행한 뒤에 쓸 수 있습니다.'
+const NEEDS_0043 = '모멘트 사진은 DB 변경 0043(사진 저장소)을 실행한 뒤에 쓸 수 있습니다.'
+const MOMENT_COLUMNS = 'id, card_id, author_id, title, body, images, tags, ai_tags, ai_tagged_at, created_at, edited_at'
 
 function must<T>(res: Result<T>): T {
   if (res.error) throw new Error(res.error.message)
@@ -851,6 +855,80 @@ export class SupabaseStore implements DataStore {
     const res = await this.sb.from('plan_events').delete().eq('id', id).select('id')
     if (missingTable(res, 'plan_events')) throw new Error(NEEDS_0037)
     if (!must<{ id: string }[]>(res).length) throw new Error('일정은 넣은 사람 · 관리자 · L3만 지울 수 있습니다.')
+  }
+
+  // Galaxy (0042 · 0043): the database decides who sees a moment (whoever sees its card) and who changes it
+  async listMoments(projectId: string) {
+    const out: TaskMoment[] = []
+    for (let from = 0; ; from += 1000) {
+      const res = await this.sb
+        .from('task_moments')
+        .select(`${MOMENT_COLUMNS}, kanban_cards!inner(group_project_id)`)
+        .eq('kanban_cards.group_project_id', projectId)
+        .order('created_at')
+        .order('id')
+        .range(from, from + 999)
+      if (missingTable(res, 'task_moments')) return []
+      const rows = must<(TaskMoment & { kanban_cards?: unknown })[]>(res)
+      out.push(...rows.map(({ kanban_cards: _card, ...m }) => m))
+      if (rows.length < 1000) return out
+    }
+  }
+  async saveMoment(cardId: string, m: MomentInput, id?: string) {
+    const problem = momentProblem(m)
+    if (problem) throw new Error(problem)
+    const fields = { title: m.title.trim(), body: m.body, images: m.images, tags: m.tags }
+    if (!id) {
+      const res = await this.sb.from('task_moments').insert({ card_id: cardId, ...fields }).select('id').single()
+      if (missingTable(res, 'task_moments')) throw new Error(NEEDS_0042)
+      if (res.error && /row-level security/i.test(res.error.message)) throw new Error('볼 수 있는 카드에만 모멘트를 쓸 수 있습니다.')
+      return must<{ id: string }>(res).id
+    }
+    const old = must<{ images: string[] } | null>(await this.sb.from('task_moments').select('images').eq('id', id).maybeSingle())
+    if (!must<{ id: string }[]>(await this.sb.from('task_moments').update(fields).eq('id', id).select('id')).length)
+      throw new Error('모멘트는 쓴 사람과 관리자만 고칠 수 있습니다.')
+    // pictures taken out of the moment leave the bucket too (best effort)
+    const gone = (old?.images ?? []).filter((p) => !m.images.includes(p))
+    if (gone.length) await this.sb.storage.from('moments').remove(gone)
+    return id
+  }
+  async deleteMoment(id: string) {
+    const old = must<{ images: string[] } | null>(await this.sb.from('task_moments').select('images').eq('id', id).maybeSingle())
+    if (!old) return
+    if (!must<{ id: string }[]>(await this.sb.from('task_moments').delete().eq('id', id).select('id')).length)
+      throw new Error('모멘트는 쓴 사람과 관리자만 지울 수 있습니다.')
+    if (old.images.length) await this.sb.storage.from('moments').remove(old.images)
+  }
+  async removeMomentAiTag(id: string, tag: string) {
+    const old = must<{ ai_tags: string[] } | null>(await this.sb.from('task_moments').select('ai_tags').eq('id', id).maybeSingle())
+    if (!old) throw new Error('모멘트를 찾을 수 없습니다.')
+    const res = await this.sb.from('task_moments').update({ ai_tags: old.ai_tags.filter((t) => t !== tag) }).eq('id', id).select('id')
+    if (!must<{ id: string }[]>(res).length) throw new Error('모멘트는 쓴 사람과 관리자만 AI 태그를 지울 수 있습니다.')
+  }
+  async uploadMomentImage(image: Blob, ext: 'webp' | 'jpg') {
+    const path = `${await this.userId()}/${crypto.randomUUID()}.${ext}`
+    const { error } = await this.sb.storage.from('moments').upload(path, image, { contentType: image.type || (ext === 'jpg' ? 'image/jpeg' : 'image/webp'), upsert: false })
+    if (error) throw new Error(/bucket not found/i.test(error.message) ? NEEDS_0043 : /exceeded|too large|size/i.test(error.message) ? '사진이 1MB보다 큽니다.' : error.message)
+    return path
+  }
+  async momentImageUrls(paths: string[]) {
+    if (!paths.length) return {}
+    const { data, error } = await this.sb.storage.from('moments').createSignedUrls(paths, 3600)
+    if (error) return {}
+    const out: Record<string, string> = {}
+    for (const d of data ?? []) if (d.path && d.signedUrl) out[d.path] = d.signedUrl
+    return out
+  }
+  async listGalaxySuggestions(projectId: string) {
+    const res = await this.sb.from('galaxy_suggestions').select('*').eq('group_project_id', projectId).order('created_at')
+    if (missingTable(res, 'galaxy_suggestions')) return []
+    return must<GalaxySuggestion[]>(res)
+  }
+  async decideGalaxySuggestion(id: string, status: SuggestionStatus) {
+    const res = await this.sb.rpc('decide_galaxy_suggestion', { p_id: id, p_status: status })
+    if (missingFn(res, 'decide_galaxy_suggestion')) throw new Error(NEEDS_0042)
+    if (res.error && /not allowed/.test(res.error.message)) throw new Error('이 제안선은 두 카드를 다 볼 수 있는 사람만 판단합니다.')
+    must(res)
   }
 
   async listInvitations() {

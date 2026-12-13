@@ -28,6 +28,7 @@ import type { ProjectDeletion, ProjectScope, ShareRequest } from '../domain/proj
 import type { QuickLink, QuickLinkNote } from '../domain/quickLinks'
 import type { TeamNews } from '../domain/news'
 import type { CardMerge } from '../domain/cardMerges'
+import type { GalaxySuggestion, MomentInput, SuggestionStatus, TaskMoment } from '../domain/galaxy'
 import type { BoardComment, BoardPost, BoardPostEdit, BoardRead, BoardTag } from '../domain/board'
 import type { PlanEvent, PlanEventInput } from '../domain/planner'
 import type { LeaveBalance, LeaveEdit } from '../domain/leave'
@@ -278,6 +279,22 @@ export interface DataStore {
   savePlanEvent(e: PlanEventInput): Promise<string>
   deletePlanEvent(id: string): Promise<void>
 
+  // Galaxy (0042): 모멘트 on Task cards, AI 제안선 between them
+  /** the moments of a project's cards that I can see (deleted cards too), oldest first */
+  listMoments(projectId: string): Promise<TaskMoment[]>
+  /** a new moment on a card I can see (no id), or my own one (any as admin); returns its id */
+  saveMoment(cardId: string, m: MomentInput, id?: string): Promise<string>
+  deleteMoment(id: string): Promise<void>
+  /** the writer or an admin takes an AI tag off (nobody adds one) */
+  removeMomentAiTag(id: string, tag: string): Promise<void>
+  /** a pasted picture (already shrunk to 720p); returns its storage path (<my id>/<file>) */
+  uploadMomentImage(image: Blob, ext: 'webp' | 'jpg'): Promise<string>
+  momentImageUrls(paths: string[]): Promise<Record<string, string>>
+  /** the AI 제안선 of a project between cards I can see */
+  listGalaxySuggestions(projectId: string): Promise<GalaxySuggestion[]>
+  /** 맞아요 (confirmed) · 아니에요 (dismissed) · 되돌리기 (suggested) */
+  decideGalaxySuggestion(id: string, status: SuggestionStatus): Promise<void>
+
   /** Admins: every record they can read, table by table, for a JSON backup (no keys or invite tokens) */
   exportBackup(): Promise<Backup>
 }
@@ -315,6 +332,8 @@ export const BACKUP_TABLES = [
   'team_news_reads',
   'leave_balances',
   'plan_events',
+  'task_moments',
+  'galaxy_suggestions',
 ] as const
 
 export interface Backup {
