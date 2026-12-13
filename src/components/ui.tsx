@@ -85,7 +85,8 @@ export function ItemCard({
   // a card whose body opens something keeps its … outside that link / button (no control inside another)
   const clickable = !!(to || href || onOpen)
   const menuButton = menu && (
-    <button type="button" aria-label={menu.label} title={menu.hint} className="shrink-0 rounded-control px-1 text-muted hover:bg-black/5" onClick={menu.onClick}>
+    // phones: a finger-sized target (2026-12-14)
+    <button type="button" aria-label={menu.label} title={menu.hint} className="shrink-0 rounded-control px-1 text-muted hover:bg-black/5 max-md:-my-1.5 max-md:flex max-md:h-8 max-md:w-8 max-md:items-center max-md:justify-center" onClick={menu.onClick}>
       <MoreHorizontal size={14} />
     </button>
   )
@@ -240,10 +241,11 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   // on <body>: inside a glass card (backdrop-filter) `fixed` would be relative to the card, not the screen
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 p-4 backdrop-blur-sm" role="dialog" aria-label={title}>
-      <div className={cx('glass-strong max-h-[90vh] w-full overflow-auto rounded-menu p-6', wide ? 'max-w-4xl' : 'max-w-lg')}>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-2xl font-bold">{title}</h2>
+    // phones (2026-12-14): dvh, so the bottom of the window is not hidden under the browser's toolbar; less padding
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 p-3 backdrop-blur-sm sm:p-4" role="dialog" aria-label={title}>
+      <div className={cx('glass-strong max-h-[90dvh] w-full overflow-auto rounded-menu p-4 sm:p-6', wide ? 'max-w-4xl' : 'max-w-lg')}>
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <h2 className="font-display text-xl font-bold sm:text-2xl">{title}</h2>
           <button onClick={onClose} aria-label="Close" className="rounded-control p-1 hover:bg-sage-light">
             <X size={20} />
           </button>

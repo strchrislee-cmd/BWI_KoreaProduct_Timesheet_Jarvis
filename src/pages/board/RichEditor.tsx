@@ -3,7 +3,7 @@ import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
 import TextAlign from '@tiptap/extension-text-align'
 import { BackgroundColor, Color, FontSize, TextStyle } from '@tiptap/extension-text-style'
-import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, Link2, List, ListOrdered } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, Bold, ImagePlus, Italic, Link2, List, ListOrdered } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { cx } from '../../components/ui'
 import { useStore } from '../../data/StoreContext'
@@ -78,6 +78,7 @@ export const boardExtensions = [
 export function RichEditor({ initial, onReady }: { initial: DocNode; onReady: (editor: Editor) => void }) {
   const { store } = useStore()
   const ref = useRef<Editor | null>(null)
+  const pickRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [linkOpen, setLinkOpen] = useState(false)
@@ -294,7 +295,24 @@ export function RichEditor({ initial, onReady }: { initial: DocNode; onReady: (e
         >
           <Link2 size={16} />
         </button>
-        <span className="ml-auto text-[11px] text-muted">{uploading ? `사진 올리는 중… (${uploading})` : '사진: 복사(Ctrl+C) 후 본문에 붙여넣기(Ctrl+V)'}</span>
+        {/* 2026-12-14: a picture from the device too (on a phone: the camera or the photo library) */}
+        <button type="button" onMouseDown={keepFocus} aria-label="사진 넣기" title="사진 넣기 (휴대폰은 카메라나 앨범에서)" className={btn(false)} onClick={() => pickRef.current?.click()}>
+          <ImagePlus size={16} />
+        </button>
+        <input
+          ref={pickRef}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          aria-label="본문 사진 고르기"
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])].filter((f) => f.type.startsWith('image/'))
+            e.target.value = ''
+            if (files.length) void insertImages(files)
+          }}
+        />
+        <span className="ml-auto text-[11px] text-muted">{uploading ? `사진 올리는 중… (${uploading})` : '사진: 붙여넣기(Ctrl+V) 또는 사진 버튼'}</span>
       </div>
       {linkOpen && (
         <div className="flex flex-wrap items-center gap-1.5 border-b border-black/10 px-2 py-1.5" onKeyDown={(e) => {

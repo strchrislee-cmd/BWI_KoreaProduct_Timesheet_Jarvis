@@ -107,6 +107,22 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
   const user = useUser()
   const [params, setParams] = useSearchParams()
   const { search, pathname } = useLocation()
+  // phones: the tabs are one row you swipe; the open tab is scrolled into it (Wiki is the 5th of Projects)
+  const tabsRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const fit = () => {
+      const nav = tabsRef.current
+      const on = nav?.querySelector<HTMLElement>('[data-on="true"]')
+      if (!nav || !on) return
+      const n = nav.getBoundingClientRect()
+      const r = on.getBoundingClientRect()
+      if (r.right > n.right) nav.scrollLeft += r.right - n.right + 12
+      else if (r.left < n.left) nav.scrollLeft -= n.left - r.left + 12
+    }
+    fit()
+    // the web font widens the tabs once it loads, so fit again then
+    void document.fonts?.ready.then(fit)
+  }, [pathname])
   const date = params.get('date') ?? todayLocal()
   // only admins pick someone here; L1–L3 read the people below them in the Team window / Kanban team row
   const canPickEngineer = user.role === 'admin'
@@ -193,7 +209,8 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
       <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-2">
         <h1 className={TITLE_CLASS}>{tr(title)}</h1>
         <div className="glass glass-sage flex h-9 items-center gap-1 rounded-control px-1 text-sm font-semibold max-md:w-full max-md:justify-between max-sm:gap-0.5">
-          {/* phones (2026-12-08): smaller date text, arrows and gaps so the date is whole and the bar still fits at 360px */}
+          {/* phones (2026-12-08): smaller arrows and gaps so the date is whole and the bar still fits at 360px;
+              the date text is 16px there (no iOS zoom, styles.css), so its box gets a fixed width (2026-12-14) */}
           <button aria-label="Previous day" title="하루 전" className={cx(DATE_BTN, 'w-7 max-sm:w-6')} onClick={() => value?.setDate(addDays(date, -1))}>
             <ChevronLeft size={16} />
           </button>
@@ -203,7 +220,7 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
             aria-label="Date"
             value={date}
             onChange={(e) => e.target.value && value?.setDate(e.target.value)}
-            className={cx(DATE_BTN, 'date-field px-1.5 outline-none hover:text-ink max-sm:text-xs')}
+            className={cx(DATE_BTN, 'date-field px-1.5 outline-none hover:text-ink max-sm:w-36')}
           />
           <span className="text-xs font-medium text-muted max-sm:hidden" data-testid="date-weekday">
             {shortLabel(date).slice(0, 3)}
@@ -236,12 +253,13 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
         </div>
         {/* phones: one row of tabs you can swipe sideways (a group with one screen needs no tabs) */}
         {tabs.length > 1 && (
-        <nav className="no-scrollbar flex gap-1 max-md:-mx-3 max-md:w-[calc(100%+1.5rem)] max-md:overflow-x-auto max-md:px-3 md:flex-wrap">
+        <nav ref={tabsRef} className="no-scrollbar flex gap-1 max-md:-mx-3 max-md:w-[calc(100%+1.5rem)] max-md:overflow-x-auto max-md:px-3 md:flex-wrap">
           {tabs.map((tab) => (
             <NavLink
               key={tab.to}
               to={{ pathname: tab.to, search }}
               end={tab.end}
+              data-on={tab.active ? tab.active(pathname) : pathname === tab.to || (!tab.end && pathname.startsWith(`${tab.to}/`))}
               className={({ isActive }) =>
                 cx(
                   'flex h-9 shrink-0 items-center rounded-control px-2.5 text-sm font-semibold',

@@ -9,7 +9,7 @@ import { docText, sanitizeDoc } from '../../domain/board'
 import { momentLabel, momentsByStar, type GalaxyStar, type TaskMoment } from '../../domain/galaxy'
 import type { GroupProject } from '../../domain/types'
 import { WIKI_LIMITS, canChangeWiki, wikiPageProblem, wikiTree, type WikiPage } from '../../domain/wiki'
-import { useAsync } from '../../lib/hooks'
+import { useAsync, useIsMobile } from '../../lib/hooks'
 import { RichEditor, RichView, useEditableDoc } from '../board/RichEditor'
 import { MomentItem } from './MomentItem'
 
@@ -82,12 +82,20 @@ export function GalaxyWiki({
     if (nav && el && (el.offsetTop < nav.scrollTop || el.offsetTop > nav.scrollTop + nav.clientHeight - 80)) nav.scrollTop = el.offsetTop - 8
   }, [project.id])
 
+  // phones: the page or moment opens under the long list, so it is brought into view (2026-12-14)
+  const isMobile = useIsMobile()
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const shown = form ? 'form' : (moment?.id ?? page?.id ?? null)
+  useEffect(() => {
+    if (shown && isMobile) bodyRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [shown, isMobile])
+
   const item = (active: boolean) => cx('block w-full truncate rounded-control px-2 py-1 text-left text-sm', active ? 'bg-sage-light font-semibold text-primary' : 'hover:bg-black/5')
 
   return (
     <div className="grid gap-3 lg:grid-cols-[280px_minmax(0,1fr)]">
       <Card className="min-w-0 self-start">
-        <nav ref={navRef} aria-label="위키 목차" className="relative max-h-[72vh] space-y-1 overflow-auto text-sm">
+        <nav ref={navRef} aria-label="위키 목차" className="relative max-h-[45vh] space-y-1 overflow-auto text-sm lg:max-h-[72vh]">
           <div className="flex items-center gap-1.5 px-1 pb-1 text-xs font-semibold text-muted">
             <BookOpen size={14} /> 위키
           </div>
@@ -155,7 +163,7 @@ export function GalaxyWiki({
         </nav>
       </Card>
 
-      <div className="min-w-0">
+      <div ref={bodyRef} className="min-w-0 scroll-mt-3">
         <ErrorNote error={error ?? pagesQ.error} />
         {form ? (
           <WikiForm

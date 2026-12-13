@@ -52,7 +52,7 @@ const LEAD = ADD_COL + CARD_COL
 const MOMENT_COL = 92
 const M_COL = 26
 /** the moment chips' colour (Galaxy's moment links) */
-const MOMENT_COLOR = '#C9A7FF'
+export const MOMENT_COLOR = '#C9A7FF'
 /** dropdown list height: at most this (px), less when the table has no room, never below LIST_MIN */
 const LIST_MAX = 288
 const LIST_MIN = 120

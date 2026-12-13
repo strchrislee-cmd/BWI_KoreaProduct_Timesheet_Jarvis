@@ -525,6 +525,9 @@ export function DailyLog() {
           now={now}
           readOnly={!canEdit}
           onChange={(changes) => void persist(changes)}
+          rowMoments={momentsOfRow}
+          canWriteMoment={(i) => !!cardOfRow(i)?.group_project_id}
+          onRowMoment={engineer.id === user.id ? setMomentRow : undefined}
         />
       ) : (
         <div className={cx('min-h-0 flex-1 overflow-auto', !fitHeight && 'max-h-[70vh]')} data-testid="grid-scroll">

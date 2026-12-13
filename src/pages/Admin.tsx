@@ -124,7 +124,9 @@ export function Admin() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <Card title="Users">
+        <Card title="Users" className="min-w-0">
+          {/* phones: the table scrolls inside its card instead of widening the page (2026-12-14) */}
+          <div className="overflow-x-auto">
           <table className="sheet">
             <thead>
               <tr>
@@ -216,8 +218,10 @@ export function Admin() {
               ))}
             </tbody>
           </table>
+          </div>
 
           <h3 className="mb-2 mt-6 font-bold">Invitations</h3>
+          <div className="overflow-x-auto">
           <table className="sheet">
             <thead>
               <tr>
@@ -277,6 +281,7 @@ export function Admin() {
               )}
             </tbody>
           </table>
+          </div>
         </Card>
 
         <Card title={<span className="flex items-center gap-2"><UserPlus size={18} /> Invite user</span>}>

@@ -21,7 +21,7 @@ export function ImageViewer({ urls, index, onIndex, onClose }: { urls: string[];
   const btn = 'absolute rounded-full bg-black/55 p-2 text-white hover:bg-black/75'
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-label="사진 크게 보기" onClick={onClose}>
-      <img src={urls[index]} alt={`사진 ${index + 1}`} className="max-h-[90vh] max-w-[92vw] rounded-control object-contain shadow-2xl" onClick={(e) => e.stopPropagation()} />
+      <img src={urls[index]} alt={`사진 ${index + 1}`} className="max-h-[90dvh] max-w-[92vw] rounded-control object-contain shadow-2xl" onClick={(e) => e.stopPropagation()} />
       <button type="button" aria-label="사진 닫기" className={`${btn} right-4 top-4`} onClick={onClose}>
         <X size={20} />
       </button>

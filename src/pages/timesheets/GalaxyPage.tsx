@@ -1,5 +1,5 @@
 import { Pause, PenLine, Play, Sparkles, Star, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 import { confirmThen } from '../../components/confirm'
 import { Button, Card, ErrorNote, Loading, cx } from '../../components/ui'
@@ -27,7 +27,7 @@ import {
   type TaskMoment,
 } from '../../domain/galaxy'
 import { addDays, todayLocal } from '../../domain/time'
-import { useAsync } from '../../lib/hooks'
+import { useAsync, useIsMobile } from '../../lib/hooks'
 import { MomentEditor } from './MomentEditor'
 import { MomentItem } from './MomentItem'
 import { useTimesheets } from './TimesheetsLayout'
@@ -158,6 +158,12 @@ export function GalaxyPage() {
   const [on, setOn] = useState<Record<LineKind, boolean>>({ flow: true, request: true, moment: true, ai: true })
   const [sel, setSel] = useState<string | null>(null)
   useEffect(() => setSel(null), [projectId])
+  // phones: the star's panel is under the galaxy, so a tapped star brings it into view (2026-12-14)
+  const isMobile = useIsMobile()
+  const panelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (sel && isMobile) panelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [sel, isMobile])
   const [editing, setEditing] = useState<{ star: GalaxyStar; moment?: TaskMoment } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -296,6 +302,7 @@ export function GalaxyPage() {
             </ul>
           </section>
           <Card className="min-w-0 self-start">
+            <div ref={panelRef} className="scroll-mt-3">
             {selected ? (
               <StarPanel
                 star={selected}
@@ -323,6 +330,7 @@ export function GalaxyPage() {
             ) : (
               <Summary g={g} at={at} onPick={setSel} nameCount={new Set(g.stars.flatMap((s) => s.people.map((p) => p.userId))).size} />
             )}
+            </div>
           </Card>
         </div>
       )}

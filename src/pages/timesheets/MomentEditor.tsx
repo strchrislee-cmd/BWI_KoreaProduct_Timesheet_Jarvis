@@ -13,6 +13,7 @@ type Pic = { path?: string; blob?: Blob; ext?: 'webp' | 'jpg'; url: string; note
  * 모멘트 쓰기 (2026-12-13): a title, the text ([[ opens the Task IDs of this project), pictures by Ctrl+V (shrunk to
  * 720p WebP before they are kept) and the writer's tags. Pasted pictures are uploaded only when the moment is saved.
  * Each pasted picture opens 사진 편집 first (2026-12-14: arrows, shapes, text, time stamp), one after another.
+ * 사진 추가 picks pictures from the device too (on a phone: the camera or the photo library), then the same 사진 편집.
  * From a Work log row (M, 0046) it keeps the row's Content: the rows with the same Content show it as M1 · M2.
  */
 export function MomentEditor({
@@ -49,6 +50,7 @@ export function MomentEditor({
   /** pasted pictures (already shrunk) waiting for 사진 편집, first one open */
   const [toEdit, setToEdit] = useState<{ url: string }[]>([])
   const area = useRef<HTMLTextAreaElement>(null)
+  const filePick = useRef<HTMLInputElement>(null)
   const nextCaret = useRef<number | null>(null)
   const tags = parseTags(tagText)
 
@@ -149,7 +151,7 @@ export function MomentEditor({
           />
         </Field>
         <div className="relative">
-          <Field label="내용" hint={<>[[ 를 쓰면 이 프로젝트의 Task ID를 고릅니다 · Ctrl+V로 사진을 붙여 넣으면 720p로 줄여 저장합니다 · {body.length}/{MOMENT_LIMITS.body}</>}>
+          <Field label="내용" hint={<>[[ 를 쓰면 이 프로젝트의 Task ID를 고릅니다 · 사진은 Ctrl+V로 붙여 넣거나 사진 추가로 고르면 720p로 줄여 저장합니다 · {body.length}/{MOMENT_LIMITS.body}</>}>
             <textarea
               ref={area}
               aria-label="모멘트 내용"
@@ -216,11 +218,25 @@ export function MomentEditor({
             ))}
           </ul>
         )}
-        {pics.length === 0 && (
-          <p className="flex items-center gap-2 rounded-control border border-dashed border-black/15 px-3 py-2 text-xs text-muted">
-            <ImagePlus size={14} /> 사진은 내용 칸에 Ctrl+V로 붙여 넣습니다 (4장까지, 한 장 약 100KB). 붙여 넣으면 사진 편집(화살표 · 도형 · 글자 · 타임스탬프)이 먼저 열립니다.
-          </p>
-        )}
+        <div className="flex flex-wrap items-center gap-2 rounded-control border border-dashed border-black/15 px-3 py-2 text-xs text-muted">
+          <Button size="sm" variant="neutral" onClick={() => filePick.current?.click()} disabled={pics.length + toEdit.length >= MOMENT_LIMITS.images}>
+            <ImagePlus size={14} /> 사진 추가
+          </Button>
+          <input
+            ref={filePick}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            aria-label="모멘트 사진 고르기"
+            onChange={(e) => {
+              const files = [...(e.target.files ?? [])].filter((f) => f.type.startsWith('image/'))
+              e.target.value = ''
+              if (files.length) void addPictures(files)
+            }}
+          />
+          <span className="min-w-0 flex-1">4장까지, 한 장 약 100KB · 휴대폰은 카메라나 앨범에서, PC는 내용 칸에 Ctrl+V도 됩니다. 넣으면 사진 편집(화살표 · 도형 · 글자 · 타임스탬프)이 먼저 열립니다.</span>
+        </div>
         <Field label="내 태그" hint="띄어쓰기나 쉼표로 나눕니다. AI 태그는 다음 단계의 밤 작업이 글만 읽고 붙이며, 쓴 사람과 관리자가 지울 수 있습니다.">
           <input
             aria-label="내 태그"

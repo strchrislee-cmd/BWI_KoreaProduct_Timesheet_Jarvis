@@ -1,8 +1,11 @@
 // Phone version of the 30-min log: one tappable row per half hour and a bottom sheet to edit it.
 // Uses the same pure grid model as the desktop spreadsheet, so saving rules are identical.
+// Moments (2026-12-14): a row shows its M1 · M2 (they open the wiki) and M+ writes one on the row's card, like the
+// desktop M button; the sheet has the same 모멘트 쓰기 (it saves the half hour first when it was changed).
 import { ChevronRight, Minus, Plus, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router'
 import { TONE, cx } from '../../../components/ui'
 import { isSelectable, projectNumbers } from '../../../domain/projects'
 import { SLOTS_PER_DAY, slotToTime } from '../../../domain/time'
@@ -10,7 +13,7 @@ import { selectableWorkTypes } from '../../../domain/workTypes'
 import type { TaskTemplate } from '../../../domain/types'
 import { quickTaskName } from '../../../domain/quickTasks'
 import { chipBg } from '../colors'
-import { templateCategory } from '../grid/DailyGrid'
+import { MOMENT_COLOR, templateCategory } from '../grid/DailyGrid'
 import { buildChanges, cellText, effectiveSlot, isLunchDefault, type CellChange, type CellOp, type GridContext } from '../grid/gridModel'
 import { KIND_LABEL, displayName } from '../projectUi'
 import { useT } from '../../../lib/i18n'
@@ -25,6 +28,8 @@ interface Draft {
 
 const MAX_SPAN = 8 // apply to up to 4 hours at once
 
+export type RowMoment = { id: string; label: string; title: string; href: string }
+
 export function MobileDayLog({
   rows,
   ctx,
@@ -33,6 +38,9 @@ export function MobileDayLog({
   now,
   readOnly,
   onChange,
+  rowMoments,
+  canWriteMoment,
+  onRowMoment,
 }: {
   rows: number[]
   ctx: GridContext
@@ -41,6 +49,11 @@ export function MobileDayLog({
   now: { slot: number; frac: number; time: string } | null
   readOnly: boolean
   onChange: (changes: CellChange[]) => void
+  /** the moments of the row's card written with its Content (M1 …), linking to the wiki */
+  rowMoments?: (index: number) => RowMoment[]
+  canWriteMoment?: (index: number) => boolean
+  /** M+: write a moment on the row's card (my own log only) */
+  onRowMoment?: (index: number) => void
 }) {
   const [open, setOpen] = useState<number | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -60,21 +73,28 @@ export function MobileDayLog({
           const category = s ? cellText(s, 'category', ctx.byId) : ''
           const unmapped = !!s && s.kind === 'work' && !s.group_project_id
           const isNow = now?.slot === i
+          const moments = rowMoments?.(i) ?? []
+          const canMoment = !readOnly && !!onRowMoment && !!canWriteMoment?.(i)
           return (
-            <button
+            <div
               key={i}
               role="listitem"
               data-slot={i}
-              disabled={readOnly}
-              aria-label={`${slotToTime(i)} ${category || '비어 있음'}`}
-              onClick={() => setOpen(i)}
               className={cx(
                 // white rows (a little see-through, Settings → panel opacity); the colour is only on the Project chip
-                'relative flex w-full items-center gap-3 rounded-control border border-black/10 px-3 py-2 text-left disabled:opacity-100',
+                'relative flex w-full items-center gap-3 rounded-control border border-black/10 px-3 py-2 text-left',
                 isNow && 'ring-2 ring-now',
               )}
               style={{ backgroundColor: 'var(--cell-bg, #fff)' }}
             >
+              {/* the whole row opens the sheet; the M chips and M+ sit above this button */}
+              <button
+                type="button"
+                disabled={readOnly}
+                aria-label={`${slotToTime(i)} ${category || '비어 있음'}`}
+                onClick={() => setOpen(i)}
+                className="absolute inset-0 rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default"
+              />
               <span className={cx('w-12 shrink-0 font-mono text-[13px] font-semibold', isNow && 'text-now')}>{slotToTime(i)}</span>
               <span className="min-w-0 flex-1">
                 <span className={cx('block truncate text-sm font-semibold', !s && 'font-normal text-muted/70', lunch && 'text-muted', unmapped && 'text-[#9a3a0e]')}>
@@ -104,10 +124,37 @@ export function MobileDayLog({
                   </span>
                 )}
                 {s?.details && <span className="block truncate text-xs text-muted">{s.details}</span>}
+                {moments.length > 0 && (
+                  <span className="relative z-[1] mt-1 flex flex-wrap gap-1">
+                    {moments.map((m) => (
+                      <Link
+                        key={m.id}
+                        to={m.href}
+                        data-testid="row-moment"
+                        aria-label={`${m.label} ${m.title}`}
+                        className="rounded-chip px-2 py-0.5 text-xs font-semibold text-ink"
+                        style={{ backgroundColor: chipBg(MOMENT_COLOR) }}
+                      >
+                        {m.label}
+                      </Link>
+                    ))}
+                  </span>
+                )}
               </span>
               {isNow && <span className="rounded-chip bg-now px-1.5 font-mono text-[10px] font-bold text-white">{now!.time}</span>}
+              {canMoment && (
+                <button
+                  type="button"
+                  aria-label={`Write a moment for ${slotToTime(i)}`}
+                  title="이 행의 카드에 모멘트 쓰기"
+                  className="relative z-[1] flex h-8 shrink-0 items-center rounded-chip border border-[#C9A7FF] bg-white/80 px-2 text-xs font-bold text-[#6B3FC4]"
+                  onClick={() => onRowMoment!(i)}
+                >
+                  M+
+                </button>
+              )}
               {!readOnly && <ChevronRight size={16} className="shrink-0 text-muted" />}
-            </button>
+            </div>
           )
         })}
       </div>
@@ -124,6 +171,16 @@ export function MobileDayLog({
             if (changes.length) onChange(changes)
             setOpen(next)
           }}
+          moments={rowMoments?.(open) ?? []}
+          onMoment={
+            onRowMoment && canWriteMoment?.(open)
+              ? (changes) => {
+                  if (changes.length) onChange(changes)
+                  setOpen(null)
+                  onRowMoment(open)
+                }
+              : undefined
+          }
         />
       )}
     </div>
@@ -138,6 +195,8 @@ function SlotSheet({
   templateColor,
   onClose,
   onSave,
+  moments,
+  onMoment,
 }: {
   index: number
   rows: number[]
@@ -146,6 +205,9 @@ function SlotSheet({
   templateColor: (t: TaskTemplate) => string
   onClose: () => void
   onSave: (changes: CellChange[], next: number | null) => void
+  moments: RowMoment[]
+  /** 모멘트 쓰기: saves this half hour (when changed) and opens the moment popup for its card */
+  onMoment?: (changes: CellChange[]) => void
 }) {
   const tr = useT()
   const current = effectiveSlot(ctx, index)
@@ -199,7 +261,7 @@ function SlotSheet({
       <div
         role="dialog"
         aria-label="30-min entry"
-        className="glass-strong max-h-[90vh] w-full overflow-y-auto rounded-t-card p-4"
+        className="glass-strong max-h-[90dvh] w-full overflow-y-auto rounded-t-card p-4"
         style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -286,6 +348,28 @@ function SlotSheet({
           <span className="mb-1.5 block text-xs font-semibold text-muted">{tr('Content')}</span>
           <textarea className="field min-h-[72px] !py-2 text-[16px]" aria-label="업무내용" value={draft.details} onChange={(e) => set({ details: e.target.value })} placeholder="이 30분 동안 한 일" maxLength={2000} />
         </label>
+
+        {(onMoment || moments.length > 0) && (
+          <section className="mb-3" aria-label="모멘트">
+            <h3 className="mb-1.5 text-xs font-semibold text-muted">모멘트 · 결정 · 측정 · 문제를 사진과 함께</h3>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {moments.map((m) => (
+                <Link key={m.id} to={m.href} className="max-w-full truncate rounded-chip px-2 py-1 text-[13px] font-semibold text-ink" style={{ backgroundColor: chipBg(MOMENT_COLOR) }}>
+                  {m.label} {m.title}
+                </Link>
+              ))}
+              {onMoment && (
+                <button
+                  type="button"
+                  className="rounded-chip border border-[#C9A7FF] bg-white/80 px-3 py-1.5 text-[13px] font-bold text-[#6B3FC4]"
+                  onClick={() => onMoment(changesFor(draft))}
+                >
+                  + 모멘트 쓰기
+                </button>
+              )}
+            </div>
+          </section>
+        )}
 
         <div className="mb-4 flex items-center justify-between">
           <span className="text-xs font-semibold text-muted">같은 내용으로 이어서 채우기</span>

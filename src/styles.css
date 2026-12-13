@@ -645,3 +645,14 @@ body[data-layout-editing] .te-dock-root {
   border-top: 1px dashed rgba(0, 0, 0, 0.2);
   margin: 1em 0;
 }
+
+/* Phones (2026-12-14): iOS Safari zooms the page into a text field under 16px when it is tapped (and stays zoomed).
+   Fields are 16px on phones, so tapping one never zooms. Unlayered, so it wins over the text-* utilities. */
+@media (max-width: 767px) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
+  select,
+  textarea,
+  [contenteditable='true'] {
+    font-size: 16px;
+  }
+}
