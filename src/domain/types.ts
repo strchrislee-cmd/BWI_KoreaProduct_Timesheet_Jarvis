@@ -52,6 +52,10 @@ export interface OrgSettings {
   ai_daily_limit: number
   /** how many characters the chips on Home cards and Quick add show before … (0034; 5–12, default 8) */
   chip_chars: number
+  /** Galaxy AI: night tags and the project wikis (0044; off until an admin turns it on) */
+  galaxy_ai_enabled: boolean
+  /** Galaxy AI's cost limit per month in US$ (0044; 0–100, default 10) */
+  galaxy_ai_monthly_usd: number
 }
 
 export interface GroupProject {

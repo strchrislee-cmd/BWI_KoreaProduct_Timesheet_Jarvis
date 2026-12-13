@@ -1,6 +1,6 @@
 -- 읽기용 · 실행하지 마세요 (for reading only, do not run).
 -- supabase/migrations 0001~ 를 차례로 적용한 뒤의 public · private 스키마 (pg_dump --schema-only, 로컬 테스트 DB).
--- 새 DB는 이 파일이 아니라 migrations를 순서대로 적용해서 만듭니다. Supabase 전용인 0023(pg_cron 예약) ·
+-- 새 DB는 이 파일이 아니라 migrations를 순서대로 적용해서 만듭니다. Supabase 전용인 0023 · 0045(pg_cron 예약) ·
 -- 0028 · 0043(Storage 버킷)은 로컬 테스트 DB에 없어서 빠져 있습니다. 다시 만들기: SNAPSHOT=1 npm run test:db
 
 --
@@ -2262,6 +2262,40 @@ CREATE TABLE public.correction_proposals (
 
 
 --
+-- Name: galaxy_ai_runs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.galaxy_ai_runs (
+    id bigint NOT NULL,
+    kind text NOT NULL,
+    group_project_id uuid,
+    model text,
+    moments integer DEFAULT 0 NOT NULL,
+    input_tokens integer DEFAULT 0 NOT NULL,
+    output_tokens integer DEFAULT 0 NOT NULL,
+    cost_usd numeric(10,6) DEFAULT 0 NOT NULL,
+    summary jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT galaxy_ai_runs_kind_check CHECK ((kind = ANY (ARRAY['tags'::text, 'night'::text]))),
+    CONSTRAINT galaxy_ai_runs_summary_check CHECK ((jsonb_typeof(summary) = 'object'::text))
+);
+
+
+--
+-- Name: galaxy_ai_runs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.galaxy_ai_runs ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.galaxy_ai_runs_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: galaxy_suggestions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2282,6 +2316,19 @@ CREATE TABLE public.galaxy_suggestions (
     CONSTRAINT galaxy_suggestions_sources_check CHECK ((jsonb_typeof(sources) = 'array'::text)),
     CONSTRAINT galaxy_suggestions_status_check CHECK ((status = ANY (ARRAY['suggested'::text, 'confirmed'::text, 'dismissed'::text]))),
     CONSTRAINT galaxy_suggestions_tags_check CHECK (((cardinality(tags) <= 6) AND public.moment_tags_ok(tags)))
+);
+
+
+--
+-- Name: galaxy_wikis; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.galaxy_wikis (
+    group_project_id uuid NOT NULL,
+    store_id text NOT NULL,
+    files jsonb DEFAULT '{}'::jsonb NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT galaxy_wikis_files_check CHECK ((jsonb_typeof(files) = 'object'::text))
 );
 
 
@@ -2475,8 +2522,11 @@ CREATE TABLE public.org_settings (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     ai_daily_limit integer DEFAULT 10 NOT NULL,
     chip_chars integer DEFAULT 8 NOT NULL,
+    galaxy_ai_enabled boolean DEFAULT false NOT NULL,
+    galaxy_ai_monthly_usd numeric(6,2) DEFAULT 10 NOT NULL,
     CONSTRAINT org_settings_ai_daily_limit_check CHECK (((ai_daily_limit >= 0) AND (ai_daily_limit <= 200))),
     CONSTRAINT org_settings_chip_chars_check CHECK (((chip_chars >= 5) AND (chip_chars <= 12))),
+    CONSTRAINT org_settings_galaxy_ai_monthly_usd_check CHECK (((galaxy_ai_monthly_usd >= (0)::numeric) AND (galaxy_ai_monthly_usd <= (100)::numeric))),
     CONSTRAINT org_settings_id_check CHECK ((id = 1))
 );
 
@@ -2925,6 +2975,14 @@ ALTER TABLE ONLY public.correction_proposals
 
 
 --
+-- Name: galaxy_ai_runs galaxy_ai_runs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.galaxy_ai_runs
+    ADD CONSTRAINT galaxy_ai_runs_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: galaxy_suggestions galaxy_suggestions_group_project_id_card_a_card_b_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2938,6 +2996,14 @@ ALTER TABLE ONLY public.galaxy_suggestions
 
 ALTER TABLE ONLY public.galaxy_suggestions
     ADD CONSTRAINT galaxy_suggestions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: galaxy_wikis galaxy_wikis_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.galaxy_wikis
+    ADD CONSTRAINT galaxy_wikis_pkey PRIMARY KEY (group_project_id);
 
 
 --
@@ -3273,6 +3339,13 @@ CREATE INDEX correction_proposals_owner_idx ON public.correction_proposals USING
 --
 
 CREATE UNIQUE INDEX correction_proposals_resent_from_idx ON public.correction_proposals USING btree (resent_from) WHERE (resent_from IS NOT NULL);
+
+
+--
+-- Name: galaxy_ai_runs_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX galaxy_ai_runs_created_idx ON public.galaxy_ai_runs USING btree (created_at);
 
 
 --
@@ -3807,6 +3880,14 @@ ALTER TABLE ONLY public.correction_proposals
 
 
 --
+-- Name: galaxy_ai_runs galaxy_ai_runs_group_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.galaxy_ai_runs
+    ADD CONSTRAINT galaxy_ai_runs_group_project_id_fkey FOREIGN KEY (group_project_id) REFERENCES public.group_projects(id) ON DELETE SET NULL;
+
+
+--
 -- Name: galaxy_suggestions galaxy_suggestions_card_a_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3836,6 +3917,14 @@ ALTER TABLE ONLY public.galaxy_suggestions
 
 ALTER TABLE ONLY public.galaxy_suggestions
     ADD CONSTRAINT galaxy_suggestions_group_project_id_fkey FOREIGN KEY (group_project_id) REFERENCES public.group_projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: galaxy_wikis galaxy_wikis_group_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.galaxy_wikis
+    ADD CONSTRAINT galaxy_wikis_group_project_id_fkey FOREIGN KEY (group_project_id) REFERENCES public.group_projects(id) ON DELETE CASCADE;
 
 
 --
@@ -4484,6 +4573,19 @@ CREATE POLICY board_reads_own ON public.board_reads TO authenticated USING ((use
 ALTER TABLE public.correction_proposals ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: galaxy_ai_runs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.galaxy_ai_runs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: galaxy_ai_runs galaxy_ai_runs_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY galaxy_ai_runs_select ON public.galaxy_ai_runs FOR SELECT TO authenticated USING (public.is_admin());
+
+
+--
 -- Name: galaxy_suggestions; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -4499,6 +4601,12 @@ CREATE POLICY galaxy_suggestions_select ON public.galaxy_suggestions FOR SELECT 
    FROM public.kanban_cards c
   WHERE (c.id = galaxy_suggestions.card_b)))));
 
+
+--
+-- Name: galaxy_wikis; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.galaxy_wikis ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: group_projects; Type: ROW SECURITY; Schema: public; Owner: -
@@ -5891,11 +5999,34 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.correction_proposals TO servic
 
 
 --
+-- Name: TABLE galaxy_ai_runs; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.galaxy_ai_runs TO service_role;
+GRANT SELECT ON TABLE public.galaxy_ai_runs TO authenticated;
+
+
+--
+-- Name: SEQUENCE galaxy_ai_runs_id_seq; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.galaxy_ai_runs_id_seq TO authenticated;
+GRANT SELECT,USAGE ON SEQUENCE public.galaxy_ai_runs_id_seq TO service_role;
+
+
+--
 -- Name: TABLE galaxy_suggestions; Type: ACL; Schema: public; Owner: -
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.galaxy_suggestions TO service_role;
 GRANT SELECT ON TABLE public.galaxy_suggestions TO authenticated;
+
+
+--
+-- Name: TABLE galaxy_wikis; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.galaxy_wikis TO service_role;
 
 
 --

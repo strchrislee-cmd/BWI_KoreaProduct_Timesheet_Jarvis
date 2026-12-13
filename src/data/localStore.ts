@@ -46,7 +46,7 @@ import { canEditPlan, cleanPlan, planProblem, type PlanEvent, type PlanEventInpu
 import type { NewsKind, TeamNews } from '../domain/news'
 import { LEAVE_EDIT_PROBLEM, LEAVE_FOR_OTHERS_PROBLEM, LEAVE_LABEL, canDeleteLeave, canSetLeaveFor, leaveRange, type LeaveBalance, type LeaveEdit } from '../domain/leave'
 import { unappliedItems } from '../domain/proposals'
-import { momentProblem, type GalaxySuggestion, type MomentInput, type SuggestionStatus, type TaskMoment } from '../domain/galaxy'
+import { momentProblem, type GalaxyAiRun, type GalaxySuggestion, type MomentInput, type SuggestionStatus, type TaskMoment } from '../domain/galaxy'
 import { addDays, isWeekend } from '../domain/time'
 
 // Demo mode: same behaviour as the Supabase schema, persisted in localStorage.
@@ -151,7 +151,7 @@ function seed(): DemoState {
         team: '',
       },
     ],
-    org: { ai_enabled: false, ai_model: AI_MODEL, ai_daily_limit: 10, chip_chars: CHIP_CHARS },
+    org: { ai_enabled: false, ai_model: AI_MODEL, ai_daily_limit: 10, chip_chars: CHIP_CHARS, galaxy_ai_enabled: false, galaxy_ai_monthly_usd: 10 },
     projects,
     aliases: SEED_ALIASES.map((a) => ({
       id: uid(),
@@ -251,7 +251,7 @@ export class LocalStore implements DataStore {
         teamNews: saved.teamNews ?? [],
         newsReads: saved.newsReads ?? [],
         accessRequests: saved.accessRequests ?? [],
-        org: { ...saved.org, ai_model: AI_MODEL, ai_daily_limit: saved.org.ai_daily_limit ?? 10, chip_chars: saved.org.chip_chars ?? CHIP_CHARS },
+        org: { ...saved.org, ai_model: AI_MODEL, ai_daily_limit: saved.org.ai_daily_limit ?? 10, chip_chars: saved.org.chip_chars ?? CHIP_CHARS, galaxy_ai_enabled: saved.org.galaxy_ai_enabled ?? false, galaxy_ai_monthly_usd: saved.org.galaxy_ai_monthly_usd ?? 10 },
         aiKeyHint: saved.aiKeyHint ?? null,
         aiUsage: saved.aiUsage ?? [],
         proposals: saved.proposals ?? [],
@@ -1642,6 +1642,11 @@ export class LocalStore implements DataStore {
     if (!g || !this.visibleCard(g.card_a) || !this.visibleCard(g.card_b)) throw new Error('이 제안선은 두 카드를 다 볼 수 있는 사람만 판단합니다.')
     const decided = status === 'suggested' ? { decided_by: null, decided_at: null } : { decided_by: DEMO_USER_ID, decided_at: new Date().toISOString() }
     this.mutate((s) => Object.assign(s.galaxySuggestions.find((x) => x.id === id)!, { status, ...decided }))
+  }
+  /** Demo: the night job runs only on the server, so there is nothing to list */
+  async listGalaxyAiRuns(_since: string): Promise<GalaxyAiRun[]> {
+    if (this.me().role !== 'admin') throw new Error('관리자만 봅니다.')
+    return []
   }
   async updateLeave(id: string, edit: LeaveEdit) {
     // as 0038: the person, whoever put it in, an admin; whose it is and who put it in stay; the news follows

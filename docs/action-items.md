@@ -165,5 +165,10 @@
 - DB 변경 `0042_galaxy_moments.sql` · `0043_moment_images.sql`(Storage 버킷 `moments`) — **서울 DB 적용 완료**(2026-12-13, 사용자 승인 뒤 Claude가 MCP로, 적용 기록 43개) · 구조 확인(표 2개 · RLS 정책 5개 · 수정 트리거 · 판단 함수 security definer · 비로그인 읽기 없음 · 버킷 `moments` 비공개 1MB WebP/JPEG · Storage 정책 3개). 배포는 사용자 요청 때.
 - 다음: B 밤 AI 태그(관리자 켜기 · 한 달 한도), C 매주 위키 빌드 · AI 제안 가져오기(먼저 Vercel에서 메모리 스토어 쓰기 확인).
 
+## Galaxy 2단계(B): 밤 AI 태그 · 프로젝트 위키에 모멘트 원문 · 한 달 US$10 — 2026-12-13 개발 ([작업 기록](./worklog/2026-12-13.md) 3)
+- DB 변경 `0044_galaxy_night.sql`(설정 2열 · `galaxy_wikis` · `galaxy_ai_runs`) · `0045_galaxy_schedule.sql`(매일 02:30 pg_cron → `api/galaxy/nightly`) — **서울 DB 적용은 사용자 확인 뒤**. 배포는 사용자 요청 때(1단계 A와 함께).
+- 배포 뒤 확인: 관리 → Galaxy AI 켜기 → 모멘트 하나 쓰기 → 밤 작업을 한 번 불러(02:30을 기다리거나, 사용자 승인 뒤 DB에서 같은 요청) → 지난 밤 줄 · 모멘트의 AI 태그 · 위키 파일 확인. **메모리 스토어 쓰기는 아직 운영 키로 확인하지 않음**(이 세션은 api.anthropic.com에 못 나감) — 실패하면 지난 밤 줄에 까닭이 나옴.
+- 남은 일: C 매주 위키 빌드 · AI 제안 가져오기(같은 한 달 한도 안에서).
+
 ## 그 다음 (후보, 로드맵)
 - 위키와 설계 규칙 · 체크리스트, 위키 질문 창구, 해시태그, Obsidian 연동, Wrike 읽기 전용, FMEA 조치 추적, 활동 피드.

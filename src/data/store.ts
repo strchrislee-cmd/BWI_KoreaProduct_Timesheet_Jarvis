@@ -28,7 +28,7 @@ import type { ProjectDeletion, ProjectScope, ShareRequest } from '../domain/proj
 import type { QuickLink, QuickLinkNote } from '../domain/quickLinks'
 import type { TeamNews } from '../domain/news'
 import type { CardMerge } from '../domain/cardMerges'
-import type { GalaxySuggestion, MomentInput, SuggestionStatus, TaskMoment } from '../domain/galaxy'
+import type { GalaxyAiRun, GalaxySuggestion, MomentInput, SuggestionStatus, TaskMoment } from '../domain/galaxy'
 import type { BoardComment, BoardPost, BoardPostEdit, BoardRead, BoardTag } from '../domain/board'
 import type { PlanEvent, PlanEventInput } from '../domain/planner'
 import type { LeaveBalance, LeaveEdit } from '../domain/leave'
@@ -294,6 +294,8 @@ export interface DataStore {
   listGalaxySuggestions(projectId: string): Promise<GalaxySuggestion[]>
   /** 맞아요 (confirmed) · 아니에요 (dismissed) · 되돌리기 (suggested) */
   decideGalaxySuggestion(id: string, status: SuggestionStatus): Promise<void>
+  /** admins: Galaxy AI's requests and nights since `since` (ISO time), newest first (written by the server, 0044) */
+  listGalaxyAiRuns(since: string): Promise<GalaxyAiRun[]>
 
   /** Admins: every record they can read, table by table, for a JSON backup (no keys or invite tokens) */
   exportBackup(): Promise<Backup>

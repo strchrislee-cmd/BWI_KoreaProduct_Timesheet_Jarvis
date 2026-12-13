@@ -84,6 +84,59 @@ export function linkQueryAt(body: string, caret: number): { start: number; query
 /** a moment's picture after shrinking: 720p (long side 1280, short side 720), WebP at a low quality */
 export const MOMENT_IMAGE = { long: 1280, short: 720, quality: 0.75 } as const
 
+// ── 밤 작업 (2단계, DB 0044) ──
+
+/** what one night did (galaxy_ai_runs.summary of kind 'night') */
+export interface NightSummary {
+  /** projects whose wiki files changed */
+  projects?: number
+  /** moments given AI tags */
+  tagged?: number
+  /** wiki files written and removed */
+  written?: number
+  deleted?: number
+  /** why it stopped early: 'limit' (this month's cost) · 'time' · 'error' · 'no-key' */
+  stopped?: string | null
+  errors?: string[]
+  /** this month's Galaxy AI cost after the night */
+  month_usd?: number
+}
+
+export interface GalaxyAiRun {
+  id: number
+  /** 'tags': one AI request (its cost) · 'night': one night (what it did) */
+  kind: 'tags' | 'night'
+  group_project_id: string | null
+  model: string | null
+  moments: number
+  input_tokens: number
+  output_tokens: number
+  cost_usd: number
+  summary: NightSummary
+  created_at: string
+}
+
+/** the first moment of this month in Korea, as UTC ISO ("2026-11-30T15:00:00.000Z" on 2026-12-13) */
+export const koreaMonthStart = (now: Date) => new Date(`${new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 7)}-01T00:00:00+09:00`).toISOString()
+
+/** the admin's numbers: this month's cost and requests, and the last night */
+export function galaxyAiMonth(runs: GalaxyAiRun[], now: Date) {
+  const start = koreaMonthStart(now)
+  const month = runs.filter((r) => r.kind === 'tags' && Date.parse(r.created_at) >= Date.parse(start))
+  const nights = runs.filter((r) => r.kind === 'night').sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+  return { cost: month.reduce((n, r) => n + r.cost_usd, 0), requests: month.length, moments: month.reduce((n, r) => n + r.moments, 0), lastNight: nights[0] ?? null }
+}
+
+const STOPPED: Record<string, string> = { limit: '이번 달 한도에 닿아 AI 태그를 멈춤', time: '시간이 다 되어 나머지는 다음 밤에', error: 'AI 오류로 태그를 멈춤', 'no-key': 'AI 키가 없음' }
+
+/** one night in words: "모멘트 6개 태그 · 위키 파일 3개 씀 · 1개 지움" (+ why it stopped) */
+export function nightText(s: NightSummary): string {
+  const parts = [`모멘트 ${s.tagged ?? 0}개 태그`, `위키 파일 ${s.written ?? 0}개 씀`]
+  if (s.deleted) parts.push(`${s.deleted}개 지움`)
+  if (s.stopped) parts.push(STOPPED[s.stopped] ?? s.stopped)
+  return parts.join(' · ')
+}
+
 // ── AI 제안선 ──
 
 export type SuggestionStatus = 'suggested' | 'confirmed' | 'dismissed'

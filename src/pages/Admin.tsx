@@ -10,6 +10,7 @@ import { useAsync } from '../lib/hooks'
 import { useT } from '../lib/i18n'
 import { ROLES, roleLabel } from '../domain/roles'
 import { AdminAi } from './AdminAi'
+import { AdminGalaxyAi } from './AdminGalaxyAi'
 import { AdminBackup } from './AdminBackup'
 import { AdminChips } from './AdminChips'
 import { AdminTeams } from './AdminTeams'
@@ -326,6 +327,10 @@ export function Admin() {
 
       <div className="mt-4">
         <AdminAi profiles={profiles.data ?? []} />
+      </div>
+
+      <div className="mt-4">
+        <AdminGalaxyAi />
       </div>
 
       <div className="mt-4">

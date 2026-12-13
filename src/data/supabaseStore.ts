@@ -39,7 +39,7 @@ import { postProblem, type BoardComment, type BoardPost, type BoardPostEdit, typ
 import { cleanPlan, planProblem, type PlanEvent, type PlanEventInput } from '../domain/planner'
 import { currentPushEndpoint } from '../lib/push'
 import { CHIP_CHARS } from '../domain/chips'
-import { momentProblem, type GalaxySuggestion, type MomentInput, type SuggestionStatus, type TaskMoment } from '../domain/galaxy'
+import { momentProblem, type GalaxyAiRun, type GalaxySuggestion, type MomentInput, type SuggestionStatus, type TaskMoment } from '../domain/galaxy'
 
 type Result<T> = { data: T | null; error: { message: string } | null }
 
@@ -66,6 +66,7 @@ const NEEDS_0030 = '카드 삭제는 DB 변경 0030을 실행한 뒤에 쓸 수 
 const NEEDS_0031 = 'Parental leave · Gemba walk는 DB 변경 0031을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0042 = 'Galaxy 모멘트 · 제안선은 DB 변경 0042를 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0043 = '모멘트 사진은 DB 변경 0043(사진 저장소)을 실행한 뒤에 쓸 수 있습니다.'
+const NEEDS_0044 = 'Galaxy AI는 DB 변경 0044 · 0045를 실행한 뒤에 쓸 수 있습니다.'
 const MOMENT_COLUMNS = 'id, card_id, author_id, title, body, images, tags, ai_tags, ai_tagged_at, created_at, edited_at'
 
 function must<T>(res: Result<T>): T {
@@ -152,9 +153,17 @@ export class SupabaseStore implements DataStore {
     must(await this.sb.from('profiles').update(patch).eq('id', id))
   }
   async getOrgSettings() {
-    // ai_daily_limit arrives with migration 0014, chip_chars with 0034
+    // ai_daily_limit arrives with migration 0014, chip_chars with 0034, galaxy_ai_* with 0044
     const s = must<Partial<OrgSettings>>(await this.sb.from('org_settings').select('*').eq('id', 1).single())
-    return { ai_enabled: !!s.ai_enabled, ai_model: s.ai_model ?? '', ai_daily_limit: s.ai_daily_limit ?? 10, chip_chars: s.chip_chars ?? CHIP_CHARS }
+    return {
+      ai_enabled: !!s.ai_enabled,
+      ai_model: s.ai_model ?? '',
+      ai_daily_limit: s.ai_daily_limit ?? 10,
+      chip_chars: s.chip_chars ?? CHIP_CHARS,
+      // 0044
+      galaxy_ai_enabled: !!s.galaxy_ai_enabled,
+      galaxy_ai_monthly_usd: Number(s.galaxy_ai_monthly_usd ?? 10),
+    }
   }
   async updateOrgSettings(patch: Partial<OrgSettings>) {
     must(await this.sb.from('org_settings').update(patch).eq('id', 1))
@@ -929,6 +938,11 @@ export class SupabaseStore implements DataStore {
     if (missingFn(res, 'decide_galaxy_suggestion')) throw new Error(NEEDS_0042)
     if (res.error && /not allowed/.test(res.error.message)) throw new Error('이 제안선은 두 카드를 다 볼 수 있는 사람만 판단합니다.')
     must(res)
+  }
+  async listGalaxyAiRuns(since: string) {
+    const res = await this.sb.from('galaxy_ai_runs').select('*').gte('created_at', since).order('created_at', { ascending: false })
+    if (missingTable(res, 'galaxy_ai_runs')) throw new Error(NEEDS_0044)
+    return must<GalaxyAiRun[]>(res).map((r) => ({ ...r, cost_usd: Number(r.cost_usd) }))
   }
 
   async listInvitations() {
