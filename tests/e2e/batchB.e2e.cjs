@@ -1,6 +1,7 @@
 // Browser test for batch B (B1–B8, B10) in demo mode. Run: SHOTS=shots node batchB.e2e.cjs
 const { chromium } = require('playwright')
 const path = require('path')
+const { openTile } = require('./settingsTile.cjs')
 const E = __dirname
 const BASE = 'http://localhost:4173'
 const SHOTS = process.env.SHOTS ? path.join(E, process.env.SHOTS) : null
@@ -215,6 +216,7 @@ const expect = (cond, msg) => {
   expect((await page.locator(BG).evaluate((el) => el.toDataURL())) !== shotA, 'B4 the picture actually changes (it flows)')
 
   await page.goto(BASE + '/settings')
+  await openTile(page, 'background')
   const PV = '[data-testid="gradient-preview"]'
   await page.locator(PV).waitFor()
   expect((await flow(PV)).renderer === 'webgl' && (await page.getByTestId('flow-speed-hint').innerText()).includes('약 16초'), 'B4 Settings shows a live preview and "약 16초" for 보통')
@@ -225,7 +227,7 @@ const expect = (cond, msg) => {
   f1 = await flow(PV)
   const fast = (f1.time - f0.time) / 1.5
   expect(fast > 1.3 && (await flow(PV)).speed === 'fast' && (await flow(BG)).speed === 'fast', `B4 빠르게: preview and background switch at once (measured ${fast.toFixed(2)}×)`)
-  if (SHOTS) await page.locator('section', { hasText: '무작위 그라데이션 패턴' }).screenshot({ path: path.join(SHOTS, 'c_04_settings_flow.png') })
+  if (SHOTS) await page.locator('[role="dialog"]', { hasText: '무작위 그라데이션 패턴' }).screenshot({ path: path.join(SHOTS, 'c_04_settings_flow.png') })
   const seed0 = await page.locator(BG).getAttribute('data-seed')
   await page.getByRole('button', { name: '다른 패턴' }).click()
   await page.waitForFunction((s) => document.querySelector('[data-testid="app-background"]').dataset.seed !== s, seed0)
@@ -255,6 +257,7 @@ const expect = (cond, msg) => {
   const rmPage = await rm.newPage()
   await rmPage.goto(BASE + '/settings')
   await rmPage.getByTestId('app-background').waitFor()
+  await openTile(rmPage, 'background')
   const rmFlow = await rmPage.getByTestId('app-background').evaluate((el) => el.dataset.animated)
   expect(rmFlow === 'false' && (await rmPage.getByText('동작 줄이기').isVisible()), 'B4 no motion when the OS asks for reduced motion (and Settings says so)')
   await rm.close()
@@ -262,6 +265,7 @@ const expect = (cond, msg) => {
   // ═══ B3 — liquid glass ═══
   const glassCard = page.locator('section.glass').first()
   expect((await css(glassCard, 'backdropFilter')).startsWith('blur(18px)'), 'B3 default UI style is blur')
+  await openTile(page, 'ui-style')
   await page.getByLabel('리퀴드 글래스').check()
   await page.waitForFunction(() => document.documentElement.dataset.ui === 'liquid')
   expect((await page.evaluate(() => document.documentElement.dataset.refraction)) === 'on', 'B3 Chromium → refraction on')
@@ -284,6 +288,7 @@ const expect = (cond, msg) => {
   expect(p.uiStyle === 'liquid' && p.background.speed === 'fast' && p.background.animate === true && Object.keys(p.categoryColors).length >= 1, 'B8 UI style, flow and project colors saved in the user preferences')
   await page.goto(BASE + '/settings')
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'b_04_settings.png') })
+  await openTile(page, 'ui-style')
   await page.getByLabel('블러').check()
   await page.waitForFunction(() => document.documentElement.dataset.ui === 'blur')
   expect((await css(page.locator('section.glass').first(), 'backdropFilter')).startsWith('blur(18px)'), 'B3 switching back to 블러')

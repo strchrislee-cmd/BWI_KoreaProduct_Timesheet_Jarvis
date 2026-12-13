@@ -3,6 +3,7 @@
 // the window is in batchO.
 // REPORT=1 writes docs/test-reports/<date>-templates-table/ (see report.cjs).
 const { chromium } = require('playwright')
+const { openTile } = require('./settingsTile.cjs')
 const { createReport } = require('./report.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
 
@@ -141,6 +142,7 @@ const report = createReport({
 
   // ── Korean names ─────────────────────────────────────────────────────────
   await page.goto(BASE + '/settings')
+  await openTile(page, 'ui-style')
   await page.getByRole('radiogroup', { name: 'Language' }).getByLabel('한국어').check()
   await page.goto(BASE + '/timesheets?date=2026-11-16')
   await rows.first().waitFor()
@@ -150,6 +152,7 @@ const report = createReport({
   await page.mouse.move(700, 120)
   await report.shot(page, { caption: '한국어 화면', marks: [{ target: headRow, n: c10, label: '프로젝트 · 유형 · 업무' }, { target: panel.locator('thead'), n: c10 }] })
   await page.goto(BASE + '/settings')
+  await openTile(page, 'ui-style')
   await page.getByRole('radiogroup', { name: 'Language' }).getByLabel('English').check()
 
   // phones keep applying repeated tasks from the entry sheet

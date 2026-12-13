@@ -1,5 +1,6 @@
 // Browser smoke test of JARVIS in demo mode (localStorage). Run: node e2e.cjs
 const { chromium } = require('playwright')
+const { openTile } = require('./settingsTile.cjs')
 const { autoConfirm } = require('./confirm.cjs')
 const path = require('path')
 const E = __dirname
@@ -160,6 +161,7 @@ function expect(cond, msg) {
 
   // Settings
   await page.goto(BASE + '/settings')
+  await openTile(page, 'profile')
   await page.getByLabel('Engineer code').fill('JP')
   await page.getByRole('button', { name: 'Save profile' }).click()
   await page.getByRole('status').filter({ hasText: 'Profile saved' }).waitFor()

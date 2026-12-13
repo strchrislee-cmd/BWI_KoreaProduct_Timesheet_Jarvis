@@ -4,6 +4,7 @@ import { Button, ErrorNote, Field, Modal, cx } from '../../components/ui'
 import { useStore } from '../../data/StoreContext'
 import { MOMENT_IMAGE, MOMENT_LIMITS, linkQueryAt, momentProblem, parseTags, type GalaxyStar, type TaskMoment } from '../../domain/galaxy'
 import { shrinkImage } from '../../lib/imageShrink'
+import { PhotoMarkup } from './PhotoMarkup'
 
 /** a picture of the moment: saved (path) or pasted now (blob, uploaded when the moment is saved) */
 type Pic = { path?: string; blob?: Blob; ext?: 'webp' | 'jpg'; url: string; note?: string }
@@ -11,6 +12,7 @@ type Pic = { path?: string; blob?: Blob; ext?: 'webp' | 'jpg'; url: string; note
 /**
  * 모멘트 쓰기 (2026-12-13): a title, the text ([[ opens the Task IDs of this project), pictures by Ctrl+V (shrunk to
  * 720p WebP before they are kept) and the writer's tags. Pasted pictures are uploaded only when the moment is saved.
+ * Each pasted picture opens 사진 편집 first (2026-12-14: arrows, shapes, text, time stamp), one after another.
  * From a Work log row (M, 0046) it keeps the row's Content: the rows with the same Content show it as M1 · M2.
  */
 export function MomentEditor({
@@ -44,6 +46,8 @@ export function MomentEditor({
   const [pick, setPick] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** pasted pictures (already shrunk) waiting for 사진 편집, first one open */
+  const [toEdit, setToEdit] = useState<{ url: string }[]>([])
   const area = useRef<HTMLTextAreaElement>(null)
   const nextCaret = useRef<number | null>(null)
   const tags = parseTags(tagText)
@@ -71,24 +75,39 @@ export function MomentEditor({
     setPick(0)
   }
 
+  // the demo keeps pictures in this browser: smaller there
+  const demo = store.mode !== 'supabase'
+  const quality = demo ? 0.6 : MOMENT_IMAGE.quality
+  const objectUrl = (blob: Blob) => {
+    const url = URL.createObjectURL(blob)
+    made.current.push(url)
+    return url
+  }
+
   async function addPictures(files: File[]) {
     setError(null)
-    const room = MOMENT_LIMITS.images - pics.length
+    const room = MOMENT_LIMITS.images - pics.length - toEdit.length
     if (files.length > room) setError(`사진은 ${MOMENT_LIMITS.images}장까지입니다.`)
-    // the demo keeps pictures in this browser: smaller there
-    const demo = store.mode !== 'supabase'
     for (const f of files.slice(0, Math.max(0, room))) {
       try {
-        const { blob, ext } = await shrinkImage(f, demo ? 960 : MOMENT_IMAGE.long, demo ? 0.6 : MOMENT_IMAGE.quality, demo ? 540 : MOMENT_IMAGE.short)
-        const url = URL.createObjectURL(blob)
-        made.current.push(url)
-        const bmp = await createImageBitmap(blob)
-        const note = `${bmp.width}×${bmp.height} · ${ext === 'webp' ? 'WebP' : 'JPEG'} · ${Math.round(blob.size / 1024)}KB`
-        bmp.close()
-        setPics((p) => [...p, { blob, ext, url, note }])
+        const { blob } = await shrinkImage(f, demo ? 960 : MOMENT_IMAGE.long, quality, demo ? 540 : MOMENT_IMAGE.short)
+        setToEdit((q) => [...q, { url: objectUrl(blob) }])
       } catch (e) {
         setError((e as Error).message)
       }
+    }
+  }
+
+  /** 사진 편집 → 사진 넣기: the picture with its marks joins the moment */
+  async function keepEdited(blob: Blob, ext: 'webp' | 'jpg') {
+    setToEdit((q) => q.slice(1))
+    try {
+      const bmp = await createImageBitmap(blob)
+      const note = `${bmp.width}×${bmp.height} · ${ext === 'webp' ? 'WebP' : 'JPEG'} · ${Math.round(blob.size / 1024)}KB`
+      bmp.close()
+      setPics((p) => [...p, { blob, ext, url: objectUrl(blob), note }])
+    } catch (e) {
+      setError((e as Error).message)
     }
   }
 
@@ -199,7 +218,7 @@ export function MomentEditor({
         )}
         {pics.length === 0 && (
           <p className="flex items-center gap-2 rounded-control border border-dashed border-black/15 px-3 py-2 text-xs text-muted">
-            <ImagePlus size={14} /> 사진은 내용 칸에 Ctrl+V로 붙여 넣습니다 (4장까지, 한 장 약 100KB).
+            <ImagePlus size={14} /> 사진은 내용 칸에 Ctrl+V로 붙여 넣습니다 (4장까지, 한 장 약 100KB). 붙여 넣으면 사진 편집(화살표 · 도형 · 글자 · 타임스탬프)이 먼저 열립니다.
           </p>
         )}
         <Field label="내 태그" hint="띄어쓰기나 쉼표로 나눕니다. AI 태그는 다음 단계의 밤 작업이 글만 읽고 붙이며, 쓴 사람과 관리자가 지울 수 있습니다.">
@@ -236,6 +255,7 @@ export function MomentEditor({
           </Button>
         </div>
       </div>
+      {toEdit[0] && <PhotoMarkup key={toEdit[0].url} src={toEdit[0].url} quality={quality} onDone={({ blob, ext }) => void keepEdited(blob, ext)} onCancel={() => setToEdit((q) => q.slice(1))} />}
     </Modal>
   )
 }

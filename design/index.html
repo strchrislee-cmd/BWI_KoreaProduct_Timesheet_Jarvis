@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
 <!-- the same file the app reads: change a colour there and this page follows -->
 <link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="../src/assets/fonts/fonts.css">
 <style>
 /* VOICE work: a colour spec sheet for the team that builds TeamEmbedded
    IDEA a printed swatch card next to the real screen it governs
@@ -189,6 +190,24 @@ td.n{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
       </div>
       <p class="cap" style="color:var(--pg-mute)">초록은 완료 표시에만, 주황은 경고 · NEW · 미매핑에만 씁니다.</p>
     </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>글꼴 · 굵기: 에이투지체 하나, 아홉 굵기</h2>
+    <p class="lead" style="margin-top:0">앱의 글꼴은 에이투지체(A2Z) 하나입니다. 무게 차이로 제목 → 카드 제목 → 이름표 → 본문 → 도움말 순서를 보여 줍니다. 300 이하는 큰 글자나 도움말에만 씁니다 (README § 6).</p>
+    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>굵기</th><th>보기</th><th>Tailwind</th><th>역할</th></tr></thead><tbody>
+        <tr><td class="mono">900 Black</td><td style="font-family:A2Z,sans-serif;font-weight:900;font-size:22px">30분 기록 · 회의 08:30</td><td><code>font-black</code></td><td>페이지 제목 · 브랜드</td></tr>
+        <tr><td class="mono">800 ExtraBold</td><td style="font-family:A2Z,sans-serif;font-weight:800;font-size:22px">30분 기록 · 회의 08:30</td><td><code>font-extrabold</code></td><td>강조 숫자</td></tr>
+        <tr><td class="mono">700 Bold</td><td style="font-family:A2Z,sans-serif;font-weight:700;font-size:22px">30분 기록 · 회의 08:30</td><td><code>font-bold</code></td><td>카드 · 창 제목</td></tr>
+        <tr><td class="mono">600 SemiBold</td><td style="font-family:A2Z,sans-serif;font-weight:600;font-size:22px">30분 기록 · 회의 08:30</td><td><code>font-semibold</code></td><td>버튼 · 탭 · 칩 · 이름표</td></tr>
+        <tr><td class="mono">500 Medium</td><td style="font-family:A2Z,sans-serif;font-weight:500;font-size:22px">30분 기록 · 회의 08:30</td><td><code>font-medium</code></td><td>지금 값</td></tr>
+        <tr><td class="mono">400 Regular</td><td style="font-family:A2Z,sans-serif;font-weight:400;font-size:22px">30분 기록 · 회의 08:30</td><td><code>font-normal</code></td><td>본문</td></tr>
+        <tr><td class="mono">300 Light</td><td style="font-family:A2Z,sans-serif;font-weight:300;font-size:22px">30분 기록 · 회의 08:30</td><td><code>font-light</code></td><td>도움말</td></tr>
+        <tr><td class="mono">200 ExtraLight</td><td style="font-family:A2Z,sans-serif;font-weight:200;font-size:22px">30분 기록 · 회의 08:30</td><td><code>font-extralight</code></td><td>큰 시계</td></tr>
+        <tr><td class="mono">100 Thin</td><td style="font-family:A2Z,sans-serif;font-weight:100;font-size:22px">30분 기록 · 회의 08:30</td><td><code>font-thin</code></td><td>큰 장식 문장</td></tr>
+    </tbody></table></div>
   </div>
 </section>
 

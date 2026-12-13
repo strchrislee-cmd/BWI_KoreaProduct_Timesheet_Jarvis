@@ -2,6 +2,7 @@
 // 30-minute reminder setting (off / 직접 입력 / Doing 카드로 기록) that Daily Kanban → Log Enable shares.
 // REPORT=1 writes docs/test-reports/<date>-cleanup/ (see report.cjs).
 const { chromium } = require('playwright')
+const { openTile } = require('./settingsTile.cjs')
 const { createReport } = require('./report.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
 const DAY = '2026-11-27'
@@ -81,12 +82,13 @@ const fakeNotification = () => {
   // ── test accounts ──
   const hidden = { org: await orgPeople(), team: await teamRow() }
   await page.goto(BASE + '/settings')
+  await openTile(page, 'testdata')
   const card = page.getByRole('checkbox', { name: 'Show test data' })
   const adminSees = await card.count()
   await card.check()
   await page.waitForTimeout(300)
   await page.mouse.move(700, 10)
-  await report.shot(page, { caption: '관리자 Settings: 테스트 데이터 보기 (관리자에게만 보이는 체크)', marks: [{ target: card.locator('xpath=ancestor::section[1]'), n: 2, label: '관리자만' }] })
+  await report.shot(page, { caption: '관리자 Settings: 테스트 데이터 보기 (관리자에게만 보이는 체크)', marks: [{ target: card.locator('xpath=ancestor::*[@role="dialog"][1]'), n: 2, label: '관리자만' }] })
   const shown = { org: await orgPeople(), team: await teamRow() }
   const c1 = report.check({
     name: '테스트 계정은 기본으로 숨김, 관리자가 테스트 데이터 보기를 켜면 보임',
@@ -129,6 +131,7 @@ const fakeNotification = () => {
 
   // ── one 30-minute reminder setting ──
   await page.goto(BASE + '/settings')
+  await openTile(page, 'notifications')
   const reminders = page.getByRole('checkbox', { name: '30-minute reminders' })
   const style = page.getByLabel('Reminder style')
   const before = { on: await reminders.isChecked(), style: await style.count() }
@@ -138,7 +141,7 @@ const fakeNotification = () => {
   await style.selectOption('doing')
   await page.waitForTimeout(300)
   await page.mouse.move(700, 10)
-  await report.shot(page, { caption: 'Settings → 알림: 30분마다 기록 알림 하나, 방식은 직접 입력 / Doing 카드로 기록', marks: [{ target: reminders.locator('xpath=ancestor::section[1]'), n: 3, label: '설정 하나' }] })
+  await report.shot(page, { caption: 'Settings → 알림: 30분마다 기록 알림 하나, 방식은 직접 입력 / Doing 카드로 기록', marks: [{ target: reminders.locator('xpath=ancestor::*[@role="dialog"][1]'), n: 3, label: '설정 하나' }] })
   await page.goto(BASE + `/timesheets/kanban?date=${DAY}`)
   const logEnable = page.getByRole('checkbox', { name: 'Log Enable' })
   await logEnable.waitFor()
@@ -146,6 +149,7 @@ const fakeNotification = () => {
   await logEnable.uncheck()
   await page.waitForTimeout(300)
   await page.goto(BASE + '/settings')
+  await openTile(page, 'notifications')
   const afterOff = { on: await reminders.isChecked(), saved: await state((st) => st.profiles[0].preferences.reminder) }
   report.check({
     name: '30분 기록 알림은 설정 하나: 끔 / 직접 입력 / Doing 카드로 기록, Log Enable은 같은 설정',
@@ -163,6 +167,7 @@ const fakeNotification = () => {
       delete me.preferences.reminder
     }, prefs)
     await page.goto(BASE + '/settings')
+    await openTile(page, 'notifications')
     const on = await reminders.isChecked()
     const s = on ? await style.inputValue() : ''
     await page.goto(BASE + `/timesheets/kanban?date=${DAY}`)

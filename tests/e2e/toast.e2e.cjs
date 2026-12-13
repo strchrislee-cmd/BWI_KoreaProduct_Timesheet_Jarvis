@@ -1,6 +1,7 @@
 // 11-24 (5): 30-min reminder toast — type an entry, "이전 업무 계속", "나중에", Settings try-it, phone layout.
 // Demo build with a fake clock (Mon 2026-11-16; demo hours 07:30–16:30, lunch 12:00–13:00).
 const { chromium } = require('playwright')
+const { openTile } = require('./settingsTile.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
 let step = 0
 const ok = (m) => console.log(`  ✓ ${++step}. ${m}`)
@@ -21,6 +22,7 @@ const { fakeNotifications: fakeNotification } = require('./fakeNotify.cjs')
 
   // reminders on, and one entry at 09:00 (slot 18) to continue from
   await page.goto(BASE + '/settings')
+  await openTile(page, 'notifications')
   await page.getByLabel('30-minute reminders').check()
   await page.getByRole('button', { name: '입력 창 띄워 보기' }).waitFor()
   const label = await page.evaluate(() => {
@@ -70,6 +72,7 @@ const { fakeNotifications: fakeNotification } = require('./fakeNotify.cjs')
 
   // Settings try-it button
   await page.goto(BASE + '/settings')
+  await openTile(page, 'notifications')
   await page.getByRole('button', { name: '입력 창 띄워 보기' }).click()
   await toast.waitFor()
   await page.screenshot({ path: __dirname + '/shots/toast-settings.png' })
@@ -81,6 +84,7 @@ const { fakeNotifications: fakeNotification } = require('./fakeNotify.cjs')
   await phone.addInitScript(fakeNotification)
   const m = await phone.newPage()
   await m.goto(BASE + '/settings')
+  await openTile(m, 'notifications')
   await m.getByLabel('30-minute reminders').check()
   await m.evaluate(() => window.dispatchEvent(new Event('teamembedded:reminder-toast')))
   const t = m.getByRole('dialog', { name: '30-min reminder' })

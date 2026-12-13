@@ -18,7 +18,7 @@ const report = createReport({
     '달력 버튼은 날짜 칸의 달력(브라우저 날짜 고르기)을 엶. 날짜 칸 안의 기본 달력 아이콘은 숨김(버튼이 따로 있으니).',
     'Today는 오늘로 가고, 오늘이면 흐리게 꺼짐.',
     '휴대폰(360 · 390px, 글꼴 3개 모두): 한 줄에 들어가고 가로로 넘치지 않음, 날짜도 잘리지 않음(요일 · 달력 버튼은 숨김, 날짜를 누르면 휴대폰 달력이 열림).',
-    '(추가 요청 2026-12-08 "날짜 표현한 부분을 해당 칸에 가운데정렬 해주세요. Today 처럼요") 날짜 글자는 칸 가운데, 에이투지체 · Paperlogy · Freesentation 어느 글꼴에서도 잘리지 않음.',
+    '(추가 요청 2026-12-08 "날짜 표현한 부분을 해당 칸에 가운데정렬 해주세요. Today 처럼요") 날짜 글자는 칸 가운데, 잘리지 않음 (2026-12-14부터 글꼴은 에이투지체 하나).',
   ],
 })
 
@@ -97,7 +97,7 @@ const report = createReport({
   }
   const fontWas = await page.evaluate(() => document.documentElement.dataset.font ?? '')
   const centred = []
-  for (const font of ['a2z', 'paperlogy', 'freesentation']) {
+  for (const font of ['a2z']) {
     await page.evaluate(async (f) => {
       document.documentElement.dataset.font = f
       await document.fonts.ready
@@ -109,7 +109,7 @@ const report = createReport({
   await page.waitForTimeout(200)
   const cCentre = report.check({
     name: '날짜는 칸 가운데(Today처럼), 어느 글꼴에서도 잘리지 않음',
-    expected: '글꼴 3개 모두 글자 왼쪽 · 오른쪽 여백 차이 2px 이하, 양쪽 여백 4px 이상(잘리지 않음)',
+    expected: '에이투지체(하나뿐인 글꼴, 2026-12-14)로 글자 왼쪽 · 오른쪽 여백 차이 2px 이하, 양쪽 여백 4px 이상(잘리지 않음)',
     actual: centred.map((c) => `${c.font}: 칸 ${c.w}px · 왼쪽 ${c.left} / 오른쪽 ${c.right}`).join(' · '),
     how: '날짜 칸 캡처에서 어두운(글자) 픽셀의 왼쪽 · 오른쪽 끝까지 거리, data-font를 바꿔 가며',
     pass: centred.every((c) => Math.abs(c.left - c.right) <= 2 && c.left >= 4 && c.right >= 4),
@@ -175,7 +175,7 @@ const report = createReport({
     await page.setViewportSize({ width, height: 844 })
     await page.goto(BASE + `/work/weekly?date=${TODAY}`)
     await field().waitFor()
-    for (const font of ['a2z', 'paperlogy', 'freesentation']) {
+    for (const font of ['a2z']) {
       const phone = await bar().evaluate(async (el, font) => {
         const was = document.documentElement.dataset.font
         document.documentElement.dataset.font = font
@@ -192,7 +192,7 @@ const report = createReport({
   }
   const hidden = { cal: await page.getByRole('button', { name: 'Open calendar' }).isVisible(), day: await page.getByTestId('date-weekday').isVisible() }
   const cPhone = report.check({
-    name: '휴대폰(360 · 390px, 글꼴 3개): 한 줄, 넘치지 않음',
+    name: '휴대폰(360 · 390px, 에이투지체): 한 줄, 넘치지 않음',
     expected: '버튼이 모두 한 줄 · 칸 안에서 끝남 · 칸이 화면 안 · 날짜 안 잘림 · 페이지(Weekly Result) 가로 넘침 없음 · 요일과 달력 버튼은 숨김',
     actual: phones.map((p) => `${p.width}px ${p.font}: 칸 ${p.left}–${p.right}, 끝 ${p.last}, 줄 ${p.tops}, 페이지 ${p.page}/${p.vw}${p.clipped ? ', 잘림' : ''}`).join(' · ') + ` · 달력 보임=${hidden.cal} · 요일 보임=${hidden.day}`,
     how: '날짜 칸 자식들의 위치 · scrollWidth (글꼴은 data-font로 바꿔 잼)',

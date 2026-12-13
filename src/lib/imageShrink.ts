@@ -13,6 +13,11 @@ export async function shrinkImage(file: Blob, max: number, quality: number, shor
   canvas.height = Math.max(1, Math.round(bmp.height * scale))
   canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
   bmp.close()
+  return canvasBlob(canvas, quality)
+}
+
+/** a canvas as a picture file: WebP when the browser can make it, otherwise JPEG (also the moment photo editor's output) */
+export async function canvasBlob(canvas: HTMLCanvasElement, quality: number): Promise<{ blob: Blob; ext: 'webp' | 'jpg' }> {
   const as = (type: string) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
   const webp = await as('image/webp')
   if (webp && webp.type === 'image/webp') return { blob: webp, ext: 'webp' }

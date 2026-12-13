@@ -56,11 +56,8 @@ describe('B2/B4 gradient background', () => {
     expect(p.background.animate).toBe(true)
     expect(p.background.speed).toBe('normal')
     expect(p.grid.rowHeight).toBe(30) // 좁게 by default (11-22)
-    expect(p.font).toBe('a2z')
-    expect(readPrefs({ font: 'plex' }).font).toBe('plex')
-    expect(readPrefs({ font: 'comic-sans' }).font).toBe('a2z')
-    expect(readPrefs({ font: 'pretendard' }).font).toBe('pretendard')
-    expect(readPrefs({ font: 'freesentation' }).font).toBe('freesentation')
+    // 2026-12-14: no font choice (에이투지체 for everyone): an old saved font is not read
+    expect('font' in readPrefs({ font: 'plex' })).toBe(false)
     expect(p.uiStyle).toBe('blur')
     const q = readPrefs({ background: { animate: false, speed: 'fast' }, uiStyle: 'liquid' })
     expect([q.background.animate, q.background.speed, q.uiStyle]).toEqual([false, 'fast', 'liquid'])

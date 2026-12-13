@@ -1,4 +1,4 @@
-import { Bell, ImagePlus, KeyRound, Layers, RefreshCw, X } from 'lucide-react'
+import { Bell, Clock, FlaskConical, ImagePlus, KeyRound, Layers, RefreshCw, UserRound, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BACKGROUND_CHANGED } from '../components/BackgroundLayer'
 import { ColorMenu, Swatch } from '../components/ColorMenu'
@@ -6,7 +6,7 @@ import { FlowCanvas } from '../components/FlowCanvas'
 import { PageTitle } from '../components/Shell'
 import { TimeRangePicker } from '../components/TimeRangePicker'
 import { askConfirm, confirmThen } from '../components/confirm'
-import { Button, Card, ErrorNote, Field, TONE, cx } from '../components/ui'
+import { Button, Card, ErrorNote, Field, Modal, TONE, cx } from '../components/ui'
 import { LocalStore } from '../data/localStore'
 import { useStore, useUser } from '../data/StoreContext'
 import { usePreferences } from '../data/usePreferences'
@@ -18,7 +18,6 @@ import { ROLES } from '../domain/roles'
 import type { Profile, Role } from '../domain/types'
 import { crossSeconds } from '../lib/flowGradient'
 import { compressImage } from '../lib/files'
-import { FONT_CHOICES, loadFont } from '../lib/fonts'
 import { showDesktopNotification } from '../lib/desktopNotify'
 import { ensurePush, type PushState } from '../lib/push'
 import { SHOW_REMINDER_TOAST } from '../components/ReminderToast'
@@ -60,15 +59,26 @@ export function Settings() {
     }
   }
 
+  /** closing the Profile or Work hours popup drops unsaved edits (both popups share one form) */
+  const resetForm = () => {
+    setForm(user)
+    setSaved('')
+    setError(null)
+  }
+  const saveRow = (
+    <div className="mt-4 space-y-2">
+      <ErrorNote error={error} />
+      {saved && <p className="rounded-control bg-sage px-4 py-2 text-sm font-semibold text-primary" role="status">{saved}</p>}
+      <Button onClick={() => void saveProfile()}>Save profile</Button>
+    </div>
+  )
+
   return (
     <div>
       <PageTitle>{tr('Settings')}</PageTitle>
-      <div className="mb-4 space-y-2">
-        <ErrorNote error={error} />
-        {saved && <p className="rounded-control bg-sage px-4 py-2 text-sm font-semibold text-primary" role="status">{saved}</p>}
-      </div>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card title="Profile">
+      {/* 2026-12-14: each card is a small tile (Home's old 0.5 × 1) with its current values; press it for the card */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-8" data-testid="settings-tiles">
+        <SettingsTile id="profile" title="Profile" icon={<UserRound size={15} />} summary={[user.name, user.engineer_code, user.email]} onClose={resetForm}>
           <div className="space-y-3">
             <Field label="E-mail">
               <input className="field" value={user.email} disabled />
@@ -83,9 +93,16 @@ export function Settings() {
               <input className="field" value={form.timezone} onChange={(e) => set('timezone', e.target.value)} />
             </Field>
           </div>
-        </Card>
+          {saveRow}
+        </SettingsTile>
 
-        <Card title="Work hours">
+        <SettingsTile
+          id="hours"
+          title="Work hours"
+          icon={<Clock size={15} />}
+          summary={[`${user.work_start} → ${user.work_end}`, `점심 ${user.lunch_start}–${user.lunch_end}`, `목표 ${user.daily_target_hours}h`]}
+          onClose={resetForm}
+        >
           <div className="space-y-3">
             <Field label="Default start → end" hint="New days start with these hours; each day can be changed in the Daily Log.">
               <TimeRangePicker
@@ -115,61 +132,121 @@ export function Settings() {
                 <option value="project_first">Project-first</option>
               </select>
             </Field>
-            <Button onClick={() => void saveProfile()}>Save profile</Button>
           </div>
-        </Card>
-
-        <div className="flex flex-col gap-4">
-          {/* demo only (2026-11-30: the "Mode: Supabase" line is gone — nothing to do with it) */}
-          {store.mode === 'demo' && (
-            <Card title="Data">
-              <p className="text-sm">
-                Mode: <strong>Demo (this browser only)</strong>
-              </p>
-              {/* preview what an L1–L3 user sees (with Supabase, admins set levels in Admin) */}
-              <label className="mt-3 block text-sm">
-                <span className="mb-1 block font-semibold text-muted">데모: 등급 바꿔 보기</span>
-                <select
-                  aria-label="Demo role"
-                  className="field"
-                  value={user.role}
-                  onChange={async (e) => {
-                    if (!(store instanceof LocalStore)) return
-                    await store.setDemoRole(e.target.value as Role)
-                    await refreshUser()
-                  }}
-                >
-                  {ROLES.map((r) => (
-                    <option key={r.value} value={r.value}>
-                      {r.label} — {r.desc}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Button
-                variant="outline"
-                className="mt-3"
-                onClick={() =>
-                  void askConfirm({ title: 'Delete all demo data in this browser?', confirm: 'Reset' }).then((ok) => {
-                    if (!ok) return
-                    LocalStore.reset()
-                    window.location.reload()
-                  })
-                }
-              >
-                Reset demo data
-              </Button>
-            </Card>
-          )}
-          {user.role === 'admin' && <TestDataCard />}
-        </div>
+          {saveRow}
+        </SettingsTile>
         {store.mode === 'supabase' && <PasswordCard />}
         <NotificationsCard />
         <UiStyleCard />
         <BackgroundCard />
+        {user.role === 'admin' && <TestDataCard />}
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        {/* demo only (2026-11-30: the "Mode: Supabase" line is gone — nothing to do with it) */}
+        {store.mode === 'demo' && (
+          <Card title="Data">
+            <p className="text-sm">
+              Mode: <strong>Demo (this browser only)</strong>
+            </p>
+            {/* preview what an L1–L3 user sees (with Supabase, admins set levels in Admin) */}
+            <label className="mt-3 block text-sm">
+              <span className="mb-1 block font-semibold text-muted">데모: 등급 바꿔 보기</span>
+              <select
+                aria-label="Demo role"
+                className="field"
+                value={user.role}
+                onChange={async (e) => {
+                  if (!(store instanceof LocalStore)) return
+                  await store.setDemoRole(e.target.value as Role)
+                  await refreshUser()
+                }}
+              >
+                {ROLES.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label} — {r.desc}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button
+              variant="outline"
+              className="mt-3"
+              onClick={() =>
+                void askConfirm({ title: 'Delete all demo data in this browser?', confirm: 'Reset' }).then((ok) => {
+                  if (!ok) return
+                  LocalStore.reset()
+                  window.location.reload()
+                })
+              }
+            >
+              Reset demo data
+            </Button>
+          </Card>
+        )}
         <CategoryColorsCard />
       </div>
     </div>
+  )
+}
+
+/** 2026-12-14: a settings card as a small tile (Home's old 0.5 × 1 — one column of eight, one row):
+ * the title and the current values; pressing it opens the whole card as a popup. */
+function SettingsTile({
+  id,
+  title,
+  icon,
+  summary,
+  children,
+  startOpen = false,
+  wide,
+  onClose,
+}: {
+  id: string
+  title: string
+  icon: ReactNode
+  summary: (string | false | null | undefined)[]
+  children: ReactNode
+  startOpen?: boolean
+  wide?: boolean
+  onClose?: () => void
+}) {
+  const [open, setOpen] = useState(startOpen)
+  return (
+    <>
+      <button
+        type="button"
+        data-testid={`settings-tile-${id}`}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+        className="glass flex h-[9.5rem] min-w-0 flex-col rounded-card p-3.5 text-left transition-transform hover:-translate-y-0.5"
+      >
+        <span className="flex min-w-0 items-center gap-1.5 font-display text-sm font-bold">
+          <span className="shrink-0 text-primary">{icon}</span>
+          <span className="truncate">{title}</span>
+        </span>
+        <span className="mt-2 flex min-w-0 flex-1 flex-col gap-0.5 overflow-hidden text-xs font-medium" data-testid="settings-tile-summary">
+          {summary.filter(Boolean).map((s, i) => (
+            <span key={i} className="truncate" title={s as string}>
+              {s}
+            </span>
+          ))}
+        </span>
+        <span className="text-[11px] font-light text-muted">눌러서 바꾸기</span>
+      </button>
+      {open && (
+        <Modal
+          title={title}
+          wide={wide}
+          onClose={() => {
+            setOpen(false)
+            onClose?.()
+          }}
+        >
+          {children}
+        </Modal>
+      )}
+    </>
   )
 }
 
@@ -292,7 +369,13 @@ function PasswordCard() {
   }
 
   return (
-    <Card title={<span className="flex items-center gap-2"><KeyRound size={18} /> 비밀번호</span>}>
+    <SettingsTile
+      id="password"
+      title="비밀번호"
+      icon={<KeyRound size={15} />}
+      summary={fromLink ? ['메일 링크로 로그인함', '비밀번호를 정해 주세요'] : ['이메일 + 비밀번호 로그인', '새 비밀번호 정하기']}
+      startOpen={AUTH_LINK.signedIn}
+    >
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -326,7 +409,7 @@ function PasswordCard() {
         </Button>
         <p className="text-xs text-muted">관리자에게 받은 임시 비밀번호도 여기서 바꾸세요. 비밀번호를 잊으면 로그인 화면의 "Forgot password?"로 메일 링크를 받아 들어온 뒤 다시 정하면 됩니다.</p>
       </form>
-    </Card>
+    </SettingsTile>
   )
 }
 
@@ -334,7 +417,7 @@ function PasswordCard() {
 function TestDataCard() {
   const { prefs, update, error } = usePreferences()
   return (
-    <Card title="테스트 데이터">
+    <SettingsTile id="testdata" title="테스트 데이터" icon={<FlaskConical size={15} />} summary={[prefs.showTestData ? '테스트 계정 보기 켜짐' : '테스트 계정 숨김', '관리자만']}>
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" aria-label="Show test data" checked={prefs.showTestData} onChange={(e) => void update((p) => ({ ...p, showTestData: e.target.checked }))} />
         테스트 데이터 보기
@@ -343,7 +426,7 @@ function TestDataCard() {
         이메일이 <code>@teamembedded.test</code>인 테스트 계정을 팀원 줄·조직도·사람 고르기에 보여 줍니다. 일반 직원에게는 항상 숨겨지고, 테스트 계정끼리는 서로 보입니다. 관리자 화면의 계정 목록에는 늘 보입니다.
       </p>
       <ErrorNote error={error} />
-    </Card>
+    </SettingsTile>
   )
 }
 
@@ -391,7 +474,17 @@ function NotificationsCard() {
   const status = { granted: '허용됨', denied: '차단됨', default: '아직 묻지 않음', unsupported: '이 브라우저는 지원하지 않음' }[permission] ?? permission
 
   return (
-    <Card title={<span className="flex items-center gap-2"><Bell size={18} /> 알림</span>}>
+    <SettingsTile
+      id="notifications"
+      title="알림"
+      icon={<Bell size={15} />}
+      summary={[
+        prefs.reminder === 'off' ? '30분 알림 꺼짐' : '30분 알림 켜짐',
+        prefs.reminder === 'input' && '직접 입력',
+        prefs.reminder === 'doing' && 'Doing 카드로 기록',
+        `권한 ${status}`,
+      ]}
+    >
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" aria-label="30-minute reminders" checked={prefs.reminder !== 'off'} onChange={(e) => void choose(e.target.checked ? 'input' : 'off')} />
         30분마다 기록 알림
@@ -459,7 +552,7 @@ function NotificationsCard() {
           테스트 알림
         </Button>
       )}
-    </Card>
+    </SettingsTile>
   )
 }
 
@@ -471,10 +564,13 @@ const UI_STYLES: { value: UiStyle; label: string; desc: string }[] = [
 
 function UiStyleCard() {
   const { prefs, update, error } = usePreferences()
-  // load every font once so each option previews in its own typeface
-  useEffect(() => FONT_CHOICES.forEach((f) => void loadFont(f.value)), [])
   return (
-    <Card title={<span className="flex items-center gap-2"><Layers size={18} /> 화면 스타일</span>}>
+    <SettingsTile
+      id="ui-style"
+      title="화면 스타일"
+      icon={<Layers size={15} />}
+      summary={[UI_STYLES.find((o) => o.value === prefs.uiStyle)?.label, `패널 ${prefs.panelOpacity[prefs.uiStyle]}%`, LANG_CHOICES.find((l) => l.value === prefs.language)?.label]}
+    >
       <ErrorNote error={error} />
       <div className="grid gap-2 sm:grid-cols-2">
         {UI_STYLES.map((o) => (
@@ -500,24 +596,6 @@ function UiStyleCard() {
         value={prefs.panelOpacity[prefs.uiStyle]}
         onCommit={(style, v) => void update((p) => ({ ...p, panelOpacity: { ...p.panelOpacity, [style]: v } }))}
       />
-      <h3 className="mb-1.5 mt-4 text-sm font-semibold text-muted">글꼴</h3>
-      <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Font">
-        {FONT_CHOICES.map((f) => (
-          <label
-            key={f.value}
-            className={`flex cursor-pointer flex-col gap-0.5 rounded-control border p-3 ${prefs.font === f.value ? 'border-primary bg-white/60' : 'border-white/60 bg-white/30'}`}
-          >
-            <span className="flex items-center gap-2 text-sm font-semibold">
-              <input type="radio" name="font" aria-label={f.label} checked={prefs.font === f.value} onChange={() => void update((p) => ({ ...p, font: f.value }))} />
-              {f.label}
-            </span>
-            <span className="text-[15px]" style={{ fontFamily: f.family }} data-testid={`font-sample-${f.value}`}>
-              30분 기록 · 회의 08:30
-            </span>
-            <span className="text-xs text-muted">{f.desc}</span>
-          </label>
-        ))}
-      </div>
       <h3 className="mb-1.5 mt-4 text-sm font-semibold text-muted">언어 · Language</h3>
       <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Language">
         {LANG_CHOICES.map((l) => (
@@ -533,7 +611,7 @@ function UiStyleCard() {
           </label>
         ))}
       </div>
-    </Card>
+    </SettingsTile>
   )
 }
 
@@ -634,7 +712,7 @@ function BackgroundCard() {
   // called as a function, not <Option>: a component defined inside this one would remount its
   // children (and restart the live preview) on every render
   const Option = ({ value, label, children, disabled }: { value: BackgroundMode; label: string; children?: ReactNode; disabled?: boolean }) => (
-    <div key={value} className={`rounded-control border p-3 ${mode === value ? 'border-primary bg-white/60' : 'border-white/60 bg-white/30'} ${disabled ? 'opacity-60' : ''}`}>
+    <div key={value} className={`rounded-control border p-3 ${mode === value ? 'border-primary bg-white/60' : 'border-white/60 bg-white/30'} ${disabled ? 'text-muted' : ''}`}>
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="radio" name="background" aria-label={label} checked={mode === value} disabled={disabled} onChange={() => void setBackground({ mode: value })} />
         {label}
@@ -644,9 +722,19 @@ function BackgroundCard() {
   )
 
   return (
-    <Card title={<span className="flex items-center gap-2"><ImagePlus size={18} /> 배경</span>} className="lg:col-span-2">
+    <SettingsTile
+      id="background"
+      title="배경"
+      icon={<ImagePlus size={15} />}
+      wide
+      summary={
+        mode === 'upload'
+          ? ['내 사진']
+          : ['무작위 그라데이션', prefs.background.seed ? '고정된 패턴' : '매일 새로운 패턴', prefs.background.animate ? `흐르기 · ${FLOW_SPEEDS.find((x) => x.value === prefs.background.speed)?.label}` : '멈춤']
+      }
+    >
       <ErrorNote error={err ?? error} />
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         {Option({
           value: 'gradient',
           label: '무작위 그라데이션 패턴',
@@ -737,6 +825,6 @@ function BackgroundCard() {
           ),
         })}
       </div>
-    </Card>
+    </SettingsTile>
   )
 }

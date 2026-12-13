@@ -1,6 +1,7 @@
 // Browser test for action items A1–A8 (demo mode). Run: node batch.e2e.cjs
 const { chromium } = require('playwright')
 const { autoConfirm } = require('./confirm.cjs')
+const { openTile } = require('./settingsTile.cjs')
 const path = require('path')
 const E = __dirname
 const BASE = 'http://localhost:4173'
@@ -213,6 +214,7 @@ async function drag(page, from, to) {
   await page.goto(BASE + '/settings')
   const bg = page.getByTestId('app-background')
   const before = await bg.getAttribute('data-seed')
+  await openTile(page, 'background')
   await page.getByRole('button', { name: '다른 패턴' }).click()
   await page.waitForFunction((b) => document.querySelector('[data-testid="app-background"]').dataset.seed !== b, before)
   ok('A8 "다른 패턴" switches to another random gradient')
@@ -225,6 +227,7 @@ async function drag(page, from, to) {
   await page.reload()
   await page.waitForFunction(() => document.querySelector('[data-testid="app-background"]').dataset.mode === 'upload')
   ok('A8 uploaded background persists after reload')
+  await openTile(page, 'background')
   await page.getByRole('button', { name: '삭제' }).click()
   await page.waitForFunction(() => document.querySelector('[data-testid="app-background"]').dataset.mode === 'gradient')
   ok('A8 deleting the photo returns to the gradient')
@@ -240,6 +243,7 @@ async function drag(page, from, to) {
   await p2.clock.install({ time: new Date('2026-11-16T09:50:00+09:00') }) // Monday
   await setup(p2)
   await p2.goto(BASE + '/settings')
+  await openTile(p2, 'notifications')
   await p2.getByLabel('30-minute reminders').check()
   await p2.getByTestId('notification-permission').filter({ hasText: '허용됨' }).waitFor()
   ok('A4 enabling reminders asks for browser permission')

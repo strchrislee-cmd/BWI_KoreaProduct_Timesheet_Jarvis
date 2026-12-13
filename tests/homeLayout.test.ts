@@ -12,7 +12,7 @@ describe('Home widgets (2026-11-29)', () => {
     const out = readHome([{ type: 'leave', w: 9, h: 0 }, { type: 'nope' }, { type: 'leave', w: 1, h: 1 }, { type: 'today' }], WIDGET_TYPES)
     expect(out).toEqual([
       { type: 'leave', w: HOME_COLS, h: 1 },
-      { type: 'today', w: 1, h: 2 },
+      { type: 'today', w: 2, h: 2 },
     ])
   })
 
@@ -20,7 +20,7 @@ describe('Home widgets (2026-11-29)', () => {
     const one = removeWidget(DEFAULT_HOME, 'team')
     expect(missingWidgets(one)).toEqual(['team'])
     const back = addWidget(one, 'team')
-    expect(back.at(-1)).toEqual({ type: 'team', w: 1, h: 2 })
+    expect(back.at(-1)).toEqual({ type: 'team', w: 2, h: 2 })
     expect(addWidget(back, 'team')).toBe(back)
   })
 
@@ -36,14 +36,14 @@ describe('Home widgets (2026-11-29)', () => {
 
   it('widgets added to Home after a layout was saved go at the end; removed ones stay removed (2026-12-01)', () => {
     // saved before 퀵링크 (2026-11-30) and 최근 공지 (2026-12-01): those two join at the end, with their default size
-    const legacy = [{ type: 'worklog', w: 2, h: 2 }, { type: 'today', w: 1, h: 2 }]
-    expect(readHome(legacy)).toEqual([
-      { type: 'worklog', w: 2, h: 2 },
-      { type: 'today', w: 1, h: 2 },
-      { type: 'plans', w: 2, h: 1 },
-      { type: 'quicklinks', w: 2, h: 2 },
-      { type: 'notices', w: 2, h: 1 },
-      { type: 'news', w: 2, h: 2 },
+    const legacy = [{ type: 'worklog', w: 4, h: 2 }, { type: 'today', w: 2, h: 2 }]
+    expect(readHome(legacy, undefined, HOME_COLS)).toEqual([
+      { type: 'worklog', w: 4, h: 2 },
+      { type: 'today', w: 2, h: 2 },
+      { type: 'plans', w: 4, h: 1 },
+      { type: 'quicklinks', w: 4, h: 2 },
+      { type: 'notices', w: 4, h: 1 },
+      { type: 'news', w: 4, h: 2 },
     ])
     // the first four were there already: one removed back then stays removed (team, leave)
     expect(readHome(legacy).map((x) => x.type)).not.toContain('team')
@@ -52,7 +52,19 @@ describe('Home widgets (2026-11-29)', () => {
     // saved with the seven widgets there were before 다가오는 일정 (2026-12-06): it joins at the end
     expect(readHome(legacy, ['today', 'team', 'worklog', 'leave', 'quicklinks', 'notices', 'news']).map((x) => x.type)).toEqual(['worklog', 'today', 'plans'])
     // saved with everything: exactly as saved
-    expect(readHome(legacy, WIDGET_TYPES)).toEqual(legacy)
+    expect(readHome(legacy, WIDGET_TYPES, HOME_COLS)).toEqual(legacy)
+  })
+
+  it('a layout saved on the 4-column Home keeps its look on the 8-column Home: each width doubles (2026-12-14)', () => {
+    expect(HOME_COLS).toBe(8)
+    const old = [{ type: 'worklog', w: 2, h: 2 }, { type: 'today', w: 1, h: 2 }, { type: 'leave', w: 4, h: 1 }]
+    expect(readHome(old, WIDGET_TYPES)).toEqual([
+      { type: 'worklog', w: 4, h: 2 },
+      { type: 'today', w: 2, h: 2 },
+      { type: 'leave', w: 8, h: 1 },
+    ])
+    // saved on the 8-column Home: one column (the old half column) stays one column
+    expect(readHome([{ type: 'today', w: 1, h: 2 }], WIDGET_TYPES, 8)).toEqual([{ type: 'today', w: 1, h: 2 }])
   })
 
   it('preferences write the widgets Home has with the layout, so a widget removed and saved stays removed', () => {
@@ -62,5 +74,8 @@ describe('Home widgets (2026-11-29)', () => {
     // the person removes 최근 공지 and saves: the stored preferences carry homeKnown with the layout
     const saved = { ...before, home: removeWidget(before.home, 'notices') }
     expect(readPrefs(saved as never).home.map((x) => x.type)).toEqual(['today', 'plans', 'quicklinks', 'news'])
+    // the 4-column width (1) became 2 once; saved with homeCols it stays 2, not doubled again
+    expect(before.homeCols).toBe(HOME_COLS)
+    expect(readPrefs(saved as never).home[0]).toEqual({ type: 'today', w: 2, h: 2 })
   })
 })

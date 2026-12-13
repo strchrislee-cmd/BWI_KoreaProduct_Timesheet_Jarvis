@@ -1,5 +1,6 @@
 // 11-23 (5): Daily Log No + English labels, admin edits No / names, sheet-name memory, .json save/load.
 const { chromium } = require('playwright')
+const { openTile } = require('./settingsTile.cjs')
 const { autoConfirm } = require('./confirm.cjs')
 const path = require('path')
 const fs = require('fs')
@@ -172,6 +173,7 @@ async function master(file, names) {
 
   // Korean labels unchanged
   await page.goto(BASE + '/settings')
+  await openTile(page, 'ui-style')
   await page.getByRole('radiogroup', { name: 'Language' }).getByLabel('한국어').check()
   await page.goto(BASE + '/timesheets?date=2026-11-16')
   const ko = (await page.locator('[role="grid"] > div').first().innerText()).replace(/\s+/g, ' ').trim()

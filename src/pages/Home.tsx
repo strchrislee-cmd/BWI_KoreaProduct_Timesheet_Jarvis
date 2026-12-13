@@ -1,6 +1,5 @@
 import { ArrowRight, GripVertical, Info, LayoutDashboard, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
-import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { PageTitle } from '../components/Shell'
 import { Button, CHIP_W, COL_REST, Card, ErrorNote, ItemCard, Loading, NAME_W, TONE, col, cx } from '../components/ui'
@@ -196,7 +195,7 @@ export function Home() {
       {!data.data ? (
         !data.error && <Loading />
       ) : (
-        <div ref={gridRef} className={cx('te-home-grid grid gap-3 md:grid-cols-4', filling && 'te-fill', editing && 'te-dot-grid -m-2 rounded-card p-2')} data-testid="home-grid" data-editing={editing || undefined}>
+        <div ref={gridRef} className={cx('te-home-grid grid gap-3 md:grid-cols-8', filling && 'te-fill', editing && 'te-dot-grid -m-2 rounded-card p-2')} data-testid="home-grid" data-editing={editing || undefined}>
           {list.map((place, i) => (
             <section
               key={place.type}
@@ -263,7 +262,7 @@ export function Home() {
             </section>
           ))}
           {editing && missing.length > 0 && (
-            <section className="te-widget flex min-h-32 flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed border-primary/30 bg-white/40 p-4" style={{ '--w': 1, '--h': 1 } as CSSProperties} data-testid="widget-add">
+            <section className="te-widget flex min-h-32 flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed border-primary/30 bg-white/40 p-4" style={{ '--w': 2, '--h': 1 } as CSSProperties} data-testid="widget-add">
               <span className="flex items-center gap-1 text-sm font-semibold text-muted">
                 <Plus size={16} /> 위젯 추가
               </span>
@@ -302,12 +301,14 @@ function HomeLayoutToast({ onReset, onCancel, onSave }: { onReset: () => void; o
     }
   }, [])
   const btn = 'rounded-control px-2.5 py-1 text-xs font-semibold'
-  return createPortal(
+  // 2026-12-14: in the page, under the grid, and sticky to the screen's bottom while the grid goes on below:
+  // scrolled to the end, the bar sits below the last widgets and leaves their corners free to drag
+  return (
     <div
       role="dialog"
       aria-label="Save home layout"
       data-testid="home-layout-toast"
-      className="glass-strong fixed bottom-2 left-1/2 z-50 flex max-w-[calc(100vw-16px)] -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap rounded-full py-1 pl-4 pr-1.5 text-xs shadow-xl"
+      className="glass-strong sticky bottom-24 z-30 mx-auto mt-4 flex w-fit max-w-full flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap rounded-full py-1 pl-4 pr-1.5 text-xs shadow-xl md:bottom-2"
     >
       <span className="font-semibold">배치를 저장하겠습니까?</span>
       <span title="제목 왼쪽 손잡이를 끌어 옮기고, 오른쪽 아래 모서리를 끌어 크기(칸 × 줄)를 바꿉니다. × 로 빼고, + 로 다시 넣습니다." className="text-muted">
@@ -324,8 +325,7 @@ function HomeLayoutToast({ onReset, onCancel, onSave }: { onReset: () => void; o
           저장
         </button>
       </span>
-    </div>,
-    document.body,
+    </div>
   )
 }
 
@@ -654,7 +654,7 @@ function HomeClock({ now, zone, onZone }: { now: Date; zone: ClockZone; onZone: 
   const c = zonedClock(now, zone)
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1" data-testid="home-clock" data-zone={zone}>
-      <span className="font-display text-3xl font-bold tabular-nums" data-testid="home-clock-time">
+      <span className="font-display text-3xl font-extralight tabular-nums" data-testid="home-clock-time">
         {c.time}
       </span>
       <span className="text-sm font-semibold text-muted" data-testid="home-clock-date">

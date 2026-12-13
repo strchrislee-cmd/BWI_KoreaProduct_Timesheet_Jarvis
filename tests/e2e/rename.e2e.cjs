@@ -1,5 +1,6 @@
 // Rename check: demo data saved under the old key moves to the new key; no "jarvis" left in the page.
 const { chromium } = require('playwright')
+const { openTile } = require('./settingsTile.cjs')
 const BASE = 'http://localhost:4173'
 let step = 0
 const expect = (cond, msg) => { if (!cond) throw new Error('FAILED: ' + msg); console.log(`  ✓ ${++step}. ${msg}`) }
@@ -29,6 +30,7 @@ const expect = (cond, msg) => { if (!cond) throw new Error('FAILED: ' + msg); co
   expect(!/jarvis/i.test(html), 'no "jarvis" anywhere in the rendered page')
   expect(!(await page.locator('body').innerText()).includes('TimeCrumbs'), 'no "TimeCrumbs" on screen (renamed to TeamEmbedded)')
   await page.goto(BASE + '/settings')
+  await openTile(page, 'ui-style')
   await page.getByLabel('리퀴드 글래스').check()
   await page.waitForFunction(() => document.querySelector('#timecrumbs-liquid-glass') !== null)
   const bf = await page.locator('section.glass').first().evaluate((el) => getComputedStyle(el).backdropFilter)

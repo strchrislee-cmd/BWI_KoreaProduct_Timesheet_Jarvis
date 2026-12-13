@@ -40,10 +40,10 @@ const expect = (cond, msg) => {
 
   // ── 2: fonts ──────────────────────────────────────────────────────────────
   const fam = (loc) => loc.evaluate((el) => getComputedStyle(el).fontFamily)
-  const loaded = await page.evaluate(() => [document.fonts.check('700 36px "Bricolage Grotesque Variable"'), document.fonts.check('600 13px "JetBrains Mono Variable"')])
-  expect((await fam(title)).startsWith('"Bricolage Grotesque Variable"') && loaded[0], 'titles use Bricolage Grotesque (bundled, loaded)')
+  const loaded = await page.evaluate(() => [document.fonts.check('900 36px A2Z'), document.fonts.check('600 13px "JetBrains Mono Variable"')])
+  expect(/^"?A2Z"?,/.test(await fam(title)) && loaded[0], 'titles use 에이투지체 Black (the one font since 2026-12-14, bundled, loaded)')
   expect((await fam(page.locator('[data-slot="15"] > div').nth(2))).startsWith('"JetBrains Mono Variable"') && loaded[1], 'times in the 30-min log use JetBrains Mono (bundled, loaded)')
-  expect(/^"?A2Z"?,/.test(await fam(page.locator('body'))), 'body text is 에이투지체 (A2Z, the default since 2026-12-08)')
+  expect(/^"?A2Z"?,/.test(await fam(page.locator('body'))), 'body text is 에이투지체 (A2Z, the only font since 2026-12-14)')
 
   // ── 5: 업무내용 column ─────────────────────────────────────────────────────
   const headers = await page.locator('[role="grid"] > div').first().innerText()

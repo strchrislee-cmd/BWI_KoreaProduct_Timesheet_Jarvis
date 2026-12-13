@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/react'
 import { BookOpen, FilePlus2, PenLine, Sparkles, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { confirmThen } from '../../components/confirm'
 import { Button, Card, ErrorNote, Loading, TONE, cx } from '../../components/ui'
@@ -14,12 +14,13 @@ import { RichEditor, RichView, useEditableDoc } from '../board/RichEditor'
 import { MomentItem } from './MomentItem'
 
 const when = (iso: string) => new Date(iso).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })
-const projectName = (p: Pick<GroupProject, 'id_code' | 'name'>) => `${p.id_code ? `${p.id_code} · ` : ''}${p.name}`
+/** a wiki's title: the project's name only (2026-12-14: the ID code in front read as part of the title) */
+const projectName = (p: Pick<GroupProject, 'name'>) => p.name
 
 /**
- * Projects › Galaxy › 위키 (2026-12-13, DB 0046): a tree of projects on the left — the chosen one open, with its 글
- * (pages, one level of sub-pages) and 모멘트 (by Task ID, then M number) — and the chosen page or moment on the right.
- * Everyone signed in reads and comments; the writer and admins change and delete. ?page= and ?moment= open one.
+ * Projects › Wiki (2026-12-13, DB 0046; its own tab since 2026-12-14): a tree of projects on the left — the chosen one
+ * open, with its 글 (pages, one level of sub-pages) and 모멘트 (by Task ID, then M number) — and the chosen page or moment
+ * on the right. Everyone signed in reads and comments; the writer and admins change and delete. ?page= and ?moment= open one.
  */
 export function GalaxyWiki({
   project,
@@ -72,12 +73,21 @@ export function GalaxyWiki({
   const starOf = (m: TaskMoment) => stars.find((s) => s.cardIds.includes(m.card_id))
   const byTaskId = (id: string) => stars.find((s) => s.taskId === id)
 
+  // the open project's place in the long list: scrolled into view inside the list (not the page)
+  const navRef = useRef<HTMLElement>(null)
+  const openRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const nav = navRef.current
+    const el = openRef.current
+    if (nav && el && (el.offsetTop < nav.scrollTop || el.offsetTop > nav.scrollTop + nav.clientHeight - 80)) nav.scrollTop = el.offsetTop - 8
+  }, [project.id])
+
   const item = (active: boolean) => cx('block w-full truncate rounded-control px-2 py-1 text-left text-sm', active ? 'bg-sage-light font-semibold text-primary' : 'hover:bg-black/5')
 
   return (
     <div className="grid gap-3 lg:grid-cols-[280px_minmax(0,1fr)]">
       <Card className="min-w-0 self-start">
-        <nav aria-label="위키 목차" className="max-h-[72vh] space-y-1 overflow-auto text-sm">
+        <nav ref={navRef} aria-label="위키 목차" className="relative max-h-[72vh] space-y-1 overflow-auto text-sm">
           <div className="flex items-center gap-1.5 px-1 pb-1 text-xs font-semibold text-muted">
             <BookOpen size={14} /> 위키
           </div>
@@ -87,7 +97,7 @@ export function GalaxyWiki({
                 {projectName(p)}
               </button>
             ) : (
-              <div key={p.id} className="rounded-control border border-black/10 bg-white/60 p-1" data-testid="wiki-project">
+              <div key={p.id} ref={openRef} className="rounded-control border border-black/10 bg-white/60 p-1" data-testid="wiki-project">
                 <button type="button" className={cx(item(!page && !moment), 'font-semibold')} onClick={() => open({})} title={projectName(p)}>
                   {projectName(p)}
                 </button>
@@ -168,7 +178,12 @@ export function GalaxyWiki({
               </span>
             }
           >
-            <p className="mb-2 text-sm text-muted">
+            {/* where it sits in the wiki: project › Task ID (the list on the left shows the same place) */}
+            <p className="mb-2 flex flex-wrap items-center gap-x-1.5 text-sm text-muted" data-testid="wiki-moment-place">
+              <button type="button" className="font-semibold text-primary hover:underline" onClick={() => open({})}>
+                {projectName(project)}
+              </button>
+              <span aria-hidden="true">›</span>
               <span className="font-mono font-semibold text-ink">{starOf(moment)?.taskId}</span> {starOf(moment)?.name}
             </p>
             <ul data-testid="wiki-moment">

@@ -4,6 +4,7 @@
 // app, and a click opens that day's page. Demo mode, fake clock
 // (Mon 2026-11-16; demo hours 07:30–16:30). REPORT=1 writes docs/test-reports/<date>-pc-notify/.
 const { chromium } = require('playwright')
+const { openTile } = require('./settingsTile.cjs')
 const { createReport } = require('./report.cjs')
 const { fakeNotifications } = require('./fakeNotify.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
@@ -115,6 +116,7 @@ const report = createReport({
   // Settings: blocked → how to allow again; the worker is served
   await page.evaluate(() => localStorage.setItem('__notification_permission', 'denied'))
   await page.goto(BASE + '/settings')
+  await openTile(page, 'notifications')
   const help = page.getByTestId('notification-denied-help')
   await help.waitFor()
   const sw = await page.evaluate(async () => {

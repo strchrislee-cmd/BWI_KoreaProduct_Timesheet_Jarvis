@@ -47,12 +47,11 @@ export function wikiTree<T extends Pick<WikiPage, 'id' | 'parent_id' | 'created_
   return tops.map((page) => ({ page, children: byTime.filter((c) => c.parent_id === page.id) }))
 }
 
-/** where a wiki page or moment opens: Projects › Galaxy, 위키 */
+/** where a wiki page or moment opens: Projects › Wiki (2026-12-14; before, Galaxy's ?view=wiki) */
 export function wikiHref(at: { project?: string | null; page?: string | null; moment?: string | null }): string {
   const q = new URLSearchParams()
   if (at.project) q.set('project', at.project)
-  q.set('view', 'wiki')
   if (at.page) q.set('page', at.page)
   if (at.moment) q.set('moment', at.moment)
-  return `/projects/galaxy?${q}`
+  return `/projects/wiki?${q}`
 }

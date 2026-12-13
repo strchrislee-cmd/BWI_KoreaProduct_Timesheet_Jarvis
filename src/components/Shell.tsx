@@ -126,7 +126,7 @@ export function Shell() {
   )
 }
 
-export const TITLE_CLASS = 'text-on-glass font-display text-3xl font-extrabold tracking-tight md:text-4xl'
+export const TITLE_CLASS = 'text-on-glass font-display text-3xl font-black tracking-tight md:text-4xl'
 
 /** `center`: something in the middle of the title line (Home's clock); on a phone it goes under the title */
 export function PageTitle({ children, actions, center }: { children: ReactNode; actions?: ReactNode; center?: ReactNode }) {

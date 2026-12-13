@@ -17,7 +17,7 @@ const report = createReport({
   request:
     '궁극적으로 현재 Galaxy 의 UI 가 너무 촌스럽습니다 — 스스로 빛나는 별, 우주의 은하처럼. 매일 AI 위키 태그, 매주 연결. 모멘트는 자연스럽게 wiki 에 들어가야 합니다. 모멘트에 기록되는 이미지는 복사-붙여넣기 할 수 있어야 하며 720p 가 적당하다고 봅니다. 압축량 높은 이미지 파일 규격으로 하면 됩니다. (결정) AI 태그는 바로 붙이고 쓴 사람과 관리자가 지움 · AI는 글만 봄 · 연결은 한 프로젝트 안에서만 · 맞아요/아니에요는 프로젝트를 볼 수 있는 누구나.',
   criteria: [
-    'Projects 탭에 Galaxy(Gantt와 Mapping 사이). 데모에 예시가 없으면 "예시 은하 만들기"가 보이고, 누르면 NOVA 프로젝트가 골라짐.',
+    'Projects 탭에 Galaxy(Gantt와 Wiki 사이). 데모에 예시가 없으면 "예시 은하 만들기"가 보이고, 누르면 NOVA 프로젝트가 골라짐.',
     '별 하나 = 업무(Project · Type · Task) 하나, 사람이 여럿이어도 한 별. 별 이름표 = Task ID · 이름 · 투입 일수(8시간 = 1일). 반복(Repeat) 업무도 별.',
     '선 4종과 개수: 이어짐(사람의 앞 30분 → 다음 업무의 첫 시작, 반복 업무 제외) · 요청(보낸 사람의 직전 업무 → 요청이 된 카드) · 모멘트 링크([[Task ID]]) · AI 제안(아니에요는 숨김). 칩을 누르면 그 종류만 끄고 켬.',
     '별을 누르거나(Enter도) 큰 별 목록을 누르면 오른쪽 칸에 업무 · 투입 · 사람 · 모멘트 · 연결. 모멘트 본문의 [[링크]]를 누르면 그 별로.',
@@ -85,10 +85,10 @@ async function pastePhoto(page) {
   const nova = s1.projects.find((p) => p.id_code === 'NOVA')
   const c1 = report.check({
     name: 'Projects 탭에 Galaxy, 예시 은하 만들기 → NOVA 프로젝트가 골라짐',
-    expected: "탭 Project hub | My projects | Gantt | Galaxy | Mapping, 고른 프로젝트 'NOVA · NOVA 센서 모듈', 주소 project=그 id, 버튼은 사라짐",
+    expected: "탭 Project hub | My projects | Gantt | Galaxy | Wiki | Mapping, 고른 프로젝트 'NOVA · NOVA 센서 모듈', 주소 project=그 id, 버튼은 사라짐",
     actual: `탭 ${tabs.join(' | ')}, 고른 프로젝트 '${picked}', 주소 project ${new URL(page.url()).searchParams.get('project') === nova?.id ? '= NOVA id' : '다름'}, 버튼 ${await seedBtn.count()}개`,
     how: 'main nav 링크, Galaxy 프로젝트 select, URL ?project, localStorage projects',
-    pass: tabs.join('|') === 'Project hub|My projects|Gantt|Galaxy|Mapping' && picked === 'NOVA · NOVA 센서 모듈' && new URL(page.url()).searchParams.get('project') === nova?.id && (await seedBtn.count()) === 0,
+    pass: tabs.join('|') === 'Project hub|My projects|Gantt|Galaxy|Wiki|Mapping' && picked === 'NOVA · NOVA 센서 모듈' && new URL(page.url()).searchParams.get('project') === nova?.id && (await seedBtn.count()) === 0,
   })
 
   // ── 2. stars and lines ──
@@ -172,6 +172,10 @@ async function pastePhoto(page) {
   await page.keyboard.press('Enter')
   const body5 = await area.inputValue()
   await pastePhoto(page)
+  // 2026-12-14: a pasted picture opens 사진 편집 first; 사진 넣기 keeps it as it is
+  const markup = page.getByTestId('photo-markup')
+  await markup.getByRole('button', { name: '사진 넣기' }).click()
+  await markup.waitFor({ state: 'detached' })
   await dialog.locator('img[alt="사진 1"]').waitFor()
   const dims = await dialog.locator('img[alt="사진 1"]').evaluate(async (img) => (await img.decode(), [img.naturalWidth, img.naturalHeight]))
   const note = (await dialog.locator('li:has(img[alt="사진 1"]) span').innerText()).trim()

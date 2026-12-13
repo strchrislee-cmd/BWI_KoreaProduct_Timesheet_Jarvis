@@ -78,3 +78,25 @@ const ok = await askConfirm({ title: '…', confirm: '저장', tone: 'primary' }
 
 R, G, B 값을 쓰는 곳: 유리 패널(`glass-sage`, `glass-dark`), 그림자, 패널 투명도 설정(`src/lib/panelOpacity.ts`가 `--te-tint-rgb`를 읽음),
 Daily Log 선택 칸. 브라우저 탭 색(`index.html`의 theme-color)과 아이콘(`public/favicon.svg`)은 값이 직접 들어 있어 따로 바꿉니다.
+
+## 6. 글꼴 · 굵기 (2026-12-14)
+
+앱의 글꼴은 **에이투지체(A2Z) 하나**입니다. 설정에서 고르지 않습니다(예전의 Pretendard · Paperlogy · Freesentation ·
+IBM Plex · 고운돋움 · 나눔명조 · 영문 제목 Bricolage는 모두 뺐습니다). 에이투지체에 없는 글자만 Pretendard로 보이고,
+시간 · 코드는 JetBrains Mono(고정폭)입니다. 아홉 굵기가 다 들어 있습니다(`src/assets/fonts/fonts.css`, 쓰는 굵기만 내려받음).
+
+| 굵기 | Tailwind | 역할 | 쓰는 곳 |
+|---|---|---|---|
+| 900 Black | `font-black` | 페이지 제목 · 브랜드 | 각 화면 맨 위 제목(`TITLE_CLASS`), 로그인의 TeamEmbedded · Sign in |
+| 800 ExtraBold | `font-extrabold` | 강조 숫자 | 오늘 그래프 가운데 % · 시간, 통계 칸 숫자 |
+| 700 Bold | `font-bold` | 카드 · 창 제목 | `Card` 제목, 팝업(`Modal`) 제목, 위키 글 제목 |
+| 600 SemiBold | `font-semibold` | 누르는 것 · 이름표 | 버튼, 탭, 칩, 표 머리, 입력 칸 이름(`Field`) |
+| 500 Medium | `font-medium` | 지금 값 | 설정 타일의 현재 값, 목록 항목 제목 |
+| 400 Regular | `font-normal` | 본문 | 글, 입력 칸, 표 내용 |
+| 300 Light | `font-light` | 도움말 | 입력 칸 아래 설명(`Field` hint), 설정 타일의 '눌러서 바꾸기' |
+| 200 ExtraLight | `font-extralight` | 큰 시계 | Home 제목 줄 가운데 시계 |
+| 100 Thin | `font-thin` | 큰 장식 문장 | 로그인 왼쪽 큰 문장 |
+
+- 한 화면에서 무게 차이로 순서를 보여 줍니다: 제목(900) → 카드 제목(700) → 이름표(600) → 본문(400) → 도움말(300).
+- 300 이하는 **큰 글자(24px 이상)나 도움말**에만 씁니다. 작은 본문을 가늘게 하면 유리 바탕 위에서 읽기 어렵습니다.
+- 새 화면도 이 표의 역할대로 고릅니다. 굵기를 하나 더 만들지 말고 표에 있는 것을 씁니다.

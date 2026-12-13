@@ -232,7 +232,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
     <label className="block text-sm">
       <span className="mb-1 block font-semibold text-muted">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs font-light text-muted">{hint}</span>}
     </label>
   )
 }

@@ -1,4 +1,6 @@
 import { PenLine, Trash2, X } from 'lucide-react'
+import { useState } from 'react'
+import { ImageViewer } from '../../components/ImageViewer'
 import { momentLabel, momentParts, type TaskMoment } from '../../domain/galaxy'
 import { todayLocal } from '../../domain/time'
 
@@ -25,6 +27,8 @@ export function MomentItem({
   onRemoveAiTag: (tag: string) => void
   onPickTaskId: (id: string) => void
 }) {
+  const [big, setBig] = useState<number | null>(null)
+  const shown = m.images.filter((path) => urls[path]).map((path) => urls[path])
   return (
     <li className="rounded-control border border-black/10 bg-white/70 p-2.5" data-testid="moment" data-moment={m.id}>
       <div className="flex items-start gap-2">
@@ -71,19 +75,21 @@ export function MomentItem({
           )}
         </p>
       )}
+      {/* pictures (2026-12-14): small, whole, in their own shape (nothing cut off); a click shows one big over the page */}
       {m.images.length > 0 && (
-        <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+        <div className="mt-1.5 flex flex-wrap gap-1.5" data-testid="moment-images">
           {m.images.map((path) =>
             urls[path] ? (
-              <a key={path} href={urls[path]} target="_blank" rel="noreferrer">
-                <img src={urls[path]} alt="모멘트 사진" className="aspect-video w-full rounded-control border border-black/10 object-cover" loading="lazy" />
-              </a>
+              <button key={path} type="button" aria-label="사진 크게 보기" className="rounded-control focus-visible:outline-2 focus-visible:outline-primary" onClick={() => setBig(shown.indexOf(urls[path]))}>
+                <img src={urls[path]} alt="모멘트 사진" className="h-28 w-auto max-w-[14rem] rounded-control border border-black/10 bg-white object-contain" loading="lazy" />
+              </button>
             ) : (
-              <div key={path} className="aspect-video rounded-control bg-black/5" />
+              <div key={path} className="h-28 w-40 rounded-control bg-black/5" />
             ),
           )}
         </div>
       )}
+      {big !== null && shown.length > 0 && <ImageViewer urls={shown} index={Math.min(big, shown.length - 1)} onIndex={setBig} onClose={() => setBig(null)} />}
       {(m.tags.length > 0 || m.ai_tags.length > 0) && (
         <div className="mt-1.5 flex flex-wrap gap-1">
           {m.tags.map((t) => (

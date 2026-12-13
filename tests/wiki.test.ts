@@ -24,7 +24,7 @@ describe('위키 (0046)', () => {
     expect(canChangeWiki({ author_id: 'u1' }, { id: 'u2', role: 'admin' })).toBe(true)
   })
   it('a page or a moment opens in Projects › Galaxy, 위키', () => {
-    expect(wikiHref({ project: 'p1', moment: 'm1' })).toBe('/projects/galaxy?project=p1&view=wiki&moment=m1')
-    expect(wikiHref({ page: 'w1' })).toBe('/projects/galaxy?view=wiki&page=w1')
+    expect(wikiHref({ project: 'p1', moment: 'm1' })).toBe('/projects/wiki?project=p1&moment=m1')
+    expect(wikiHref({ page: 'w1' })).toBe('/projects/wiki?page=w1')
   })
 })

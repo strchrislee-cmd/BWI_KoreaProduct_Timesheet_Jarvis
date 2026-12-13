@@ -1,6 +1,28 @@
-/* Body fonts bundled with the app (2026-12-08, SIL OFL 1.1, see OFL.txt in each folder): 에이투지체 (A2Z, the
-   default), Paperlogy, Freesentation. Weights 400–800 (font-normal … font-extrabold). A browser only downloads a
-   weight when text on the page uses it. */
+/* 에이투지체 (A2Z) — the one font of the app (2026-12-14: no font choice any more), SIL OFL 1.1 (see a2z/OFL.txt).
+   All nine weights, Thin 100 … Black 900 (font-thin … font-black; the roles are in design/README.md § 3).
+   400–800 come from the files the team gave (2026-12-08, v1.001); 100 · 200 · 300 · 900 from the same family's public
+   web release (v1.000, the same letters and sizes). A browser only downloads a weight when text on the page uses it. */
+@font-face {
+  font-family: "A2Z";
+  font-style: normal;
+  font-weight: 100;
+  font-display: swap;
+  src: url("./a2z/A2Z-100.woff2") format("woff2");
+}
+@font-face {
+  font-family: "A2Z";
+  font-style: normal;
+  font-weight: 200;
+  font-display: swap;
+  src: url("./a2z/A2Z-200.woff2") format("woff2");
+}
+@font-face {
+  font-family: "A2Z";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("./a2z/A2Z-300.woff2") format("woff2");
+}
 @font-face {
   font-family: "A2Z";
   font-style: normal;
@@ -37,72 +59,9 @@
   src: url("./a2z/A2Z-800.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Paperlogy";
+  font-family: "A2Z";
   font-style: normal;
-  font-weight: 400;
+  font-weight: 900;
   font-display: swap;
-  src: url("./paperlogy/Paperlogy-400.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Paperlogy";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("./paperlogy/Paperlogy-500.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Paperlogy";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("./paperlogy/Paperlogy-600.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Paperlogy";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("./paperlogy/Paperlogy-700.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Paperlogy";
-  font-style: normal;
-  font-weight: 800;
-  font-display: swap;
-  src: url("./paperlogy/Paperlogy-800.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Freesentation";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("./freesentation/Freesentation-400.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Freesentation";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("./freesentation/Freesentation-500.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Freesentation";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("./freesentation/Freesentation-600.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Freesentation";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("./freesentation/Freesentation-700.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Freesentation";
-  font-style: normal;
-  font-weight: 800;
-  font-display: swap;
-  src: url("./freesentation/Freesentation-800.woff2") format("woff2");
+  src: url("./a2z/A2Z-900.woff2") format("woff2");
 }

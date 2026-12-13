@@ -1,5 +1,6 @@
 // 11-24 (7): long text wraps in Daily Log cells; Today button; Weekly Result names + colors like Daily Log.
 const { chromium } = require('playwright')
+const { openTile } = require('./settingsTile.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
 let step = 0
 const ok = (m) => console.log(`  ✓ ${++step}. ${m}`)
@@ -66,6 +67,7 @@ const expect = (c, m) => { if (!c) throw new Error('FAILED: ' + m); ok(m) }
 
   // Korean screen language: 주간 결과
   await page.goto(BASE + '/settings')
+  await openTile(page, 'ui-style')
   await page.getByRole('radiogroup', { name: 'Language' }).getByLabel('한국어').check()
   await page.goto(BASE + '/timesheets/weekly?date=2026-11-16')
   await page.getByRole('link', { name: '주간 결과' }).waitFor()

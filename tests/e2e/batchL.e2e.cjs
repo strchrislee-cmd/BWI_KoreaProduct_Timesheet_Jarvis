@@ -1,6 +1,7 @@
 // 2026-11-26: MID (중분류) column — now called Type (유형) — paste rules, repeated tasks with MID, row + button, Weekly Result Work,
 // admin MID list. REPORT=1 writes docs/test-reports/<date>-mid/ (see report.cjs).
 const { chromium } = require('playwright')
+const { openTile } = require('./settingsTile.cjs')
 const { autoConfirm } = require('./confirm.cjs')
 const { createReport } = require('./report.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
@@ -236,6 +237,7 @@ const report = createReport({
   await page.getByLabel('Demo role').selectOption('admin')
 
   // Korean header
+  await openTile(page, 'ui-style')
   await page.getByRole('radiogroup', { name: 'Language' }).getByLabel('한국어').check()
   await page.goto(BASE + '/timesheets?date=2026-11-16')
   const headKo = (await headRow.innerText()).split('\n').map((t) => t.trim()).filter(Boolean)

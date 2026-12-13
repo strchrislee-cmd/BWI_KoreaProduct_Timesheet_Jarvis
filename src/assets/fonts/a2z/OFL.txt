@@ -1,5 +1,5 @@
 Copyright © 2026 PT& (A2Z, 에이투지체). Latin glyphs adapted from Outfit.
-Converted to WOFF2 (weights 400–800) for this app; glyphs unchanged.
+Converted to WOFF2 (all nine weights, 100–900) for this app; glyphs unchanged.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

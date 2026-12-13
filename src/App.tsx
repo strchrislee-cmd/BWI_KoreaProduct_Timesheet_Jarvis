@@ -19,6 +19,7 @@ import { ProjectPage } from './pages/timesheets/ProjectPage'
 import { MyProjects } from './pages/timesheets/MyProjects'
 import { GanttChart } from './pages/timesheets/GanttChart'
 import { GalaxyPage } from './pages/timesheets/GalaxyPage'
+import { WikiPage } from './pages/timesheets/WikiPage'
 import { RequestsPage } from './pages/timesheets/Requests'
 import { TimesheetsLayout } from './pages/timesheets/TimesheetsLayout'
 import { WeeklyPlanPage } from './pages/timesheets/WeeklyPlan'
@@ -102,6 +103,7 @@ export function App() {
           <Route path="mine/:projectKey" element={<MyProjects />} />
           <Route path="gantt" element={<GanttChart />} />
           <Route path="galaxy" element={<GalaxyPage />} />
+          <Route path="wiki" element={<WikiPage />} />
           <Route path=":projectId" element={<ProjectPage />} />
         </Route>
         <Route path="board" element={board(<BoardList />)} />

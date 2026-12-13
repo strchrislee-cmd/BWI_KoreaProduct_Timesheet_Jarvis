@@ -1,6 +1,7 @@
 // 11-24: password sign-in, forgot-password link, Settings password, Admin temporary password.
 // Runs the Supabase build (dist-mock, port 4174) against a fake Supabase served by page.route.
 const { chromium } = require('playwright')
+const { openTile } = require('./settingsTile.cjs')
 const BASE = process.env.BASE || 'http://localhost:4174'
 const DEMO = process.env.DEMO || 'http://localhost:4173'
 const SB = 'https://mock.supabase.test'
@@ -82,6 +83,7 @@ const PROFILE = {
 
   // --- Settings → password
   await page.goto(BASE + '/settings')
+  await openTile(page, 'password')
   await page.getByLabel('New password', { exact: true }).waitFor()
   const save = page.getByRole('button', { name: '비밀번호 저장' })
   await page.getByLabel('New password', { exact: true }).fill('short')
@@ -143,6 +145,8 @@ const PROFILE = {
   expect((await reset.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'New password', 'reset link: cursor in the new password field')
   await reset.screenshot({ path: __dirname + '/shots/password-reset-link.png' })
   await reset.goto(BASE + '/settings')
+  expect((await reset.getByRole('dialog', { name: '비밀번호' }).count()) === 0, 'Settings opened again: the password popup waits behind its tile')
+  await openTile(reset, 'password')
   await reset.getByLabel('New password', { exact: true }).waitFor()
   expect((await reset.getByTestId('set-password-prompt').count()) === 0, 'prompt only right after the link')
   expect((await reset.getByText('Mode:').count()) === 0, 'Settings shows no "Mode: Supabase" line (2026-11-30)')
@@ -153,7 +157,7 @@ const PROFILE = {
   const demo = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   await demo.goto(DEMO + '/settings')
   await demo.getByText('Mode:').waitFor()
-  expect((await demo.getByLabel('New password', { exact: true }).count()) === 0, 'demo mode has no password card')
+  expect((await demo.getByLabel('New password', { exact: true }).count()) === 0 && (await demo.getByTestId('settings-tile-password').count()) === 0, 'demo mode has no password tile')
 
   const login = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })
   await login.route(SB + '/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))

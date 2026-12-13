@@ -2,13 +2,12 @@
 // rows or hand-edited JSON must never break the app.
 import type { Profile } from '../domain/types'
 import { isSortMode, type SortMode } from '../lib/ordering'
-import { DEFAULT_FONT, isFontChoice, type FontChoice } from '../lib/fonts'
 import type { Lang } from '../lib/i18n'
 import { readRects, type PanelRects } from '../lib/layout'
 import { readQuickSlots, type QuickSlots } from '../domain/quickTasks'
 import { PANEL_OPACITY_DEFAULT, PANEL_OPACITY_MIN } from '../lib/panelOpacity'
 import { readColorPrefs, type ColorPrefs } from '../pages/timesheets/colors'
-import { WIDGET_TYPES, readHome, type WidgetPlace, type WidgetType } from '../domain/homeLayout'
+import { HOME_COLS, WIDGET_TYPES, readHome, type WidgetPlace, type WidgetType } from '../domain/homeLayout'
 import { reminderModeOf, type ReminderMode } from '../domain/reminders'
 import { DEFAULT_CLOCK_ZONE, isClockZone, type ClockZone } from '../lib/clockZones'
 
@@ -55,8 +54,6 @@ export interface Prefs extends ColorPrefs {
   uiStyle: UiStyle
   /** panel opacity in % per UI style (higher = less background shows through) */
   panelOpacity: Record<UiStyle, number>
-  /** body font (Settings → 화면 스타일 → 글꼴) */
-  font: FontChoice
   /** screen language for menus, tabs, titles and table headers */
   language: Lang
   /** Daily Log windows (30-min Log, Today, 빠른 등록): where they sit and how big they are */
@@ -75,6 +72,8 @@ export interface Prefs extends ColorPrefs {
   home: WidgetPlace[]
   /** the widgets Home has now, written with `home`: widgets added later are placed on it once */
   homeKnown: WidgetType[]
+  /** the columns Home has now (8 since 2026-12-14), written with `home`: a layout without it is from the 4-column Home */
+  homeCols: number
   /** the place whose date and time Home shows next to its title (2026-12-02) */
   homeClockZone: ClockZone
   /** Daily Kanban: width of the Doing column in px (drag the line between Doing and the other columns) */
@@ -150,7 +149,6 @@ export function readPrefs(preferences: Profile['preferences']): Prefs {
       blur: num(opacity.blur, PANEL_OPACITY_MIN, 100, PANEL_OPACITY_DEFAULT.blur),
       liquid: num(opacity.liquid, PANEL_OPACITY_MIN, 100, PANEL_OPACITY_DEFAULT.liquid),
     },
-    font: isFontChoice(p.font) ? p.font : DEFAULT_FONT,
     language: p.language === 'ko' ? 'ko' : 'en',
     layout: {
       rects: readRects(layout.rects),
@@ -162,8 +160,9 @@ export function readPrefs(preferences: Profile['preferences']): Prefs {
     teamView: ids(p.teamView),
     kanbanTeam: ids(p.kanbanTeam),
     leaveTeam: ids(p.leaveTeam),
-    home: readHome(p.home, p.homeKnown),
+    home: readHome(p.home, p.homeKnown, p.homeCols),
     homeKnown: [...WIDGET_TYPES],
+    homeCols: HOME_COLS,
     homeClockZone: isClockZone(p.homeClockZone) ? p.homeClockZone : DEFAULT_CLOCK_ZONE,
     kanbanDoingWidth: num(p.kanbanDoingWidth, DOING_WIDTH.min, DOING_WIDTH.max, DOING_WIDTH.default),
     showTestData: p.showTestData === true,

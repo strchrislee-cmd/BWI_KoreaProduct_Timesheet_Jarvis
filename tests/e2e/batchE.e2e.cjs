@@ -1,5 +1,6 @@
 // 11-23 (2): 대분류/소분류 project groups with group colours, panel opacity slider.
 const { chromium } = require('playwright')
+const { openTile } = require('./settingsTile.cjs')
 const path = require('path')
 const BASE = process.env.BASE || 'http://localhost:4173'
 const SHOTS = process.env.SHOTS ? path.join(__dirname, process.env.SHOTS) : null
@@ -115,21 +116,23 @@ const PURPLE = 'rgb(144, 101, 176)'
   if (SHOTS) await box.screenshot({ path: path.join(SHOTS, 'e_04_settings_groups.png') })
 
   // ── panel opacity slider ────────────────────────────────────────────────
+  await openTile(page, 'ui-style')
   const slider = page.getByLabel('Panel opacity')
   const panel = page.locator('.glass:not(.glass-sage)').first()
   expect((await slider.inputValue()) === '58' && (await page.getByTestId('panel-opacity-value').innerText()) === '58%', 'blur: panel opacity slider starts at the default 58%')
   expect((await panel.evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgba(255, 255, 255, 0.58)', 'blur panels at 58% look as before')
   await slider.fill('90')
   expect((await panel.evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgba(255, 255, 255, 0.9)', 'dragging to 90% makes the panels more opaque right away')
-  if (SHOTS) await page.locator('.glass', { hasText: '화면 스타일' }).screenshot({ path: path.join(SHOTS, 'e_05_opacity_slider.png') })
+  if (SHOTS) await page.locator('[role="dialog"]', { hasText: '화면 스타일' }).screenshot({ path: path.join(SHOTS, 'e_05_opacity_slider.png') })
   await page.waitForTimeout(800)
   await page.reload()
-  await slider.waitFor()
+  await openTile(page, 'ui-style')
   expect((await slider.inputValue()) === '90' && (await panel.evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgba(255, 255, 255, 0.9)', 'the value is saved per user and applied after reload')
   await page.goto(BASE + '/timesheets?date=2026-11-16')
   expect((await page.locator('.glass:not(.glass-sage)').first().evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgba(255, 255, 255, 0.9)', 'other pages use the same panel opacity')
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'e_06_daily_blur90.png') })
   await page.goto(BASE + '/settings')
+  await openTile(page, 'ui-style')
 
   await page.getByRole('radio', { name: '리퀴드 글래스' }).check()
   await page.waitForFunction(() => document.documentElement.dataset.ui === 'liquid')

@@ -36,10 +36,10 @@
   --radius-menu: 12px;
   --radius-control: 10px;
   --radius-chip: 6px;
-  /* the default body font is 에이투지체 (A2Z, 2026-12-08); Pretendard covers anything it lacks */
+  /* 에이투지체 (A2Z) is the one font (2026-12-14: no font choice, titles too); Pretendard covers anything it lacks */
   --font-sans: "A2Z", "Pretendard Variable", Pretendard, Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-  /* titles and big numbers; Hangul falls back to the body font */
-  --font-display: "Bricolage Grotesque Variable", "A2Z", "Pretendard Variable", Pretendard, system-ui, sans-serif;
+  /* titles and big numbers: the same font in its heavy weights (design/README.md § 3) */
+  --font-display: "A2Z", "Pretendard Variable", Pretendard, system-ui, sans-serif;
   /* times (30-min log, time pickers) and codes */
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -48,32 +48,6 @@ html,
 body,
 #root {
   height: 100%;
-}
-
-/* Body font chosen in Settings (src/lib/fonts.ts). Latin titles keep Bricolage Grotesque. */
-:root[data-font='pretendard'] {
-  --font-sans: "Pretendard Variable", Pretendard, Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Bricolage Grotesque Variable", "Pretendard Variable", Pretendard, system-ui, sans-serif;
-}
-:root[data-font='paperlogy'] {
-  --font-sans: "Paperlogy", "Pretendard Variable", Pretendard, system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque Variable", "Paperlogy", "Pretendard Variable", system-ui, sans-serif;
-}
-:root[data-font='freesentation'] {
-  --font-sans: "Freesentation", "Pretendard Variable", Pretendard, system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque Variable", "Freesentation", "Pretendard Variable", system-ui, sans-serif;
-}
-:root[data-font='plex'] {
-  --font-sans: "IBM Plex Sans KR", system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque Variable", "IBM Plex Sans KR", system-ui, sans-serif;
-}
-:root[data-font='gowun'] {
-  --font-sans: "Gowun Dodum", system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque Variable", "Gowun Dodum", system-ui, sans-serif;
-}
-:root[data-font='myeongjo'] {
-  --font-sans: "Nanum Myeongjo", Georgia, serif;
-  --font-display: "Bricolage Grotesque Variable", "Nanum Myeongjo", Georgia, serif;
 }
 
 /* Continuous (superellipse) corners like iOS where supported (Chromium); plain rounded corners elsewhere.
@@ -312,7 +286,7 @@ body[data-layout-editing] .te-dock-root {
   visibility: hidden;
 }
 
-/* Home widgets (2026-11-29): a 4-column bento grid; each widget spans its own columns × rows
+/* Home widgets (2026-11-29): an 8-column bento grid (4 until 2026-12-14); each widget spans its own columns × rows
    (set as --w / --h). Phones: one column, each widget as tall as its content. */
 .te-home-grid {
   grid-auto-flow: row dense;

@@ -1,5 +1,6 @@
 // Browser test: per-day work hours and user colors (demo mode). Run: node hours-colors.e2e.cjs
 const { chromium } = require('playwright')
+const { openTile } = require('./settingsTile.cjs')
 const path = require('path')
 const E = __dirname
 const BASE = 'http://localhost:4173'
@@ -71,6 +72,7 @@ const expect = (cond, msg) => {
 
   // Settings default
   await page.goto(BASE + '/settings')
+  await openTile(page, 'hours')
   await start.selectOption('09:00')
   expect((await end.inputValue()) === '18:00', 'Settings: default start 09:00 → end 18:00')
   await page.getByRole('button', { name: 'Save profile' }).click()

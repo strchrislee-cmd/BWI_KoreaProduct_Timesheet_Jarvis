@@ -1,8 +1,12 @@
-// 2026-12-13: Projects → Galaxy → 위키 (DB 0046). Work log has a Moment column after Content and an M button right of
+// 2026-12-13: Projects → Wiki (DB 0046). Work log has a Moment column after Content and an M button right of
 // ↵ / ×: M opens the moment popup for the row's card (the row's Content is kept with the moment). A moment gets a
 // number in its project (M1, M2 …); a row shows the moments of its card whose Content is the same, like a Type chip,
 // with the title on hover; a click opens the moment in the project's wiki. The wiki: pages (one level of sub-pages),
 // comments, the writer and admins change and delete; a new page shows in 새로운 소식 → 위키.
+// 2026-12-14: the wiki is its own tab (/projects/wiki, after Galaxy; the old ?view=wiki goes there), every project
+// that is not hidden has one (PROJECT NON-RND too), names without the ID code, the moment shows where it sits
+// (project › Task ID). A pasted picture opens 사진 편집 (shapes · 글자 · 타임스탬프); the moment shows it small with its
+// ratio kept, and a click shows it big on the same page.
 // Demo mode with the made-up example (예시 은하 만들기: project NOVA). REPORT=1 writes docs/test-reports/<date>-wiki/.
 const { chromium, devices } = require('playwright')
 const { createReport } = require('./report.cjs')
@@ -11,20 +15,67 @@ const BASE = process.env.BASE || 'http://localhost:4173'
 const STORE = 'timecrumbs-demo-v1'
 const DAY = '2026-12-11'
 
+/** a plain grey 1600×1200 picture pasted into the moment text (grey, so the red marks are easy to find) */
+async function pastePhoto(page) {
+  await page.evaluate(async () => {
+    const c = document.createElement('canvas')
+    c.width = 1600
+    c.height = 1200
+    const g = c.getContext('2d')
+    g.fillStyle = '#8a8a8a'
+    g.fillRect(0, 0, 1600, 1200)
+    const blob = await new Promise((r) => c.toBlob(r, 'image/png'))
+    const dt = new DataTransfer()
+    dt.items.add(new File([blob], 'shot.png', { type: 'image/png' }))
+    document.querySelector('textarea[aria-label="모멘트 내용"]').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+  })
+}
+
+/** how many pixels of a picture or canvas are red (the marks) or dark (the time stamp's box), in boxes given as parts of its size */
+const pixels = (el, boxes) =>
+  el.evaluate(async (e, boxes) => {
+    if (e.decode) await e.decode()
+    const w = e.naturalWidth ?? e.width
+    const h = e.naturalHeight ?? e.height
+    const c = document.createElement('canvas')
+    c.width = w
+    c.height = h
+    const g = c.getContext('2d')
+    g.drawImage(e, 0, 0)
+    const ok = { red: (r, gr, b) => r > 190 && gr < 110 && b < 110, dark: (r, gr, b) => r < 90 && gr < 90 && b < 90 }
+    return {
+      size: `${w}×${h}`,
+      counts: boxes.map(([fx, fy, fw, fh, kind]) => {
+        const d = g.getImageData(Math.round(w * fx), Math.round(h * fy), Math.max(1, Math.round(w * fw)), Math.max(1, Math.round(h * fh))).data
+        let n = 0
+        for (let i = 0; i < d.length; i += 4) if (ok[kind](d[i], d[i + 1], d[i + 2])) n++
+        return n
+      }),
+    }
+  }, boxes)
+/** the boxes: the box's left side (drawn from 20 % to 60 %), the text (written at 70 % · 30 %), the time stamp (bottom right) */
+const BOXES = [
+  [0.18, 0.35, 0.04, 0.1, 'red'],
+  [0.7, 0.24, 0.28, 0.12, 'red'],
+  [0.6, 0.85, 0.4, 0.15, 'dark'],
+]
+
 const report = createReport({
   id: 'wiki',
-  title: 'Galaxy 위키: Work log Moment 칸 · M 버튼 팝업 · M1 칩(마우스오버 제목 · 클릭하면 위키) · 위키 글 · 하위 글 · 댓글 · 새로운 소식 위키 탭',
+  title: '위키: Work log Moment 칸 · M 버튼 팝업 · 사진 편집 · M1 칩(마우스오버 제목 · 클릭하면 위키 탭) · 작은 사진 · 큰 사진 팝업 · 위키 글 · 하위 글 · 댓글 · 새로운 소식 위키 탭',
   suite: 'tests/e2e/wiki.e2e.cjs',
   request:
-    '프로젝트 하위에 갤럭시 페이지에 위키를 생성해주세요 — 프로젝트와 관련 정보를 기록하기 위한 글쓰기 기능(기존 게시판과 유사), 모멘트로 쓴 글은 위키의 해당 프로젝트 하위로. 모멘트 작성 UI는 팝업, 워크로그 가장 우측 버튼 오른쪽에 M. 워크로그에 프로젝트 - 타입 - 타스크 - 콘텐츠 - 모멘트 칸. 같은 프로젝트 · 타입이면 M 넘버링을 공유하고, 콘텐츠가 같은 줄에만 그 모멘트를 타입처럼 표시, 마우스오버로 제목, 클릭하면 위키의 그 모멘트로. (결정) 위키 고치기는 쓴 사람 · 관리자만, 댓글 · 하위 글 · 새로운 소식 아래 위키 탭.',
+    '프로젝트 하위에 갤럭시 페이지에 위키를 생성해주세요 — 프로젝트와 관련 정보를 기록하기 위한 글쓰기 기능(기존 게시판과 유사), 모멘트로 쓴 글은 위키의 해당 프로젝트 하위로. 모멘트 작성 UI는 팝업, 워크로그 가장 우측 버튼 오른쪽에 M. 워크로그에 프로젝트 - 타입 - 타스크 - 콘텐츠 - 모멘트 칸. 같은 프로젝트 · 타입이면 M 넘버링을 공유하고, 콘텐츠가 같은 줄에만 그 모멘트를 타입처럼 표시, 마우스오버로 제목, 클릭하면 위키의 그 모멘트로. (결정) 위키 고치기는 쓴 사람 · 관리자만, 댓글 · 하위 글 · 새로운 소식 아래 위키 탭. / 2026-12-14: Gantt 옆에 Galaxy 있는건 괜찮습니다. 그 옆에 위키를 새로이 추가 해주세요. M1 을 클릭해서 해당 페이지로 이동한 화면인데, 어느 위키페이지에 추가됐는지 해당 위키페이지가 열려야 합니다. 추가한 사진은 ratio 로 줄여서 작게, 사진을 클릭했을때 현재 페이지에서 팝업처럼 큰 이미지. 위키 제목 앞 고유 코드는 안보이게. 사진을 추가할경우 바로 편집기(화살표, 네모, 세모, 동그라미 점선 도형, 타임스탬프 on / off, 글).',
   criteria: [
     'Work log 머리줄: Project · Type · Task · Content · Moment 순서, 오른쪽 끝에 ↵ / × 칸, 그 오른쪽에 M 칸.',
     '프로젝트가 있는 카드의 줄(내 시트)에만 M 버튼. 누르면 팝업 "모멘트 쓰기"에 그 줄의 업무내용(Content)이 보이고, 저장하면 그 프로젝트의 다음 번호(M n)가 붙음.',
     '같은 카드 · 같은 Content의 줄에는 M n 칩(타입 칩처럼), Content가 다른 줄에는 없음. 칩 위에 마우스를 올리면 "M n · 제목".',
-    'M n 칩을 누르면 Projects › Galaxy › 위키(주소 view=wiki&moment=…)에서 그 모멘트(업무내용 줄 포함). 왼쪽 목차에는 프로젝트 → 글 · 모멘트(Task ID → M 번호).',
+    '팝업에 사진을 붙여 넣으면 바로 "사진 편집": 도구 화살표 · 네모 · 세모 · 동그라미 · 글자 · 점선 · 타임스탬프 · 되돌리기. 네모와 글자는 사진에 그려지고, 타임스탬프를 끄면 사진 오른쪽 아래가 바뀜. 사진 넣기 → 사진 1.',
+    'M n 칩을 누르면 Projects › Wiki 탭(주소 /projects/wiki?project=…&moment=…)에서 그 모멘트(업무내용 줄 · 사진 포함), 위에 "프로젝트 이름 › Task ID 이름"(코드 없음). 왼쪽 목차에는 프로젝트 → 글 · 모멘트(Task ID → M 번호).',
+    '모멘트의 사진은 원래 비율 그대로 작게(높이 112px), 누르면 같은 화면에 큰 사진 팝업(새 탭 없음), Esc · × 로 닫힘.',
     '위키 새 글 → 저장하면 글 화면, 하위 글 쓰기 → "← 위 글", 댓글 등록. 새 글은 새로운 소식 → 위키 탭에 뜨고, 누르면 그 글(프로젝트를 몰라도 찾아감).',
     '쓴 사람이 맨 위 글을 지우면 확인 후 지워지고, 하위 글은 맨 위 글이 되며 그 글의 새로운 소식도 사라짐.',
-    '은하 | 위키 전환: 은하를 누르면 별 지도로 돌아감. 폰(iPhone 13)에서 위키는 옆 스크롤 없음.',
+    '탭: Gantt · Galaxy · Wiki 순서, Galaxy에는 은하 | 위키 전환 없음, 옛 주소 view=wiki는 Wiki 탭으로. 위키 목차에 PROJECT NON-RND(일반업무)도 이름만. 폰(iPhone 13)에서 위키는 옆 스크롤 없음.',
   ],
 })
 
@@ -93,18 +144,71 @@ const report = createReport({
   const starLine = (await dialog.locator('p').first().innerText()).replace(/\s+/g, ' ')
   await dialog.getByLabel('제목').fill('챔버 재측정: -20℃ 오차 0.5℃')
   await dialog.getByLabel('모멘트 내용').fill('보정값을 바꾸고 다시 재니 0.5℃ 벗어납니다.')
+  const s2a = await state()
+  const momentsBefore = s2a.moments.length
+
+  // ── 2b. a pasted picture opens 사진 편집: a box, a text, the time stamp off and on, 사진 넣기 ──
+  await pastePhoto(page)
+  const markup = page.getByTestId('photo-markup')
+  await markup.waitFor()
+  const tools = (await markup.getByRole('toolbar', { name: '그리기 도구' }).innerText()).split('\n').map((t) => t.trim()).filter(Boolean)
+  const canvas = markup.getByLabel('편집할 사진')
+  await page.waitForFunction(() => document.querySelector('canvas[aria-label="편집할 사진"]')?.width > 300)
+  await markup.getByRole('button', { name: '네모' }).click()
+  const box = await canvas.boundingBox()
+  const pt = (fx, fy) => [box.x + box.width * fx, box.y + box.height * fy]
+  await page.mouse.move(...pt(0.2, 0.2))
+  await page.mouse.down()
+  await page.mouse.move(...pt(0.4, 0.4), { steps: 4 })
+  await page.mouse.move(...pt(0.6, 0.6), { steps: 4 })
+  await page.mouse.up()
+  await markup.getByRole('button', { name: '글자' }).click()
+  await page.mouse.click(...pt(0.7, 0.3))
+  await markup.getByLabel('사진에 넣을 글자').fill('오차 0.5℃')
+  await page.keyboard.press('Enter')
+  const withStamp = await pixels(canvas, BOXES)
+  await markup.getByLabel('타임스탬프').uncheck()
+  const noStamp = await pixels(canvas, BOXES)
+  await markup.getByLabel('타임스탬프').check()
+  const note2 = (await markup.locator('p.text-xs').innerText()).trim()
+  const cMark = report.check({
+    name: '사진을 붙여 넣으면 바로 사진 편집: 도구, 네모 · 글자가 사진에 그려지고 타임스탬프는 끄고 켤 수 있음',
+    expected: "도구 [화살표, 네모, 세모, 동그라미, 글자, 점선, 타임스탬프, 되돌리기], 네모 왼쪽 변 · 글자 자리에 빨간 점, 타임스탬프 켜면 오른쪽 아래 어두운 상자 · 끄면 없음, 시각 '2026-12-11 17:30'",
+    actual: `도구 [${tools.join(', ')}], 빨강(네모 ${withStamp.counts[0]} · 글자 ${withStamp.counts[1]}), 어두운 점 켬 ${withStamp.counts[2]} / 끔 ${noStamp.counts[2]}, '${note2.slice(0, 60)}'`,
+    how: 'toolbar 글, 마우스로 네모 끌기 · 글자 누르기, canvas 픽셀 수(빨강 r>190 · 어두움 <90), 타임스탬프 체크 끄고 켜기',
+    pass:
+      ['화살표', '네모', '세모', '동그라미', '글자', '점선', '타임스탬프', '되돌리기'].every((t) => tools.includes(t)) &&
+      withStamp.counts[0] > 10 && withStamp.counts[1] > 10 &&
+      withStamp.counts[2] > 200 && noStamp.counts[2] === 0 &&
+      note2.includes('2026-12-11 17:30'),
+  })
+  await report.shot(page, { caption: '사진을 붙여 넣으면 바로 사진 편집: 네모 · 글자 · 타임스탬프(오른쪽 아래)', marks: [{ target: markup.getByRole('toolbar', { name: '그리기 도구' }), n: cMark, label: '도구' }, { target: canvas, n: cMark, label: '사진' }] })
+  await markup.getByRole('button', { name: '사진 넣기' }).click()
+  await markup.waitFor({ state: 'detached' })
+  const pic = dialog.locator('img[alt="사진 1"]')
+  await pic.waitFor()
+  const kept = await pixels(pic, BOXES)
+  report.check({
+    name: '사진 넣기 → 모멘트 쓰기에 사진 1(그린 표시 · 타임스탬프 그대로)',
+    expected: '사진 1 크기 720×540(데모: 1600×1200을 960×540 안으로), 네모 · 글자 빨간 점, 오른쪽 아래 어두운 상자',
+    actual: `사진 1 ${kept.size}, [네모 ${kept.counts[0]}, 글자 ${kept.counts[1]}, 타임스탬프 ${kept.counts[2]}]`,
+    how: 'img[alt="사진 1"] naturalWidth/Height, 픽셀 수',
+    pass: kept.size === '720×540' && kept.counts[0] > 10 && kept.counts[1] > 10 && kept.counts[2] > 200,
+  })
   await dialog.getByRole('button', { name: '저장' }).click()
   await dialog.waitFor({ state: 'detached' })
   await rowOf(row).locator('[data-testid="row-moment"]').first().waitFor()
   const s2 = await state()
   const mine = s2.moments.find((m) => m.title === '챔버 재측정: -20℃ 오차 0.5℃')
+  const added = s2.moments.length - momentsBefore
+  const onNova = s2.kanbanCards.find((c) => c.id === mine?.card_id)?.group_project_id === nova.id
   const chips2 = [await chipsOf(row), await chipsOf(row + 1), await chipsOf(row + 2)]
   const c2 = report.check({
     name: 'M 버튼 → 팝업 "모멘트 쓰기"(그 줄의 업무내용) → 저장하면 프로젝트의 다음 번호',
-    expected: `팝업에 'NOVA-… 온도 시험'과 '업무내용 챔버 -20℃ 재측정', 저장된 모멘트 seq ${next}(예시의 M${next - 1} 다음) · content '챔버 -20℃ 재측정'`,
-    actual: `팝업 '${starLine.slice(0, 28)}…' · '${contentLine}', 저장 seq ${mine?.seq} · content '${mine?.content}'`,
+    expected: `팝업에 'NOVA-… 온도 시험'과 '업무내용 챔버 -20℃ 재측정', 모멘트 1개 저장 · seq ${next}(예시의 M${next - 1} 다음) · content '챔버 -20℃ 재측정' · 사진 1장 · 그 줄의 NOVA 카드`,
+    actual: `팝업 '${starLine.slice(0, 28)}…' · '${contentLine}', 저장 ${added}개 · seq ${mine?.seq} · content '${mine?.content}' · 사진 ${mine?.images.length}장 · 카드 ${onNova ? 'NOVA' : '다른 프로젝트'}`,
     how: 'dialog 모멘트 쓰기의 첫 줄 · moment-content, localStorage moments',
-    pass: /NOVA-\d{4} 온도 시험/.test(starLine) && contentLine === '업무내용 챔버 -20℃ 재측정' && mine?.seq === next && mine?.content === '챔버 -20℃ 재측정',
+    pass: /NOVA-\d{4} 온도 시험/.test(starLine) && contentLine === '업무내용 챔버 -20℃ 재측정' && added === 1 && mine?.seq === next && mine?.content === '챔버 -20℃ 재측정' && mine?.images.length === 1 && onNova,
   })
   const c3 = report.check({
     name: '같은 카드 · 같은 Content 줄에만 M 칩, Content가 다른 줄에는 없음',
@@ -129,21 +233,61 @@ const report = createReport({
   })
   await report.shot(page, { caption: `Work log: Moment 칸의 M${next} 칩(같은 Content 두 줄), 오른쪽 끝 M 버튼`, marks: [{ target: rowOf(row).locator('[data-row-moments]'), n: c3, label: 'Moment' }, { target: rowOf(row).locator('[data-row-moment-add]'), n: c1, label: 'M' }] })
   await chip.click()
-  await page.waitForURL((u) => u.pathname === '/projects/galaxy' && u.searchParams.get('view') === 'wiki')
+  await page.waitForURL((u) => u.pathname === '/projects/wiki')
   const wm = page.getByTestId('wiki-moment')
   await wm.waitFor()
   const u3 = new URL(page.url())
   const wmText = (await wm.innerText()).replace(/\s+/g, ' ')
   const treeMoment = await page.getByTestId('wiki-moment-link').filter({ hasText: '챔버 재측정' }).innerText()
-  const pressed = await page.getByRole('group', { name: '은하 · 위키' }).getByRole('button', { name: '위키' }).getAttribute('aria-pressed')
+  const activeTab = (await page.locator('a[aria-current="page"]').allInnerTexts()).map((t) => t.trim())
+  const place = (await page.getByTestId('wiki-moment-place').innerText()).replace(/\s+/g, ' ').trim()
+  const openName = (await page.getByTestId('wiki-project').getByRole('button').first().innerText()).trim()
   const c5 = report.check({
-    name: 'M 칩을 누르면 Galaxy › 위키의 그 모멘트(목차: 프로젝트 → 글 · 모멘트)',
-    expected: `주소 project=NOVA · view=wiki · moment=그 id, '위키' 눌림, 본문에 M${next} · 제목 · 업무내용 줄, 목차 모멘트에 'M${next} 챔버 재측정…'`,
-    actual: `주소 project ${u3.searchParams.get('project') === nova.id ? '= NOVA' : '다름'} · view ${u3.searchParams.get('view')} · moment ${u3.searchParams.get('moment') === mine.id ? '= 그 id' : '다름'}, 위키 눌림 ${pressed}, 본문 '${wmText.slice(0, 70)}', 목차 '${treeMoment.replace(/\s+/g, ' ')}'`,
-    how: 'URL, 은하 · 위키 버튼 aria-pressed, wiki-moment 글, wiki-moment-link',
-    pass: u3.searchParams.get('project') === nova.id && u3.searchParams.get('moment') === mine.id && pressed === 'true' && wmText.includes(`M${next}`) && wmText.includes('챔버 재측정') && wmText.includes('챔버 -20℃ 재측정') && new RegExp(`^M${next}\\s*챔버 재측정`).test(treeMoment),
+    name: 'M 칩을 누르면 Projects › Wiki 탭의 그 모멘트, 위에 "프로젝트 › Task ID" (목차: 프로젝트 → 글 · 모멘트)',
+    expected: `주소 /projects/wiki · project=NOVA · moment=그 id · view 없음, Wiki 탭 켜짐, 위에 '${nova.name} › NOVA-… 온도 시험', 목차의 열린 프로젝트 '${nova.name}'(코드 없이), 본문에 M${next} · 제목 · 업무내용 줄, 목차 모멘트에 'M${next} 챔버 재측정…'`,
+    actual: `주소 ${u3.pathname} · project ${u3.searchParams.get('project') === nova.id ? '= NOVA' : '다름'} · moment ${u3.searchParams.get('moment') === mine.id ? '= 그 id' : '다름'} · view ${u3.searchParams.get('view') ?? '없음'}, 켜진 탭 [${activeTab.join(', ')}], 위 '${place}', 목차 '${openName}', 본문 '${wmText.slice(0, 70)}', 목차 '${treeMoment.replace(/\s+/g, ' ')}'`,
+    how: 'URL, aria-current 탭, wiki-moment-place 글, wiki-project 첫 버튼, wiki-moment 글, wiki-moment-link',
+    pass:
+      u3.searchParams.get('project') === nova.id &&
+      u3.searchParams.get('moment') === mine.id &&
+      !u3.searchParams.has('view') &&
+      activeTab.some((t) => /^(Wiki|위키)$/.test(t)) &&
+      new RegExp(`^${nova.name} › NOVA-\\d{4} 온도 시험$`).test(place) &&
+      openName === nova.name &&
+      wmText.includes(`M${next}`) && wmText.includes('챔버 재측정') && wmText.includes('챔버 -20℃ 재측정') &&
+      new RegExp(`^M${next}\\s*챔버 재측정`).test(treeMoment),
   })
-  await report.shot(page, { caption: `위키: 왼쪽 목차(글 · 모멘트), 오른쪽에 M${next} 모멘트`, marks: [{ target: page.getByRole('navigation', { name: '위키 목차' }), n: c5, label: '목차' }, { target: wm, n: c5, label: '모멘트' }] })
+  await report.shot(page, { caption: `위키 탭: 왼쪽 목차(글 · 모멘트), 오른쪽에 M${next} 모멘트와 그 자리(프로젝트 › Task ID)`, marks: [{ target: page.getByRole('navigation', { name: '위키 목차' }), n: c5, label: '목차' }, { target: page.getByTestId('wiki-moment-place'), n: c5, label: '자리' }] })
+
+  // ── 3b. the picture: small with its ratio kept; a click shows it big on the same page ──
+  const thumb = wm.getByTestId('moment-images').locator('img').first()
+  await thumb.waitFor()
+  const t3 = await thumb.evaluate(async (img) => {
+    await img.decode()
+    const r = img.getBoundingClientRect()
+    return { nw: img.naturalWidth, nh: img.naturalHeight, w: Math.round(r.width), h: Math.round(r.height), fit: getComputedStyle(img).objectFit }
+  })
+  const pagesBefore = ctx.pages().length
+  const urlBefore = page.url()
+  await wm.getByRole('button', { name: '사진 크게 보기' }).first().click()
+  const viewer = page.getByRole('dialog', { name: '사진 크게 보기' })
+  await viewer.waitFor()
+  const bigBox = await viewer.locator('img').boundingBox()
+  await report.shot(page, { caption: '사진을 누르면 같은 화면에 큰 사진(새 탭 없음)', marks: [{ target: viewer.locator('img'), n: c5 + 1, label: '큰 사진' }] })
+  const sameTab = ctx.pages().length === pagesBefore && page.url() === urlBefore
+  await page.keyboard.press('Escape')
+  await viewer.waitFor({ state: 'detached' })
+  await wm.getByRole('button', { name: '사진 크게 보기' }).first().click()
+  await viewer.waitFor()
+  await viewer.getByRole('button', { name: '사진 닫기' }).click()
+  await viewer.waitFor({ state: 'detached' })
+  report.check({
+    name: '모멘트 사진: 원래 비율 그대로 작게, 누르면 같은 화면에 큰 사진 팝업(새 탭 없음) · Esc · × 로 닫힘',
+    expected: '사진 720×540, 보이는 높이 112px · 너비 149px 안팎(4:3), object-fit contain, 누르면 같은 탭 · 같은 주소에 큰 사진(작은 사진보다 큼), Esc 와 × 로 닫힘',
+    actual: `사진 ${t3.nw}×${t3.nh}, 보이는 ${t3.w}×${t3.h} (${t3.fit}), 큰 사진 ${Math.round(bigBox.width)}×${Math.round(bigBox.height)}, 탭 ${ctx.pages().length}개 · 주소 ${sameTab ? '그대로' : '바뀜'}, Esc · × 닫힘`,
+    how: 'moment-images img naturalWidth · getBoundingClientRect · objectFit, 사진 크게 보기 dialog, ctx.pages() 수, Escape · 사진 닫기',
+    pass: t3.nw === 720 && t3.nh === 540 && t3.h === 112 && Math.abs(t3.w / t3.h - 4 / 3) < 0.02 && t3.fit === 'contain' && sameTab && bigBox.height > t3.h * 2,
+  })
 
   // ── 4. a page, a sub-page, a comment ──
   await page.getByTestId('wiki-project').getByRole('button', { name: '새 글' }).click()
@@ -196,10 +340,10 @@ const report = createReport({
   const t5 = (await page.getByTestId('wiki-page').locator('h2').innerText()).trim()
   const c7 = report.check({
     name: '새로운 소식에 위키 탭: 새 글 두 개, 누르면 그 글(주소에 프로젝트가 없어도 찾아감)',
-    expected: "탭에 '위키'(TimeLog수정제안 앞), 목록에 'EMC 시험 메모' · '접지 경로 확인'(NOVA 센서 모듈), 누르면 view=wiki · page=그 id · project=NOVA, 제목 'EMC 시험 메모'",
-    actual: `탭 [${tabs.join(', ')}], 목록 [${items.map((x) => x.slice(0, 40)).join(' / ')}], 주소 page ${u5.searchParams.get('page') === top.id ? '= 그 id' : '다름'} · project ${u5.searchParams.get('project') === nova.id ? '= NOVA' : u5.searchParams.get('project')}, 제목 '${t5}'`,
+    expected: "탭에 '위키'(TimeLog수정제안 앞), 목록에 'EMC 시험 메모' · '접지 경로 확인'(NOVA 센서 모듈), 누르면 /projects/wiki · page=그 id · project=NOVA, 제목 'EMC 시험 메모'",
+    actual: `탭 [${tabs.join(', ')}], 목록 [${items.map((x) => x.slice(0, 40)).join(' / ')}], 주소 ${u5.pathname} · page ${u5.searchParams.get('page') === top.id ? '= 그 id' : '다름'} · project ${u5.searchParams.get('project') === nova.id ? '= NOVA' : u5.searchParams.get('project')}, 제목 '${t5}'`,
     how: 'news 탭 글, news-item 글, 누른 뒤 URL · wiki-page h2',
-    pass: tabs.at(-2) === '위키' && items.some((x) => x.includes('EMC 시험 메모')) && items.some((x) => x.includes('접지 경로 확인')) && u5.searchParams.get('page') === top.id && u5.searchParams.get('project') === nova.id && t5 === 'EMC 시험 메모',
+    pass: tabs.at(-2) === '위키' && items.some((x) => x.includes('EMC 시험 메모')) && items.some((x) => x.includes('접지 경로 확인')) && u5.pathname === '/projects/wiki' && u5.searchParams.get('page') === top.id && u5.searchParams.get('project') === nova.id && t5 === 'EMC 시험 메모',
   })
 
   // ── 6. delete the top page: the sub-page becomes a top page ──
@@ -221,10 +365,18 @@ const report = createReport({
       s6.wikiComments.filter((c) => c.page_id === sub.id).length === 1,
   })
 
-  // ── 7. back to the galaxy; the phone ──
-  await page.getByRole('group', { name: '은하 · 위키' }).getByRole('button', { name: '은하' }).click()
+  // ── 7. the tabs, Galaxy without 은하 | 위키, the old address, PROJECT NON-RND in the list; the phone ──
+  const tabNames = (await page.locator('main nav a').allInnerTexts()).map((t) => t.trim())
+  const general = s6.projects.find((p) => p.kind === 'local_section' && !p.hidden && p.system_key === 'general')
+  const navText = (await page.getByRole('navigation', { name: '위키 목차' }).innerText()).split('\n').map((t) => t.trim()).filter(Boolean)
+  await page.goto(BASE + `/projects/galaxy?project=${nova.id}&date=${DAY}`)
   await page.getByRole('group', { name: '별 지도' }).locator('g[role="button"]').first().waitFor()
-  const back = new URL(page.url()).searchParams.get('view')
+  const toggle = await page.getByRole('group', { name: '은하 · 위키' }).count()
+  await page.goto(BASE + `/projects/galaxy?view=wiki&project=${nova.id}&page=${sub.id}&date=${DAY}`)
+  await page.waitForURL((u) => u.pathname === '/projects/wiki')
+  await page.getByTestId('wiki-page').waitFor()
+  const u7 = new URL(page.url())
+  const t7 = (await page.getByTestId('wiki-page').locator('h2').innerText()).trim()
   const phone = await browser.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' })
   const pp = await phone.newPage()
   pp.on('pageerror', (e) => errors.push(e.message))
@@ -232,16 +384,22 @@ const report = createReport({
   await pp.goto(BASE + `/projects/galaxy?date=${DAY}`)
   await pp.getByRole('button', { name: '예시 은하 만들기' }).click()
   await pp.getByRole('group', { name: '별 지도' }).locator('g[role="button"]').first().waitFor()
-  await pp.getByRole('group', { name: '은하 · 위키' }).getByRole('button', { name: '위키' }).click()
+  await pp.goto(BASE + `/projects/wiki?date=${DAY}`)
+  await pp.getByRole('navigation', { name: '위키 목차' }).getByRole('button', { name: nova.name, exact: true }).first().click()
   await pp.getByTestId('wiki-page-link').first().click()
   await pp.getByTestId('wiki-page').waitFor()
   const sw = await pp.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth])
   const c9 = report.check({
-    name: '은하를 누르면 별 지도로, 폰(iPhone 13)에서 위키는 옆 스크롤 없음',
-    expected: '은하 → 주소에 view 없음 · 별 지도, 폰: 문서 너비 = 화면 너비 390, 글이 열림',
-    actual: `view ${back ?? '없음'}, 폰 문서 ${sw[0]} / 화면 ${sw[1]}, 글 '${(await pp.getByTestId('wiki-page').locator('h2').innerText()).trim()}'`,
-    how: '은하 버튼 뒤 URL, scrollWidth · innerWidth',
-    pass: back === null && sw[0] === sw[1] && sw[1] === 390,
+    name: '탭 Gantt · Galaxy · Wiki, Galaxy에는 은하 | 위키 없음, 옛 주소 view=wiki → Wiki 탭, 목차에 일반업무(이름만), 폰에서 옆 스크롤 없음',
+    expected: `탭 순서 … Gantt, Galaxy, Wiki …, Galaxy의 은하 · 위키 0개, 옛 주소 → /projects/wiki · view 없음 · 글 '접지 경로 확인', 목차에 '${general.name}'(앞에 "코드 · " 없음) · NOVA도 이름만, 폰: 문서 너비 = 화면 너비 390, 글이 열림`,
+    actual: `탭 [${tabNames.join(', ')}], 은하 · 위키 ${toggle}개, 옛 주소 → ${u7.pathname} · view ${u7.searchParams.get('view') ?? '없음'} · 글 '${t7}', 목차에 일반업무 ${navText.includes(general.name) ? '이름만' : navText.find((t) => t.includes(general.name)) ?? '없음'} · NOVA ${navText.includes(nova.name) ? '이름만' : '다름'}, 폰 문서 ${sw[0]} / 화면 ${sw[1]}, 글 '${(await pp.getByTestId('wiki-page').locator('h2').innerText()).trim()}'`,
+    how: 'main nav 링크 글, 은하 · 위키 group 수, 옛 주소 goto 뒤 URL · wiki-page h2, 위키 목차 줄, scrollWidth · innerWidth',
+    pass:
+      /Gantt\|Galaxy\|(Wiki|위키)/.test(tabNames.join('|')) &&
+      toggle === 0 &&
+      u7.pathname === '/projects/wiki' && !u7.searchParams.has('view') && t7 === '접지 경로 확인' &&
+      navText.includes(general.name) && !navText.some((t) => t.endsWith(` · ${general.name}`) || t.endsWith(` · ${nova.name}`)) && navText.includes(nova.name) &&
+      sw[0] === sw[1] && sw[1] === 390,
   })
   await report.shot(pp, { caption: '폰: 위키 목차 아래에 글', marks: [{ target: pp.getByTestId('wiki-page'), n: c9, label: '글' }] })
   await phone.close()

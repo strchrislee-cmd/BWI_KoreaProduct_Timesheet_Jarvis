@@ -3,6 +3,7 @@
 // open in another tab (it picks the setting up when you come back to it).
 // Supabase build (dist-mock, port 4174) against a fake Supabase served by context.route.
 const { chromium } = require('playwright')
+const { openTile } = require('./settingsTile.cjs')
 const BASE = process.env.BASE || 'http://localhost:4174'
 const SB = 'https://mock.supabase.test'
 let step = 0
@@ -88,6 +89,7 @@ const TEST = ['한서윤 (테스트)', '윤도현 (테스트)']
 
   await page.bringToFront()
   await page.goto(BASE + '/settings')
+  await openTile(page, 'testdata')
   const box = page.getByRole('checkbox', { name: 'Show test data' })
   await box.click()
   await page.waitForFunction(() => document.querySelector('input[aria-label="Show test data"]')?.checked)

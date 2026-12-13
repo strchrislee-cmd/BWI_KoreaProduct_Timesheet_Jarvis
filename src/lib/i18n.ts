@@ -25,6 +25,7 @@ const KO = {
   'My projects': '내 프로젝트',
   Gantt: '간트',
   Galaxy: '갤럭시',
+  Wiki: '위키',
   Requests: '요청',
   Mapping: '매핑',
   'Welcome back,': '다시 오셨네요,',

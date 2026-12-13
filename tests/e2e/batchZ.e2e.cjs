@@ -3,6 +3,7 @@
 // admin JSON backup. REPORT=1 writes docs/test-reports/<date>-structure/ (see report.cjs).
 const fs = require('fs')
 const { chromium } = require('playwright')
+const { openTile } = require('./settingsTile.cjs')
 const { createReport } = require('./report.cjs')
 const BASE = process.env.BASE || 'http://localhost:4173'
 const DAY = '2026-11-16'
@@ -76,10 +77,10 @@ const report = createReport({
   const projects = { title: await heading(), tabs: await tabsOf() }
   report.check({
     name: '팀 = Calendar · Requests · Org Chart (Group Timesheet 꺼짐, PM view · Weekly report 없음), 프로젝트 = 프로젝트 허브 · 매핑',
-    expected: "Dock의 Team → /team/calendar, 제목 'Team', 탭 [Calendar, Requests, Org Chart] · /projects/mapping 제목 'Projects', 탭 [Project hub, My projects, Gantt, Galaxy, Mapping]",
+    expected: "Dock의 Team → /team/calendar, 제목 'Team', 탭 [Calendar, Requests, Org Chart] · /projects/mapping 제목 'Projects', 탭 [Project hub, My projects, Gantt, Galaxy, Wiki, Mapping]",
     actual: `${team.url}, 제목 '${team.title}', 탭 [${team.tabs.join(', ')}] · 제목 '${projects.title}', 탭 [${projects.tabs.join(', ')}]`,
     how: 'Dock 링크 누르기, main h1, 묶음 탭',
-    pass: team.url === '/team/calendar' && team.title === 'Team' && team.tabs.join('|') === 'Calendar|Requests|Org Chart' && projects.title === 'Projects' && projects.tabs.join('|') === 'Project hub|My projects|Gantt|Galaxy|Mapping',
+    pass: team.url === '/team/calendar' && team.title === 'Team' && team.tabs.join('|') === 'Calendar|Requests|Org Chart' && projects.title === 'Projects' && projects.tabs.join('|') === 'Project hub|My projects|Gantt|Galaxy|Wiki|Mapping',
   })
 
   // ── old addresses ──
@@ -132,6 +133,7 @@ const report = createReport({
   const rowBg = () => page.locator('[role="row"][data-slot="16"]').evaluate((e) => getComputedStyle(e).backgroundColor)
   const at58 = await rowBg()
   await page.goto(BASE + '/settings')
+  await openTile(page, 'ui-style')
   await page.getByLabel('Panel opacity').fill('90')
   await page.waitForTimeout(800) // the slider saves 400 ms after the last change
   await page.goto(BASE + `/work?date=${DAY}`)
@@ -145,6 +147,7 @@ const report = createReport({
     pass: at58 === 'rgba(255, 255, 255, 0.79)' && at90 === 'rgba(255, 255, 255, 0.95)' && lunchPurple,
   })
   await page.goto(BASE + '/settings')
+  await openTile(page, 'ui-style')
   await page.getByLabel('Panel opacity').fill('58')
   await page.waitForTimeout(800)
   await page.goto(BASE + `/work?date=${DAY}`)
