@@ -218,11 +218,11 @@ const report = createReport({
   const home = { widgets: await sizes(), week, leave: leaveRows }
   const c6 = report.check({
     name: 'Home 기본 위젯 8개 · 업무 기록(이번 주, 오래 걸린 순) · 휴가(나 + 체크한 팀원, 2주)',
-    expected: "위젯 [오늘 내 업무 1×2, 팀 진행 업무 1×2, 업무 기록 2×2, 휴가 2×1, 다가오는 일정 2×1, 퀵링크 2×2, 최근 공지 2×1, 새로운 소식 2×2] · 이번 주: '설계 검토 18일째 … 1h', '도면 정리 3일째' (끝난 시험 보고서는 이번 주에 없음) · 휴가: 나 11/30–12/01, 서지아 12/02 (한서윤 없음)",
+    expected: "위젯 [오늘 내 업무 2×2, 팀 진행 업무 2×2, 업무 기록 4×2, 휴가 4×1, 다가오는 일정 4×1, 퀵링크 4×2, 최근 공지 4×1, 새로운 소식 4×2](2026-12-14부터 8칸 격자라 너비가 두 배) · 이번 주: '설계 검토 18일째 … 1h', '도면 정리 3일째' (끝난 시험 보고서는 이번 주에 없음) · 휴가: 나 11/30–12/01, 서지아 12/02 (한서윤 없음)",
     actual: `위젯 [${home.widgets.join(', ')}] · 이번 주 [${week.join(' / ')}] · 휴가 [${leaveRows.join(' / ')}]`,
     how: 'data-widget · data-w · data-h, work-record 글자 순서, leave-row 글자',
     pass:
-      home.widgets.join('|') === 'today 1×2|team 1×2|worklog 2×2|leave 2×1|plans 2×1|quicklinks 2×2|notices 2×1|news 2×2' &&
+      home.widgets.join('|') === 'today 2×2|team 2×2|worklog 4×2|leave 4×1|plans 4×1|quicklinks 4×2|notices 4×1|news 4×2' &&
       week.length === 2 && week[0].startsWith('설계 검토') && week[0].includes('18일째') && week[0].includes('1h') && week[1].startsWith('도면 정리') && week[1].includes('3일째') &&
       leaveRows.length === 2 && leaveRows[0].includes('Demo User') && !leaveRows[0].includes('나-') && leaveRows[1].includes('서지아') && !leaveRows.some((t) => t.includes('한서윤')),
   })
@@ -264,12 +264,12 @@ const report = createReport({
   await page.mouse.move(700, 10)
   const c8 = report.check({
     name: '배치 편집: 모서리로 크기(칸 단위) · 손잡이로 순서 · × 로 빼기 · + 에 다시 넣을 위젯',
-    expected: "업무 기록 2×2 → 3×3, 휴가가 맨 앞, 팀 진행 업무 빠짐 (다가오는 일정 · 퀵링크 · 최근 공지는 그대로 끝에), + 에 '+ 팀 진행 업무'",
+    expected: "업무 기록 4×2 → 6×3(8칸 격자: 예전 2×2 → 3×3과 같은 모양), 휴가가 맨 앞, 팀 진행 업무 빠짐 (다가오는 일정 · 퀵링크 · 최근 공지는 그대로 끝에), + 에 '+ 팀 진행 업무'",
     actual: `[${editing.join(', ')}], + [${offered.join(', ')}]`,
     how: 'Resize 업무 기록 끌기(+360px, +170px), Move 휴가를 오늘 내 업무 위로, Remove 팀 진행 업무, widget-add 버튼',
-    pass: editing.join('|') === 'leave 2×1|today 1×2|worklog 3×3|plans 2×1|quicklinks 2×2|notices 2×1|news 2×2' && offered.join('|') === '+ 팀 진행 업무',
+    pass: editing.join('|') === 'leave 4×1|today 2×2|worklog 6×3|plans 4×1|quicklinks 4×2|notices 4×1|news 4×2' && offered.join('|') === '+ 팀 진행 업무',
   })
-  await report.shot(page, { caption: '배치 편집: 점 격자, 손잡이 · 크기 · ×, + 위젯 추가, 저장 / 취소 / 기본 설정으로', marks: [{ target: page.locator('[data-widget="worklog"]'), n: c8, label: '3×3' }, { target: page.getByTestId('widget-add'), n: c8, label: '+ 위젯 추가' }, { target: page.getByTestId('home-layout-toast'), n: c8, label: '저장' }] })
+  await report.shot(page, { caption: '배치 편집: 점 격자, 손잡이 · 크기 · ×, + 위젯 추가, 저장 / 취소 / 기본 설정으로', marks: [{ target: page.locator('[data-widget="worklog"]'), n: c8, label: '6×3' }, { target: page.getByTestId('widget-add'), n: c8, label: '+ 위젯 추가' }, { target: page.getByTestId('home-layout-toast'), n: c8, label: '저장' }] })
   await page.getByTestId('widget-add').getByRole('button', { name: '+ 팀 진행 업무' }).click()
   await page.getByTestId('home-layout-toast').getByRole('button', { name: '저장' }).click()
   await page.getByTestId('home-layout-toast').waitFor({ state: 'detached' })
@@ -278,30 +278,31 @@ const report = createReport({
   await page.getByTestId('home-grid').waitFor()
   const saved = await sizes()
   const savedPref = (await state()).profiles.find((p) => p.id === 'demo-admin').preferences.home
+  const savedCols = (await state()).profiles.find((p) => p.id === 'demo-admin').preferences.homeCols
   await page.getByRole('button', { name: 'Edit home layout' }).click()
   await page.getByRole('button', { name: 'Remove 휴가 & 회사업무 캘린더', exact: true }).click()
   await page.getByTestId('home-layout-toast').getByRole('button', { name: '취소' }).click()
   const cancelled = await sizes()
   report.check({
     name: '저장하면 새로 고쳐도 유지(사람마다), 취소하면 그대로',
-    expected: "[휴가 2×1, 오늘 내 업무 1×2, 업무 기록 3×3, 다가오는 일정 2×1, 퀵링크 2×2, 최근 공지 2×1, 새로운 소식 2×2, 팀 진행 업무 1×2], preferences.home 8개, 취소 후에도 같음",
-    actual: `저장 후 [${saved.join(', ')}], home ${savedPref?.length}개, 취소 후 [${cancelled.join(', ')}]`,
+    expected: "[휴가 4×1, 오늘 내 업무 2×2, 업무 기록 6×3, 다가오는 일정 4×1, 퀵링크 4×2, 최근 공지 4×1, 새로운 소식 4×2, 팀 진행 업무 2×2], preferences.home 8개 · homeCols 8, 취소 후에도 같음",
+    actual: `저장 후 [${saved.join(', ')}], home ${savedPref?.length}개 · homeCols ${savedCols}, 취소 후 [${cancelled.join(', ')}]`,
     how: '+ 팀 진행 업무 → 저장 → 새로 고침, profiles.preferences.home, 배치 편집 → Remove 휴가 & 회사업무 캘린더 → 취소',
-    pass: saved.join('|') === 'leave 2×1|today 1×2|worklog 3×3|plans 2×1|quicklinks 2×2|notices 2×1|news 2×2|team 1×2' && savedPref?.length === 8 && cancelled.join('|') === saved.join('|'),
+    pass: saved.join('|') === 'leave 4×1|today 2×2|worklog 6×3|plans 4×1|quicklinks 4×2|notices 4×1|news 4×2|team 2×2' && savedPref?.length === 8 && savedCols === 8 && cancelled.join('|') === saved.join('|'),
   })
 
   // ── widgets added to Home later join a saved layout at the end; one the person removed stays removed (2026-12-01) ──
-  await patch("const me = s.profiles.find((p) => p.id === 'demo-admin'); me.preferences.home = a; delete me.preferences.homeKnown", [{ type: 'today', w: 1, h: 2 }, { type: 'worklog', w: 3, h: 2 }])
+  await patch("const me = s.profiles.find((p) => p.id === 'demo-admin'); me.preferences.home = a; delete me.preferences.homeKnown; delete me.preferences.homeCols", [{ type: 'today', w: 1, h: 2 }, { type: 'worklog', w: 3, h: 2 }])
   await page.reload()
   await page.getByTestId('home-grid').waitFor()
   const legacy = await sizes()
   await page.mouse.move(700, 10)
   const c10 = report.check({
     name: '예전에 저장한 배치(다가오는 일정 · 퀵링크 · 최근 공지 · 새로운 소식이 생기기 전)에도 새 위젯이 맨 아래에',
-    expected: '[오늘 내 업무 1×2, 업무 기록 3×2, 다가오는 일정 2×1, 퀵링크 2×2, 최근 공지 2×1, 새로운 소식 2×2] — 저장해 둔 두 개는 그대로, 새 위젯 네 개가 기본 크기로 끝에 (그때 빼 둔 팀 진행 업무 · 휴가는 안 들어옴)',
+    expected: '[오늘 내 업무 2×2, 업무 기록 6×2, 다가오는 일정 4×1, 퀵링크 4×2, 최근 공지 4×1, 새로운 소식 4×2] — 저장해 둔 두 개는 그대로(4칸 때 저장이라 너비 두 배로 읽음), 새 위젯 네 개가 기본 크기로 끝에 (그때 빼 둔 팀 진행 업무 · 휴가는 안 들어옴)',
     actual: `[${legacy.join(', ')}]`,
-    how: "localStorage profiles.preferences.home = [today 1×2, worklog 3×2], homeKnown 없음 → 새로 고침, data-widget 순서 · 크기",
-    pass: legacy.join('|') === 'today 1×2|worklog 3×2|plans 2×1|quicklinks 2×2|notices 2×1|news 2×2',
+    how: "localStorage profiles.preferences.home = [today 1×2, worklog 3×2], homeKnown · homeCols 없음(4칸 때 저장) → 새로 고침, data-widget 순서 · 크기",
+    pass: legacy.join('|') === 'today 2×2|worklog 6×2|plans 4×1|quicklinks 4×2|notices 4×1|news 4×2',
   })
   await report.shot(page, { caption: '예전 배치에 새 위젯(퀵링크 · 최근 공지)이 맨 아래에 들어옴', marks: [{ target: page.locator('[data-widget="quicklinks"]'), n: c10, label: '새 위젯' }, { target: page.locator('[data-widget="notices"]'), n: c10, label: '새 위젯' }] })
   await page.getByRole('button', { name: 'Edit home layout' }).click()
@@ -315,10 +316,10 @@ const report = createReport({
   const known = (await state()).profiles.find((p) => p.id === 'demo-admin').preferences.homeKnown
   report.check({
     name: '사람이 직접 빼고 저장한 위젯은 다시 들어오지 않음',
-    expected: '최근 공지 빼고 저장 → 새로 고쳐도 [오늘 내 업무 1×2, 업무 기록 3×2, 다가오는 일정 2×1, 퀵링크 2×2, 새로운 소식 2×2], preferences.homeKnown에 지금 위젯 8개',
+    expected: '최근 공지 빼고 저장 → 새로 고쳐도 [오늘 내 업무 2×2, 업무 기록 6×2, 다가오는 일정 4×1, 퀵링크 4×2, 새로운 소식 4×2], preferences.homeKnown에 지금 위젯 8개',
     actual: `[${afterRemove.join(', ')}], homeKnown [${(known ?? []).join(', ')}]`,
     how: '배치 편집 → Remove 최근 공지 → 저장 → 새로 고침, profiles.preferences.homeKnown',
-    pass: afterRemove.join('|') === 'today 1×2|worklog 3×2|plans 2×1|quicklinks 2×2|news 2×2' && known?.length === 8 && known.includes('notices'),
+    pass: afterRemove.join('|') === 'today 2×2|worklog 6×2|plans 4×1|quicklinks 4×2|news 4×2' && known?.length === 8 && known.includes('notices'),
   })
 
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건${errors.length ? ': ' + errors.join(' | ') : ''}`, how: 'pageerror 수 === 0', pass: errors.length === 0 })

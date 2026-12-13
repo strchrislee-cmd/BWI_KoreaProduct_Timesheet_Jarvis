@@ -87,15 +87,17 @@ const report = createReport({
   const title = await weightOf(page.locator('h1'))
   const tileTitle = await weightOf(page.getByTestId('settings-tile-profile').locator('span.font-display'))
   const tileHint = await weightOf(page.getByTestId('settings-tile-profile').getByText('눌러서 바꾸기'))
+  // a weight is loaded only on a page that uses it, so each one is checked where it is used
+  const used = [await loaded('900 16px A2Z'), await loaded('700 16px A2Z'), await loaded('300 16px A2Z')]
   await page.goto(BASE + '/')
   await page.getByTestId('home-grid').waitFor()
   await ready()
   const clock = await weightOf(page.getByTestId('home-clock-time'))
   await page.waitForTimeout(300)
-  const used = [await loaded('900 16px A2Z'), await loaded('700 16px A2Z'), await loaded('300 16px A2Z'), await loaded('200 16px A2Z')]
+  used.push(await loaded('200 16px A2Z'))
   const c3 = report.check({
     name: '굵기를 나눠 씀: 페이지 제목 900 · 타일 제목 700 · 타일 안내 300 · Home 시계 200',
-    expected: '900 A2Z · 700 A2Z · 300 A2Z · 200 A2Z, 네 굵기 모두 불러옴',
+    expected: '900 A2Z · 700 A2Z · 300 A2Z · 200 A2Z, 네 굵기 모두 불러옴(900 · 700 · 300은 Settings, 200은 Home에서)',
     actual: `${title} · ${tileTitle} · ${tileHint} · ${clock} · 불러옴 ${used}`,
     how: 'getComputedStyle(el).fontWeight / fontFamily, document.fonts.check',
     pass: title === '900 A2Z' && tileTitle === '700 A2Z' && tileHint === '300 A2Z' && clock === '200 A2Z' && used.every(Boolean),
