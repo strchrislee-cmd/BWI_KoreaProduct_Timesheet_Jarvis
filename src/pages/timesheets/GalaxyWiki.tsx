@@ -12,6 +12,7 @@ import { WIKI_LIMITS, canChangeWiki, wikiPageProblem, wikiTree, type WikiPage } 
 import { useAsync, useIsMobile } from '../../lib/hooks'
 import { RichEditor, RichView, useEditableDoc } from '../board/RichEditor'
 import { MomentItem } from './MomentItem'
+import { ProjectChip } from './ProjectPicker'
 
 const when = (iso: string) => new Date(iso).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })
 /** a wiki's title: the project's name only (2026-12-14: the ID code in front read as part of the title) */
@@ -33,6 +34,7 @@ export function GalaxyWiki({
   onEditMoment,
   onDeleteMoment,
   onRemoveAiTag,
+  onMomentChanged,
 }: {
   project: GroupProject
   choices: GroupProject[]
@@ -44,6 +46,8 @@ export function GalaxyWiki({
   onEditMoment: (m: TaskMoment) => void
   onDeleteMoment: (m: TaskMoment) => void
   onRemoveAiTag: (m: TaskMoment, tag: string) => void
+  /** a moment's picture was changed in place (사진 편집) */
+  onMomentChanged: () => void
 }) {
   const { store } = useStore()
   const user = useUser()
@@ -68,6 +72,13 @@ export function GalaxyWiki({
       if (at.moment) p.set('moment', at.moment)
       return p
     })
+  // each project's 글 · 모멘트 in the list (2026-12-14); the open one from what is on screen
+  const counts = useAsync(() => store.wikiCounts(), [store, tick, moments.length])
+  const countOf = (p: GroupProject) => (p.id === project.id ? { pages: pages.length, moments: moments.length } : counts.data ? (counts.data[p.id] ?? { pages: 0, moments: 0 }) : null)
+  const countText = (p: GroupProject) => {
+    const c = countOf(p)
+    return c ? `글 ${c.pages} · 모멘트 ${c.moments}` : '…'
+  }
   const tree = wikiTree(pages)
   const groups = momentsByStar(moments, stars)
   const starOf = (m: TaskMoment) => stars.find((s) => s.cardIds.includes(m.card_id))
@@ -99,15 +110,26 @@ export function GalaxyWiki({
           <div className="flex items-center gap-1.5 px-1 pb-1 text-xs font-semibold text-muted">
             <BookOpen size={14} /> 위키
           </div>
+          {/* each project as its colour chip (as in Work log) with its 글 · 모멘트 (2026-12-14) */}
           {choices.map((p) =>
             p.id !== project.id ? (
-              <button key={p.id} type="button" className={item(false)} onClick={() => onPickProject(p.id)} title={projectName(p)}>
-                {projectName(p)}
+              <button key={p.id} type="button" className={cx(item(false), 'flex items-center gap-2')} onClick={() => onPickProject(p.id)} title={`${projectName(p)} · ${countText(p)}`}>
+                <span className="min-w-0 flex-1">
+                  <ProjectChip project={p} maxWidth="100%" />
+                </span>
+                <span aria-hidden="true" className="shrink-0 text-[11px] tabular-nums text-muted" data-testid="wiki-count">
+                  {countText(p)}
+                </span>
               </button>
             ) : (
               <div key={p.id} ref={openRef} className="rounded-control border border-black/10 bg-white/60 p-1" data-testid="wiki-project">
-                <button type="button" className={cx(item(!page && !moment), 'font-semibold')} onClick={() => open({})} title={projectName(p)}>
-                  {projectName(p)}
+                <button type="button" className={cx(item(!page && !moment), 'flex items-center gap-2 font-semibold')} onClick={() => open({})} title={`${projectName(p)} · ${countText(p)}`}>
+                  <span className="min-w-0 flex-1">
+                    <ProjectChip project={p} maxWidth="100%" />
+                  </span>
+                  <span aria-hidden="true" className="shrink-0 text-[11px] font-normal tabular-nums text-muted" data-testid="wiki-count">
+                    {countText(p)}
+                  </span>
                 </button>
                 <div className="mt-1 flex items-center justify-between px-2 text-xs font-semibold text-muted">
                   <span>글 {pages.length}</span>
@@ -188,8 +210,8 @@ export function GalaxyWiki({
           >
             {/* where it sits in the wiki: project › Task ID (the list on the left shows the same place) */}
             <p className="mb-2 flex flex-wrap items-center gap-x-1.5 text-sm text-muted" data-testid="wiki-moment-place">
-              <button type="button" className="font-semibold text-primary hover:underline" onClick={() => open({})}>
-                {projectName(project)}
+              <button type="button" className="hover:opacity-80" onClick={() => open({})} aria-label={projectName(project)}>
+                <ProjectChip project={project} maxWidth="100%" />
               </button>
               <span aria-hidden="true">›</span>
               <span className="font-mono font-semibold text-ink">{starOf(moment)?.taskId}</span> {starOf(moment)?.name}
@@ -203,6 +225,7 @@ export function GalaxyWiki({
                 onEdit={() => onEditMoment(moment)}
                 onDelete={() => onDeleteMoment(moment)}
                 onRemoveAiTag={(t) => onRemoveAiTag(moment, t)}
+                onChanged={onMomentChanged}
                 onPickTaskId={(id) => {
                   const s = byTaskId(id)
                   const first = s && moments.find((x) => s.cardIds.includes(x.card_id))
@@ -231,7 +254,7 @@ export function GalaxyWiki({
         ) : momentId ? (
           <Card>이 모멘트를 찾을 수 없습니다. 지워졌거나 볼 수 없는 카드의 모멘트입니다.</Card>
         ) : (
-          <Card title={projectName(project)}>
+          <Card title={<ProjectChip project={project} maxWidth="100%" className="px-2" />}>
             <p className="text-sm text-muted">
               프로젝트에 관한 내용을 누구나 글로 남깁니다(맨 위 글 아래에 하위 글 한 단계). 모멘트는 Task ID별로 모여 있습니다. 글은 쓴 사람과 관리자가 고치고 지우며, 새 글은 새로운 소식 → 위키에 뜹니다.
             </p>

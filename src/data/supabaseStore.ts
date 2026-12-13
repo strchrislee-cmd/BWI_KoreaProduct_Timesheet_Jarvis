@@ -39,7 +39,7 @@ import { postProblem, type BoardComment, type BoardPost, type BoardPostEdit, typ
 import { cleanPlan, planProblem, type PlanEvent, type PlanEventInput } from '../domain/planner'
 import { currentPushEndpoint } from '../lib/push'
 import { CHIP_CHARS } from '../domain/chips'
-import { momentContent, momentProblem, type GalaxyAiRun, type GalaxySuggestion, type MomentInput, type SuggestionStatus, type TaskMoment } from '../domain/galaxy'
+import { momentContent, momentProblem, type CardTask, type GalaxyAiRun, type GalaxySuggestion, type MomentInput, type SuggestionStatus, type TaskMoment } from '../domain/galaxy'
 import { WIKI_LIMITS, wikiPageProblem, type WikiComment, type WikiPage } from '../domain/wiki'
 
 type Result<T> = { data: T | null; error: { message: string } | null }
@@ -482,6 +482,21 @@ export class SupabaseStore implements DataStore {
   }
   async listProjectKanban(projectId: string) {
     return this.kanbanBy('group_project_id', projectId, true)
+  }
+  async listCardTasks() {
+    const out: CardTask[] = []
+    // before 0030 there is no deleted_at (nothing is deleted then)
+    let cols = 'id, group_project_id, label, work_type_id, description, deleted_at'
+    for (let at = 0; ; at += 1000) {
+      let res = (await this.sb.from('kanban_cards').select(cols).order('id').range(at, at + 999)) as unknown as Result<CardTask[]>
+      if (res.error && /deleted_at/.test(res.error.message)) {
+        cols = 'id, group_project_id, label, work_type_id, description'
+        res = (await this.sb.from('kanban_cards').select(cols).order('id').range(at, at + 999)) as unknown as Result<CardTask[]>
+      }
+      const page = must(res)
+      out.push(...page)
+      if (page.length < 1000) return out
+    }
   }
 
   async listKanban(userId: string, withDeleted = false) {
@@ -962,6 +977,29 @@ export class SupabaseStore implements DataStore {
   }
 
   // 위키 (0046): the database decides who changes a page (the writer and admins) and keeps its project and writer
+  async wikiCounts() {
+    const out: Record<string, { pages: number; moments: number }> = {}
+    const one = (id: string | null | undefined) => (id ? (out[id] ??= { pages: 0, moments: 0 }) : null)
+    for (let at = 0; ; at += 1000) {
+      const res = await this.sb.from('wiki_pages').select('id, group_project_id').order('id').range(at, at + 999)
+      if (missingTable(res, 'wiki_pages')) break
+      const page = must<{ group_project_id: string }[]>(res)
+      for (const p of page) one(p.group_project_id)!.pages++
+      if (page.length < 1000) break
+    }
+    for (let at = 0; ; at += 1000) {
+      const res = await this.sb.from('task_moments').select('id, kanban_cards!inner(group_project_id)').order('id').range(at, at + 999)
+      if (missingTable(res, 'task_moments')) break
+      const page = must<{ kanban_cards: { group_project_id: string | null } | { group_project_id: string | null }[] }[]>(res)
+      for (const m of page) {
+        const card = Array.isArray(m.kanban_cards) ? m.kanban_cards[0] : m.kanban_cards
+        const c = one(card?.group_project_id)
+        if (c) c.moments++
+      }
+      if (page.length < 1000) break
+    }
+    return out
+  }
   async listWikiPages(projectId: string) {
     const res = await this.sb.from('wiki_pages').select('*').eq('group_project_id', projectId).order('created_at').order('id')
     if (missingTable(res, 'wiki_pages')) return []

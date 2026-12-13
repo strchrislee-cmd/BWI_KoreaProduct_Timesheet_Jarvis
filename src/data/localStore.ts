@@ -1375,6 +1375,11 @@ export class LocalStore implements DataStore {
   async listProjectKanban(projectId: string) {
     return this.state.kanbanCards.filter((c) => c.group_project_id === projectId && this.canRead(c.user_id)).map((c) => ({ ...c }))
   }
+  async listCardTasks() {
+    return this.state.kanbanCards
+      .filter((c) => this.canRead(c.user_id))
+      .map(({ id, group_project_id, label, work_type_id, description, deleted_at }) => ({ id, group_project_id, label, work_type_id, description, deleted_at }))
+  }
 
   async listRequests() {
     const me = this.me()
@@ -1686,6 +1691,16 @@ export class LocalStore implements DataStore {
   }
 
   // 위키 (0046): everyone reads; the writer and admins change; one level of sub-pages; a new page is news (위키)
+  async wikiCounts() {
+    const out: Record<string, { pages: number; moments: number }> = {}
+    const one = (id: string | null | undefined) => (id ? (out[id] ??= { pages: 0, moments: 0 }) : null)
+    for (const p of this.state.wikiPages) one(p.group_project_id)!.pages++
+    for (const m of this.state.moments) {
+      const c = one(this.visibleCard(m.card_id)?.group_project_id)
+      if (c) c.moments++
+    }
+    return out
+  }
   async listWikiPages(projectId: string) {
     return this.state.wikiPages.filter((p) => p.group_project_id === projectId).map((p) => ({ ...p })).sort((a, b) => a.created_at.localeCompare(b.created_at))
   }

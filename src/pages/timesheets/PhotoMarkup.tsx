@@ -19,12 +19,25 @@ const TOOLS: { tool: MarkTool; label: string; icon: ReactNode }[] = [
  * time stamp (the time the picture was pasted) sits bottom right and can be turned off. 사진 넣기 keeps the picture
  * with its marks; 취소 leaves it out.
  */
-export function PhotoMarkup({ src, quality, onDone, onCancel }: { src: string; quality: number; onDone: (pic: { blob: Blob; ext: 'webp' | 'jpg' }) => void; onCancel: () => void }) {
+export function PhotoMarkup({
+  src,
+  quality,
+  stampOn = true,
+  onDone,
+  onCancel,
+}: {
+  src: string
+  quality: number
+  /** the time stamp starts on (off when a saved picture is edited again: it may have one already) */
+  stampOn?: boolean
+  onDone: (pic: { blob: Blob; ext: 'webp' | 'jpg' }) => void
+  onCancel: () => void
+}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [img, setImg] = useState<HTMLImageElement | null>(null)
   const [tool, setTool] = useState<MarkTool>('arrow')
   const [dashed, setDashed] = useState(false)
-  const [stamp, setStamp] = useState(true)
+  const [stamp, setStamp] = useState(stampOn)
   const [stampAt] = useState(() => stampText(new Date()))
   const [marks, setMarks] = useState<Mark[]>([])
   const [draft, setDraft] = useState<Mark | null>(null)

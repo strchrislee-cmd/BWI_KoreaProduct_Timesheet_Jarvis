@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  GALAXY_INNER,
+  STAR_GAP,
   armAngles,
+  armPoint,
   cleanTag,
   flowLines,
+  galaxyRings,
   galaxySpan,
   galaxyStars,
   hoursUntil,
@@ -17,6 +21,7 @@ import {
   requestLines,
   rowMoments,
   spiralPoint,
+  starCounts,
   starDays,
   starPlaces,
   suggestionLines,
@@ -207,10 +212,10 @@ describe('Galaxy · 배치', () => {
     ])
   })
 
-  it('later days sit further out and turn further (a spiral)', () => {
+  it('later days sit further out and turn further (a spiral), from the inner ring', () => {
     const p0 = spiralPoint(-90, 0, 100)
     expect(p0.x).toBeCloseTo(0)
-    expect(p0.y).toBeCloseTo(-0.1)
+    expect(p0.y).toBeCloseTo(-GALAXY_INNER)
     const end = spiralPoint(-90, 100, 100)
     expect(Math.hypot(end.x, end.y)).toBeCloseTo(1)
     expect((Math.atan2(end.y, end.x) * 180) / Math.PI).toBeCloseTo(60)
@@ -223,8 +228,55 @@ describe('Galaxy · 배치', () => {
     const a = starPlaces(stars, span.start, span.end, armAngles(['fw']))
     const b = starPlaces(stars, span.start, span.end, armAngles(['fw']))
     expect(a).toEqual(b)
-    expect(Math.hypot(a.get(key('요구사항'))!.x, a.get(key('요구사항'))!.y)).toBeCloseTo(0.1)
+    expect(Math.hypot(a.get(key('요구사항'))!.x, a.get(key('요구사항'))!.y)).toBeCloseTo(GALAXY_INNER)
     expect(galaxySpan([], '2026-12-11')).toEqual({ start: '2026-12-11', end: '2026-12-18' })
+  })
+
+  it('stars sit ON their arm, at their first day when there is room (2026-12-14: no sideways turn)', () => {
+    const stars = galaxyStars([slot('u1', '2026-08-03', 18, '요구사항'), slot('u1', '2026-09-20', 18, '회로도'), slot('u1', '2026-10-01', 18, '센서 보정', { work_type_id: 'hw' })], [], projects)
+    const angles = armAngles(['fw', 'hw'])
+    const places = starPlaces(stars, '2026-08-03', '2026-12-11', angles)
+    for (const s of stars) {
+      const p = places.get(s.key)!
+      const on = armPoint(angles.get(s.typeId)!, p.f)
+      expect(p.x).toBeCloseTo(on.x, 6)
+      expect(p.y).toBeCloseTo(on.y, 6)
+    }
+    // 회로도: day 48 of 130
+    expect(places.get(key('회로도'))!.f).toBeCloseTo(48 / 130, 2)
+  })
+
+  it('stars of one arm on the same day move apart along the arm, and stay inside the edge', () => {
+    const same = ['가', '나', '다', '라', '마'].map((t) => slot('u1', '2026-12-11', 18, t))
+    const places = starPlaces(galaxyStars(same, [], projects), '2026-08-03', '2026-12-11', armAngles(['fw']))
+    const list = [...places.values()].sort((a, b) => a.f - b.f)
+    expect(list.at(-1)!.f).toBeLessThanOrEqual(1)
+    for (let i = 1; i < list.length; i++) expect(Math.hypot(list[i].x - list[i - 1].x, list[i].y - list[i - 1].y)).toBeGreaterThan(STAR_GAP * 0.95)
+    // a full arm: every star still on it, in order, none past the edge or before the start
+    const many = Array.from({ length: 80 }, (_, i) => slot('u1', '2026-12-11', 18, `일 ${String(i).padStart(2, '0')}`))
+    const fs = [...starPlaces(galaxyStars(many, [], projects), '2026-08-03', '2026-12-11', armAngles(['fw'])).values()].map((p) => p.f).sort((a, b) => a - b)
+    expect(fs[0]).toBeGreaterThanOrEqual(0)
+    expect(fs.at(-1)).toBeLessThanOrEqual(1)
+    expect(new Set(fs.map((f) => f.toFixed(4))).size).toBe(80)
+  })
+
+  it('rings: each month start, or each Monday for 6 weeks or less', () => {
+    expect(galaxyRings('2026-09-18', '2026-12-11').map((r) => [r.date, r.kind])).toEqual([
+      ['2026-10-01', 'month'],
+      ['2026-11-01', 'month'],
+      ['2026-12-01', 'month'],
+    ])
+    const short = galaxyRings('2026-12-02', '2026-12-20')
+    expect(short.map((r) => r.date)).toEqual(['2026-12-07', '2026-12-14'])
+    expect(short[0].f).toBeCloseTo(5 / 18)
+  })
+
+  it('star counts per project: tasks with half hours and live cards (a deleted card only through its half hours)', () => {
+    const counts = starCounts(
+      [slot('u1', '2026-10-01', 18, '요구사항'), slot('u2', '2026-10-02', 18, '요구사항'), slot('u1', '2026-10-01', 19, '회로도', { group_project_id: 'other' })],
+      [card('c1', 'u1', '요구사항', 1), card('c2', 'u1', '보드 준비', 2), card('c3', 'u1', '지운 카드', 3, { deleted_at: '2026-10-05T00:00:00Z' })],
+    )
+    expect(Object.fromEntries(counts)).toEqual({ nova: 2, other: 1 })
   })
 })
 

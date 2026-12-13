@@ -28,7 +28,7 @@ import type { ProjectDeletion, ProjectScope, ShareRequest } from '../domain/proj
 import type { QuickLink, QuickLinkNote } from '../domain/quickLinks'
 import type { TeamNews } from '../domain/news'
 import type { CardMerge } from '../domain/cardMerges'
-import type { GalaxyAiRun, GalaxySuggestion, MomentInput, SuggestionStatus, TaskMoment } from '../domain/galaxy'
+import type { CardTask, GalaxyAiRun, GalaxySuggestion, MomentInput, SuggestionStatus, TaskMoment } from '../domain/galaxy'
 import type { BoardComment, BoardPost, BoardPostEdit, BoardRead, BoardTag } from '../domain/board'
 import type { PlanEvent, PlanEventInput } from '../domain/planner'
 import type { WikiComment, WikiPage } from '../domain/wiki'
@@ -261,6 +261,8 @@ export interface DataStore {
   listProjectSlots(from: string, to: string, projectId?: string): Promise<TimeSlot[]>
   /** the Kanban cards of one project, of everyone you can see (deleted ones too, 0030) */
   listProjectKanban(projectId: string): Promise<KanbanCard[]>
+  /** (2026-12-14) the task of every card you can see, in every project (deleted ones too): the Galaxy star counts */
+  listCardTasks(): Promise<CardTask[]>
   // 2단계 PM (0017): 긴급 업무 요청 (anyone → anyone; the person answers), Teams
   /** requests you sent or got, and those of people whose time you may read */
   listRequests(): Promise<WorkRequest[]>
@@ -302,6 +304,8 @@ export interface DataStore {
 
   // 위키 (0046): a project's pages, sub-pages and comments; everyone signed in reads, the writer and admins change
   listWikiPages(projectId: string): Promise<WikiPage[]>
+  /** (2026-12-14) each project's number of pages and of moments (cards I can see): the wiki list */
+  wikiCounts(): Promise<Record<string, { pages: number; moments: number }>>
   /** one page (a 새로운 소식 link names only the page); null when it is gone */
   getWikiPage(id: string): Promise<WikiPage | null>
   /** new (no id; `parent_id` = a top page of the same project) or my own one (any as admin); returns its id */

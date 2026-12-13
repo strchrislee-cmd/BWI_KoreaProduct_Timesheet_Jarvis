@@ -3,6 +3,10 @@
 // records (이어짐 · 요청 · 모멘트 링크), dashed blue AI suggestions answered with 맞아요 / 아니에요. A moment = title,
 // text ([[ picks a Task ID), pasted pictures (shrunk before they are kept) and the writer's tags; AI tags can be
 // removed by the writer and admins. Demo mode with the made-up example (예시 은하 만들기: project NOVA).
+// 2026-12-14: the galaxy fits the window (no page scroll on a wide screen); stars sit on their Type's arm, which starts at
+// the inner ring; month rings named on the right; a project picker with colour chips (name only) and star counts; the
+// wheel zooms round the pointer, a drag moves, + − · 처음 크기 · 전체 화면; the picked star gets a white star; 사진 편집 on
+// a moment picture (hover).
 // REPORT=1 writes docs/test-reports/<date>-galaxy/.
 const { chromium, devices } = require('playwright')
 const { createReport } = require('./report.cjs')
@@ -12,10 +16,10 @@ const DAY = '2026-12-11'
 
 const report = createReport({
   id: 'galaxy',
-  title: 'Galaxy: 빛나는 별 · 나선 팔 · 선 4종 · 되감기 · 모멘트(사진 붙여 넣기 · [[ 링크 · 태그) · AI 제안 판단',
+  title: 'Galaxy: 빛나는 별 · 나선 팔 · 선 4종 · 되감기 · 모멘트(사진 붙여 넣기 · [[ 링크 · 태그) · AI 제안 판단 · 화면 맞춤 · 확대/축소 · 프로젝트 칩(별 개수) · 사진 편집',
   suite: 'tests/e2e/galaxy.e2e.cjs',
   request:
-    '궁극적으로 현재 Galaxy 의 UI 가 너무 촌스럽습니다 — 스스로 빛나는 별, 우주의 은하처럼. 매일 AI 위키 태그, 매주 연결. 모멘트는 자연스럽게 wiki 에 들어가야 합니다. 모멘트에 기록되는 이미지는 복사-붙여넣기 할 수 있어야 하며 720p 가 적당하다고 봅니다. 압축량 높은 이미지 파일 규격으로 하면 됩니다. (결정) AI 태그는 바로 붙이고 쓴 사람과 관리자가 지움 · AI는 글만 봄 · 연결은 한 프로젝트 안에서만 · 맞아요/아니에요는 프로젝트를 볼 수 있는 누구나.',
+    '궁극적으로 현재 Galaxy 의 UI 가 너무 촌스럽습니다 — 스스로 빛나는 별, 우주의 은하처럼. 매일 AI 위키 태그, 매주 연결. 모멘트는 자연스럽게 wiki 에 들어가야 합니다. 모멘트에 기록되는 이미지는 복사-붙여넣기 할 수 있어야 하며 720p 가 적당하다고 봅니다. 압축량 높은 이미지 파일 규격으로 하면 됩니다. (결정) AI 태그는 바로 붙이고 쓴 사람과 관리자가 지움 · AI는 글만 봄 · 연결은 한 프로젝트 안에서만 · 맞아요/아니에요는 프로젝트를 볼 수 있는 누구나. / 2026-12-14: 갤럭시 UI 가 화면을 넘어가지 않도록 조정해주세요. 프로젝트 옆 앞의 4글자 코드는 삭제해주세요. 프로젝트에 현재 몇개의 별이 있는지 숫자로 미리 표현해주세요. 갤럭시 UI 화면 안에 마우스를 두고 휠마우스를 누르면 줌인, 줌아웃이 되게 해주세요. 회색선이랑 별이랑 연결도 안되어있고 저건 뭘 표현하려고 하는거죠? 추가한 사진처럼 저런 디자인으로 해달라고 했는데 … 수정해주세요. 이미지 위에 마우스를 가져다 대면 이미지 수정하기 기능.',
   criteria: [
     'Projects 탭에 Galaxy(Gantt와 Wiki 사이). 데모에 예시가 없으면 "예시 은하 만들기"가 보이고, 누르면 NOVA 프로젝트가 골라짐.',
     '별 하나 = 업무(Project · Type · Task) 하나, 사람이 여럿이어도 한 별. 별 이름표 = Task ID · 이름 · 투입 일수(8시간 = 1일). 반복(Repeat) 업무도 별.',
@@ -26,6 +30,12 @@ const report = createReport({
     'AI 제안: 맞아요 → "맞아요로 확인됨 · 판단한 사람 · 날짜 · 되돌리기", 아니에요 → 선이 숨겨짐, 되돌리기로 다시 제안.',
     '되감기: 슬라이더로 첫 기록일 ~ 오늘, 그날까지 시작한 별만. 재생은 처음부터 오늘까지 흐르고 멈춤.',
     '폰(iPhone 13): 옆 스크롤 없음, 별을 누르면 오른쪽 칸이 은하 아래에.',
+    '화면 맞춤(1440×1000): 페이지 세로 스크롤 없음, 은하 칸 · 오른쪽 칸의 아래 ≤ 창 높이.',
+    '모양: 별은 모두 팔 위(팔 선에서 1.5 안), 팔은 안쪽 고리에서 시작, 고리 이름은 오른쪽 가로줄에 겹치지 않게, 칩 팔 n · 별 n, 슬라이더 아래 10월 · 11월 · 12월.',
+    '프로젝트 고르기: 버튼은 색 칩(이름만, 코드 없음), 목록에 프로젝트마다 별 n(NOVA 13), Esc로 닫힘.',
+    '확대/축소: 은하 위에서 휠 → 마우스 자리는 그대로 두고 확대(%), 끌어서 이동(끈 뒤에는 별이 골라지지 않음), + − · 처음 크기.',
+    '고른 별: 흰 별 표시 · 빛 고리 · 굵은 Task ID.',
+    '사진 편집: 모멘트 사진에 마우스를 올리면 "사진 편집" → 사진 편집 창(타임스탬프 꺼짐) → 사진 넣기 → 사진이 바뀌고 옛 사진은 지워짐.',
   ],
 })
 
@@ -66,7 +76,7 @@ async function pastePhoto(page) {
   const panel = page.locator('[aria-label="별 자세히"]')
   const chips = () => page.getByRole('group', { name: '선 종류' }).getByRole('button').evaluateAll((els) => els.map((e) => `${e.textContent.trim()}${e.getAttribute('aria-pressed') === 'true' ? '' : '(꺼짐)'}`))
   const paths = (kind) => map.locator(`path[data-kind="${kind}"]`).count()
-  const dateText = () => page.locator('.galaxy-stage span[aria-live]').innerText()
+  const dateText = () => page.locator('.galaxy-stage span[aria-live]').getAttribute('data-date')
 
   await page.clock.setFixedTime(new Date(`${DAY}T17:30:00`))
 
@@ -80,15 +90,15 @@ async function pastePhoto(page) {
   await seedBtn.waitFor()
   await seedBtn.click()
   await map.locator('g[role="button"]').first().waitFor()
-  const picked = await page.getByLabel('Galaxy 프로젝트').evaluate((s) => s.selectedOptions[0].textContent)
+  const picked = await page.getByTestId('project-picker').locator('span[title]').innerText()
   const s1 = await state()
   const nova = s1.projects.find((p) => p.id_code === 'NOVA')
   const c1 = report.check({
     name: 'Projects 탭에 Galaxy, 예시 은하 만들기 → NOVA 프로젝트가 골라짐',
-    expected: "탭 Project hub | My projects | Gantt | Galaxy | Wiki | Mapping, 고른 프로젝트 'NOVA · NOVA 센서 모듈', 주소 project=그 id, 버튼은 사라짐",
+    expected: "탭 Project hub | My projects | Gantt | Galaxy | Wiki | Mapping, 고른 프로젝트 칩 'NOVA 센서 모듈'(코드 없이), 주소 project=그 id, 버튼은 사라짐",
     actual: `탭 ${tabs.join(' | ')}, 고른 프로젝트 '${picked}', 주소 project ${new URL(page.url()).searchParams.get('project') === nova?.id ? '= NOVA id' : '다름'}, 버튼 ${await seedBtn.count()}개`,
-    how: 'main nav 링크, Galaxy 프로젝트 select, URL ?project, localStorage projects',
-    pass: tabs.join('|') === 'Project hub|My projects|Gantt|Galaxy|Wiki|Mapping' && picked === 'NOVA · NOVA 센서 모듈' && new URL(page.url()).searchParams.get('project') === nova?.id && (await seedBtn.count()) === 0,
+    how: 'main nav 링크, Galaxy 프로젝트 버튼의 칩, URL ?project, localStorage projects',
+    pass: tabs.join('|') === 'Project hub|My projects|Gantt|Galaxy|Wiki|Mapping' && picked === 'NOVA 센서 모듈' && new URL(page.url()).searchParams.get('project') === nova?.id && (await seedBtn.count()) === 0,
   })
 
   // ── 2. stars and lines ──
@@ -127,6 +137,119 @@ async function pastePhoto(page) {
     pass: before3.flow === 9 && before3.request === 1 && before3.moment === 4 && before3.ai === 2 && off3.flow === 0 && off3.chips[0].endsWith('(꺼짐)') && off3.moment === 4 && back3 === 9,
   })
 
+  // ── 3b. 2026-12-14: fits the window; stars on the arms, arms from the inner ring, ring names apart, chips, ticks ──
+  const fit = await page.evaluate(() => ({
+    sh: document.documentElement.scrollHeight,
+    ih: window.innerHeight,
+    stage: Math.round(document.querySelector('.galaxy-stage').getBoundingClientRect().bottom),
+    side: Math.round(document.querySelector('.galaxy-stage').parentElement.lastElementChild.getBoundingClientRect().bottom),
+  }))
+  const look = await map.evaluate((svg) => {
+    const nums = (d) => d.replace(/[ML]/g, ' ').trim().split(/\s+/).map(Number)
+    const arms = [...svg.querySelectorAll('g[data-arm]')].map((g) => [...g.querySelectorAll('path')].map((p) => nums(p.getAttribute('d'))))
+    const lines = arms.flat()
+    const dist = (x, y) => {
+      let best = Infinity
+      for (const n of lines)
+        for (let i = 0; i + 3 < n.length; i += 2) {
+          const [ax, ay, bx, by] = [n[i], n[i + 1], n[i + 2], n[i + 3]]
+          const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)))
+          best = Math.min(best, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)))
+        }
+      return best
+    }
+    const off = [...svg.querySelectorAll('g[role="button"]')].map((g) => {
+      const c = g.querySelector('circle')
+      return dist(Number(c.getAttribute('cx')), Number(c.getAttribute('cy')))
+    })
+    const starts = arms.map((ps) => Math.hypot(ps[0][0] - 360, ps[0][1] - 360))
+    const names = [...svg.querySelectorAll('text[data-ring]')].map((t) => ({ text: t.textContent, box: t.getBBox() }))
+    const apart = names.every((n, i) => i === 0 || n.box.x >= names[i - 1].box.x + names[i - 1].box.width)
+    return { arms: arms.length, worst: Math.max(...off), starts: [Math.min(...starts), Math.max(...starts)], names: names.map((n) => n.text), apart }
+  })
+  const armChip = (await page.getByTestId('galaxy-arms').innerText()).trim()
+  const starChip = (await page.getByTestId('galaxy-count').innerText()).trim()
+  const ticks = (await page.getByTestId('galaxy-ticks').innerText()).split(/\s+/).filter(Boolean)
+  const c3b = report.check({
+    name: '화면 맞춤 · 모양: 스크롤 없음, 별은 팔 위, 팔은 안쪽 고리(반지름 50.9)에서 시작, 고리 이름은 겹치지 않음, 칩 · 눈금',
+    expected: '문서 높이 = 창 1000, 은하 칸 · 오른쪽 칸 아래 ≤ 1000, 팔 8개 · 별과 팔 선 거리 최대 ≤ 1.5, 팔 시작 50.9±1.5, 고리 이름 첫 번째 9월 18일 · 11월 · 12월 포함 · 서로 겹치지 않음, 칩 팔 8 · 별 13, 눈금 10월 11월 12월',
+    actual: `문서 ${fit.sh} / 창 ${fit.ih}, 은하 칸 아래 ${fit.stage} · 오른쪽 칸 아래 ${fit.side}, 팔 ${look.arms}개 · 최대 거리 ${look.worst.toFixed(2)}, 팔 시작 ${look.starts.map((v) => v.toFixed(1)).join('~')}, 고리 이름 [${look.names.join(', ')}] ${look.apart ? '겹침 없음' : '겹침'}, 칩 ${armChip} · ${starChip}, 눈금 ${ticks.join(' ')}`,
+    how: 'scrollHeight · innerHeight · boundingClientRect, g[data-arm] path 점과 별 중심의 거리, text[data-ring] getBBox, galaxy-arms · galaxy-count · galaxy-ticks',
+    pass:
+      fit.sh === fit.ih && fit.stage <= fit.ih && fit.side <= fit.ih &&
+      look.arms === 8 && look.worst <= 1.5 && Math.abs(look.starts[0] - 50.9) < 1.5 && Math.abs(look.starts[1] - 50.9) < 1.5 &&
+      look.names[0] === '9월 18일' && look.names.includes('11월') && look.names.includes('12월') && look.apart &&
+      armChip === '팔 8' && starChip === '별 13' && ticks.join(' ') === '10월 11월 12월',
+  })
+  await report.shot(page, { caption: '화면에 맞춘 Galaxy: 안쪽 고리에서 시작하는 팔 위의 별, 오른쪽 가로줄의 달 이름, 아래 슬라이더 눈금', marks: [{ target: page.getByTestId('galaxy-count'), n: c3b, label: '별 수' }, { target: page.getByTestId('galaxy-ticks'), n: c3b, label: '눈금' }] })
+
+  // ── 3c. the project picker: colour chip (name only), each project's star count ──
+  const pickerBtn = page.getByTestId('project-picker')
+  const chipBg = await pickerBtn.locator('span[title]').evaluate((e) => getComputedStyle(e).backgroundColor)
+  await pickerBtn.click()
+  const list = page.getByRole('listbox', { name: 'Galaxy 프로젝트 목록' })
+  await list.waitFor()
+  await list.getByTestId('project-count').filter({ hasText: '별 13' }).waitFor()
+  const opts = await list.getByTestId('project-option').evaluateAll((els) =>
+    els.map((e) => ({ name: e.querySelector('span[title]').textContent, count: e.querySelector('[data-testid="project-count"]').textContent, on: e.getAttribute('aria-selected') === 'true' })),
+  )
+  await page.keyboard.press('Escape')
+  const closed = await list.count()
+  const novaOpt = opts.find((o) => o.name === 'NOVA 센서 모듈')
+  const c3c = report.check({
+    name: '프로젝트 고르기: 색 칩(이름만), 열면 프로젝트마다 별 개수, Esc로 닫힘',
+    expected: "버튼 칩 배경색 있음, 목록에 'NOVA 센서 모듈 · 별 13'(골라짐), 다른 프로젝트는 '별 0', 이름에 'NOVA · ' 같은 코드 없음, Esc → 목록 0개",
+    actual: `칩 배경 ${chipBg}, 목록 ${opts.length}개: ${opts.slice(0, 4).map((o) => `${o.name} · ${o.count}${o.on ? '(골라짐)' : ''}`).join(' | ')} …, Esc → 목록 ${closed}개`,
+    how: 'project-picker 칩 computed backgroundColor, listbox의 project-option · project-count, Escape',
+    pass: chipBg !== 'rgba(0, 0, 0, 0)' && novaOpt?.count === '별 13' && novaOpt.on && opts.filter((o) => o !== novaOpt).every((o) => o.count === '별 0') && !opts.some((o) => / · /.test(o.name)) && closed === 0,
+  })
+
+  // ── 3d. zoom: the wheel round the pointer, a drag, + − 처음 크기 ──
+  const svgPoint = (x, y) => map.evaluate((svg, [x, y]) => {
+    const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM().inverse())
+    return [p.x, p.y]
+  }, [x, y])
+  const view = () => map.getAttribute('data-view')
+  const zoomText = () => page.getByTestId('galaxy-zoom').innerText()
+  const box = await map.boundingBox()
+  const mx = box.x + box.width * 0.62
+  const my = box.y + box.height * 0.4
+  const under0 = await svgPoint(mx, my)
+  await page.mouse.move(mx, my)
+  await page.mouse.wheel(0, -400)
+  await page.waitForTimeout(150)
+  const wheel = { view: await view(), zoom: await zoomText(), under: await svgPoint(mx, my), scroll: await page.evaluate(() => window.scrollY) }
+  const v0 = wheel.view.split(' ').map(Number)
+  await page.mouse.move(box.x + 30, box.y + box.height - 30)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 150, box.y + box.height - 30, { steps: 6 })
+  await page.mouse.up()
+  const dragged = (await view()).split(' ').map(Number)
+  const panelAfterDrag = await panel.count()
+  const zoomGroup = page.getByRole('group', { name: '보기' })
+  await zoomGroup.getByRole('button', { name: '확대' }).click()
+  const plus = await zoomText()
+  await zoomGroup.getByRole('button', { name: '축소' }).click()
+  await zoomGroup.getByRole('button', { name: '처음 크기' }).click()
+  const reset = { view: await view(), zoom: await zoomText(), minus: await zoomGroup.getByRole('button', { name: '축소' }).isDisabled() }
+  const fullBtn = await zoomGroup.getByRole('button', { name: '전체 화면' }).count()
+  const c3d = report.check({
+    name: '확대/축소: 휠은 마우스 자리 기준(그 자리 그대로), 끌어서 이동(별 안 골라짐), + · − · 처음 크기, 전체 화면 버튼',
+    expected: "휠 위로 → % > 100 · 보기 너비 < 720 · 마우스 아래 점 0.5 안 · 페이지 안 움직임, 오른쪽으로 끌면 보기 x 줄어듦 · 오른쪽 칸 안 열림, + → % 더 큼, 처음 크기 → '100%' · '0 0 720' · − 꺼짐, 전체 화면 버튼 1개",
+    actual: `휠 → ${wheel.zoom} · 보기 '${wheel.view}' · 점 ${under0.map((v) => v.toFixed(1)).join(',')} → ${wheel.under.map((v) => v.toFixed(1)).join(',')} · 스크롤 ${wheel.scroll}, 끌기 → x ${v0[0]} → ${dragged[0]} · 오른쪽 칸 ${panelAfterDrag}개, + → ${plus}, 처음 크기 → ${reset.zoom} · '${reset.view}' · − ${reset.minus ? '꺼짐' : '켜짐'}, 전체 화면 ${fullBtn}개`,
+    how: 'mouse.wheel · down/move/up, svg data-view · getScreenCTM, galaxy-zoom, 보기 group 버튼',
+    pass:
+      parseInt(wheel.zoom) > 100 && v0[2] < 720 && Math.hypot(wheel.under[0] - under0[0], wheel.under[1] - under0[1]) < 0.5 && wheel.scroll === 0 &&
+      dragged[0] < v0[0] && panelAfterDrag === 0 &&
+      parseInt(plus) > parseInt(wheel.zoom) &&
+      reset.zoom === '100%' && reset.view === '0 0 720' && reset.minus && fullBtn === 1,
+  })
+  await page.mouse.move(mx, my)
+  await page.mouse.wheel(0, -300)
+  await page.waitForTimeout(150)
+  await report.shot(page, { caption: '휠로 확대한 은하 (마우스 자리 기준) — 오른쪽 위에 % · + · − · 처음 크기 · 전체 화면', marks: [{ target: zoomGroup, n: c3d, label: '보기' }, { target: pickerBtn, n: c3c, label: '프로젝트 칩' }] })
+  await zoomGroup.getByRole('button', { name: '처음 크기' }).click()
+
   // ── 4. a star's panel (keyboard), a [[link]] in a moment, the big-star list ──
   await star('온도 시험').focus()
   await page.keyboard.press('Enter')
@@ -143,7 +266,16 @@ async function pastePhoto(page) {
     how: '별 focus + Enter, 별 자세히 칸의 h2 · moment · suggestion',
     pass: id4 === 'NOVA-0012' && head4 === '온도 시험' && moments4 === 1 && /모멘트 링크\s*NOVA-0008\s*센서 보정 펌웨어/.test(conn4) && sugg4.includes('NOVA-0002 센서 선정') && sugg4.includes('맞아요') && sugg4.includes('아니에요'),
   })
-  await report.shot(page, { caption: '별 하나를 고른 모습: 오른쪽 칸에 모멘트와 연결(AI 제안)', marks: [{ target: panel, n: c4, label: '별 자세히' }] })
+  const glyph = page.getByTestId('galaxy-picked')
+  const g4 = { star: await glyph.locator('polygon').getAttribute('fill'), rings: await glyph.locator('circle').count(), label: (await glyph.locator('text').textContent()).trim(), weight: await glyph.locator('text').getAttribute('font-weight') }
+  report.check({
+    name: '고른 별: 흰 별 표시 · 빛 고리 · 굵은 Task ID',
+    expected: "흰 별(polygon #fff), 고리 2개, 이름표 'NOVA-0012' 굵기 800",
+    actual: `별 ${g4.star}, 고리 ${g4.rings}개, 이름표 '${g4.label}' 굵기 ${g4.weight}`,
+    how: 'galaxy-picked 안의 polygon · circle · text',
+    pass: g4.star === '#fff' && g4.rings === 2 && g4.label === 'NOVA-0012' && g4.weight === '800',
+  })
+  await report.shot(page, { caption: '별 하나를 고른 모습: 흰 별 · 빛 고리 · 굵은 Task ID, 오른쪽 칸에 모멘트와 연결(AI 제안)', marks: [{ target: panel, n: c4, label: '별 자세히' }, { target: glyph, n: c4, label: '고른 별' }] })
   await page.getByTestId('moment').first().getByRole('button', { name: /센서 보정/ }).click()
   const jumped = (await panel.locator('h2').innerText()).trim()
   await page.getByRole('button', { name: '별 닫기' }).click()
@@ -212,6 +344,35 @@ async function pastePhoto(page) {
     actual: `모멘트 ${await page.getByTestId('moment').count()}개, '${mineText.slice(0, 70)}', 사진 ${img5}장, 저장: 사진 ${saved?.images.length}장 · 카드 ${novaCards.find((c) => c.id === saved?.card_id)?.description}, 칩 '${chips5[2]}'`,
     how: 'moment 목록, localStorage moments, 선 종류 칩',
     pass: (await page.getByTestId('moment').count()) === 2 && /^M7\s*재측정 결과/.test(mineText) && mineText.includes('Demo User') && ['#측정', '#재측정', '#센서-온도특성'].every((t) => mineText.includes(t)) && img5 === 1 && saved?.images.length === 1 && novaCards.find((c) => c.id === saved?.card_id)?.description === '온도 시험' && chips5[2] === '모멘트 링크 5',
+  })
+
+  // ── 5b. 2026-12-14: 사진 편집 on my moment's picture (hover) → the editor (time stamp off) → 사진 넣기 → a new picture ──
+  const thumb = mine.locator('[data-testid="moment-images"] > div').first()
+  const editBtn = thumb.getByRole('button', { name: '사진 편집' })
+  const hidden5 = await editBtn.evaluate((e) => getComputedStyle(e).opacity)
+  await thumb.hover()
+  await page.waitForTimeout(250)
+  const shown5 = await editBtn.evaluate((e) => getComputedStyle(e).opacity)
+  await editBtn.click()
+  const markup5 = page.getByTestId('photo-markup')
+  await markup5.waitFor()
+  const stamp5 = await markup5.getByLabel('타임스탬프').isChecked()
+  await markup5.getByRole('button', { name: '사진 넣기' }).click()
+  await markup5.waitFor({ state: 'detached' })
+  await page.waitForFunction((t) => {
+    const m = JSON.parse(localStorage.getItem('timecrumbs-demo-v1')).moments.find((x) => x.title === t)
+    return m && m.images.length === 1
+  }, '재측정 결과')
+  await page.waitForTimeout(300)
+  const s5b = await state()
+  const after5 = s5b.moments.find((m) => m.title === '재측정 결과')
+  const imgs5b = Object.keys(s5b.momentImages ?? {})
+  report.check({
+    name: '사진 편집: 내 모멘트 사진에 마우스를 올리면 "사진 편집" → 편집 창(타임스탬프 꺼짐) → 사진 넣기 → 새 사진으로 바뀜',
+    expected: '버튼 투명도 0 → 마우스 올리면 1, 편집 창의 타임스탬프 꺼짐, 저장된 사진 1장 · 경로가 바뀜 · 데모 사진 저장소에는 새 사진만',
+    actual: `투명도 ${hidden5} → ${shown5}, 타임스탬프 ${stamp5 ? '켜짐' : '꺼짐'}, 사진 ${after5?.images.length}장 · 경로 ${after5?.images[0] !== saved?.images[0] ? '바뀜' : '그대로'} · 저장소 ${imgs5b.length}장 (${imgs5b.includes(after5?.images[0]) ? '새 사진' : '없음'})`,
+    how: '사진 편집 버튼 computed opacity(hover 전후), photo-markup 타임스탬프 체크, localStorage moments · momentImages',
+    pass: hidden5 === '0' && shown5 === '1' && !stamp5 && after5?.images.length === 1 && after5.images[0] !== saved?.images[0] && imgs5b.length === 1 && imgs5b[0] === after5.images[0],
   })
 
   // ── 6. AI tags: removed by an admin; edit and delete my moment ──

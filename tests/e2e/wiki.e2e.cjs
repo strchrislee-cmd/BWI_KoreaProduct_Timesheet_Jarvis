@@ -6,7 +6,9 @@
 // 2026-12-14: the wiki is its own tab (/projects/wiki, after Galaxy; the old ?view=wiki goes there), every project
 // that is not hidden has one (PROJECT NON-RND too), names without the ID code, the moment shows where it sits
 // (project › Task ID). A pasted picture opens 사진 편집 (shapes · 글자 · 타임스탬프); the moment shows it small with its
-// ratio kept, and a click shows it big on the same page.
+// ratio kept, and a click shows it big on the same page. Later the same day: each project in the list is its colour
+// chip (as in Work log) with its 글 n · 모멘트 n, and the writer gets 사진 편집 on a moment picture (hover) to add arrows,
+// shapes or text afterwards.
 // Demo mode with the made-up example (예시 은하 만들기: project NOVA). REPORT=1 writes docs/test-reports/<date>-wiki/.
 const { chromium, devices } = require('playwright')
 const { createReport } = require('./report.cjs')
@@ -53,19 +55,20 @@ const pixels = (el, boxes) =>
       }),
     }
   }, boxes)
-/** the boxes: the box's left side (drawn from 20 % to 60 %), the text (written at 70 % · 30 %), the time stamp (bottom right) */
+/** the boxes: the box's left side (drawn from 20 % to 60 %), the text (written at 70 % · 30 %), the time stamp (bottom right); an arrow added later (bottom left) */
 const BOXES = [
   [0.18, 0.35, 0.04, 0.1, 'red'],
   [0.7, 0.24, 0.28, 0.12, 'red'],
   [0.6, 0.85, 0.4, 0.15, 'dark'],
+  [0.04, 0.66, 0.14, 0.18, 'red'],
 ]
 
 const report = createReport({
   id: 'wiki',
-  title: '위키: Work log Moment 칸 · M 버튼 팝업 · 사진 편집 · M1 칩(마우스오버 제목 · 클릭하면 위키 탭) · 작은 사진 · 큰 사진 팝업 · 위키 글 · 하위 글 · 댓글 · 새로운 소식 위키 탭',
+  title: '위키: Work log Moment 칸 · M 버튼 팝업 · 사진 편집 · M1 칩(마우스오버 제목 · 클릭하면 위키 탭) · 작은 사진 · 큰 사진 팝업 · 위키 글 · 하위 글 · 댓글 · 새로운 소식 위키 탭 · 프로젝트 색 칩 · 글/모멘트 수 · 사진 위 사진 편집',
   suite: 'tests/e2e/wiki.e2e.cjs',
   request:
-    '프로젝트 하위에 갤럭시 페이지에 위키를 생성해주세요 — 프로젝트와 관련 정보를 기록하기 위한 글쓰기 기능(기존 게시판과 유사), 모멘트로 쓴 글은 위키의 해당 프로젝트 하위로. 모멘트 작성 UI는 팝업, 워크로그 가장 우측 버튼 오른쪽에 M. 워크로그에 프로젝트 - 타입 - 타스크 - 콘텐츠 - 모멘트 칸. 같은 프로젝트 · 타입이면 M 넘버링을 공유하고, 콘텐츠가 같은 줄에만 그 모멘트를 타입처럼 표시, 마우스오버로 제목, 클릭하면 위키의 그 모멘트로. (결정) 위키 고치기는 쓴 사람 · 관리자만, 댓글 · 하위 글 · 새로운 소식 아래 위키 탭. / 2026-12-14: Gantt 옆에 Galaxy 있는건 괜찮습니다. 그 옆에 위키를 새로이 추가 해주세요. M1 을 클릭해서 해당 페이지로 이동한 화면인데, 어느 위키페이지에 추가됐는지 해당 위키페이지가 열려야 합니다. 추가한 사진은 ratio 로 줄여서 작게, 사진을 클릭했을때 현재 페이지에서 팝업처럼 큰 이미지. 위키 제목 앞 고유 코드는 안보이게. 사진을 추가할경우 바로 편집기(화살표, 네모, 세모, 동그라미 점선 도형, 타임스탬프 on / off, 글).',
+    '프로젝트 하위에 갤럭시 페이지에 위키를 생성해주세요 — 프로젝트와 관련 정보를 기록하기 위한 글쓰기 기능(기존 게시판과 유사), 모멘트로 쓴 글은 위키의 해당 프로젝트 하위로. 모멘트 작성 UI는 팝업, 워크로그 가장 우측 버튼 오른쪽에 M. 워크로그에 프로젝트 - 타입 - 타스크 - 콘텐츠 - 모멘트 칸. 같은 프로젝트 · 타입이면 M 넘버링을 공유하고, 콘텐츠가 같은 줄에만 그 모멘트를 타입처럼 표시, 마우스오버로 제목, 클릭하면 위키의 그 모멘트로. (결정) 위키 고치기는 쓴 사람 · 관리자만, 댓글 · 하위 글 · 새로운 소식 아래 위키 탭. / 2026-12-14: Gantt 옆에 Galaxy 있는건 괜찮습니다. 그 옆에 위키를 새로이 추가 해주세요. M1 을 클릭해서 해당 페이지로 이동한 화면인데, 어느 위키페이지에 추가됐는지 해당 위키페이지가 열려야 합니다. 추가한 사진은 ratio 로 줄여서 작게, 사진을 클릭했을때 현재 페이지에서 팝업처럼 큰 이미지. 위키 제목 앞 고유 코드는 안보이게. 사진을 추가할경우 바로 편집기(화살표, 네모, 세모, 동그라미 점선 도형, 타임스탬프 on / off, 글). / 이미지 위에 마우스를 가져다 대면, 이미지 수정하기 기능을 사용할 수 있게 추가해주시겠어요? 추가해놓고 화살표나 텍스트를 추가하는것도 좋을것 같아서요. 위키에서도 현재 몇개의 글이 있고 몇개의 모멘트가 있는지 미리 알 수 있게 표현해주세요. 위키에서도 미리 선택한 색상이 반영된 형태(Work log 프로젝트 칩)로 보이게 해주세요.',
   criteria: [
     'Work log 머리줄: Project · Type · Task · Content · Moment 순서, 오른쪽 끝에 ↵ / × 칸, 그 오른쪽에 M 칸.',
     '프로젝트가 있는 카드의 줄(내 시트)에만 M 버튼. 누르면 팝업 "모멘트 쓰기"에 그 줄의 업무내용(Content)이 보이고, 저장하면 그 프로젝트의 다음 번호(M n)가 붙음.',
@@ -76,6 +79,8 @@ const report = createReport({
     '위키 새 글 → 저장하면 글 화면, 하위 글 쓰기 → "← 위 글", 댓글 등록. 새 글은 새로운 소식 → 위키 탭에 뜨고, 누르면 그 글(프로젝트를 몰라도 찾아감).',
     '쓴 사람이 맨 위 글을 지우면 확인 후 지워지고, 하위 글은 맨 위 글이 되며 그 글의 새로운 소식도 사라짐.',
     '탭: Gantt · Galaxy · Wiki 순서, Galaxy에는 은하 | 위키 전환 없음, 옛 주소 view=wiki는 Wiki 탭으로. 위키 목차에 PROJECT NON-RND(일반업무)도 이름만. 폰(iPhone 13)에서 위키는 옆 스크롤 없음.',
+    '위키 목차: 프로젝트마다 내가 고른 색의 칩(Work log와 같은 모양)과 "글 n · 모멘트 n". 모멘트 위 자리(프로젝트 › Task ID)도 칩.',
+    '모멘트 사진에 마우스를 올리면 "사진 편집"(쓴 사람 · 관리자): 편집 창에서 화살표 등을 더해 사진 넣기 → 사진이 바뀌고 옛 사진은 지워짐. 타임스탬프는 처음에 꺼짐(이미 찍힌 것은 그대로).',
   ],
 })
 
@@ -241,7 +246,7 @@ const report = createReport({
   const treeMoment = await page.getByTestId('wiki-moment-link').filter({ hasText: '챔버 재측정' }).innerText()
   const activeTab = (await page.locator('a[aria-current="page"]').allInnerTexts()).map((t) => t.trim())
   const place = (await page.getByTestId('wiki-moment-place').innerText()).replace(/\s+/g, ' ').trim()
-  const openName = (await page.getByTestId('wiki-project').getByRole('button').first().innerText()).trim()
+  const openName = (await page.getByTestId('wiki-project').getByRole('button').first().locator('span[title]').innerText()).trim()
   const c5 = report.check({
     name: 'M 칩을 누르면 Projects › Wiki 탭의 그 모멘트, 위에 "프로젝트 › Task ID" (목차: 프로젝트 → 글 · 모멘트)',
     expected: `주소 /projects/wiki · project=NOVA · moment=그 id · view 없음, Wiki 탭 켜짐, 위에 '${nova.name} › NOVA-… 온도 시험', 목차의 열린 프로젝트 '${nova.name}'(코드 없이), 본문에 M${next} · 제목 · 업무내용 줄, 목차 모멘트에 'M${next} 챔버 재측정…'`,
@@ -287,6 +292,68 @@ const report = createReport({
     actual: `사진 ${t3.nw}×${t3.nh}, 보이는 ${t3.w}×${t3.h} (${t3.fit}), 큰 사진 ${Math.round(bigBox.width)}×${Math.round(bigBox.height)}, 탭 ${ctx.pages().length}개 · 주소 ${sameTab ? '그대로' : '바뀜'}, Esc · × 닫힘`,
     how: 'moment-images img naturalWidth · getBoundingClientRect · objectFit, 사진 크게 보기 dialog, ctx.pages() 수, Escape · 사진 닫기',
     pass: t3.nw === 720 && t3.nh === 540 && t3.h === 112 && Math.abs(t3.w / t3.h - 4 / 3) < 0.02 && t3.fit === 'contain' && sameTab && bigBox.height > t3.h * 2,
+  })
+
+  // ── 3c. later on 2026-12-14: the list shows colour chips with 글 n · 모멘트 n; 사진 편집 on the picture (hover) adds an arrow ──
+  const s3c = await state()
+  const novaCardIds = new Set(s3c.kanbanCards.filter((c) => c.group_project_id === nova.id).map((c) => c.id))
+  const wantNova = `글 ${s3c.wikiPages.filter((p) => p.group_project_id === nova.id).length} · 모멘트 ${s3c.moments.filter((m) => novaCardIds.has(m.card_id)).length}`
+  const nav3 = page.getByRole('navigation', { name: '위키 목차' })
+  await nav3.getByTestId('wiki-count').filter({ hasText: /^글 \d/ }).nth(1).waitFor()
+  const rows3 = await nav3.locator('button:has([data-testid="wiki-count"])').evaluateAll((els) =>
+    els.map((e) => {
+      const chip = e.querySelector('span[title]')
+      return { name: chip.textContent, bg: getComputedStyle(chip).backgroundColor, count: e.querySelector('[data-testid="wiki-count"]').textContent }
+    }),
+  )
+  const novaRow = rows3.find((r) => r.name === nova.name)
+  const chipOfNova = await page.getByTestId('wiki-moment-place').locator('span[title]').first().innerText()
+  const c3c = report.check({
+    name: '위키 목차: 프로젝트마다 색 칩(Work log와 같은 모양)과 "글 n · 모멘트 n"',
+    expected: `NOVA '${nova.name}' 칩 옆 '${wantNova}', 다른 프로젝트는 '글 0 · 모멘트 0', 모든 칩에 배경색, 모멘트 위 자리도 칩 '${nova.name}'`,
+    actual: `${rows3.length}개 프로젝트, NOVA '${novaRow?.count}', 다른 프로젝트 [${[...new Set(rows3.filter((r) => r !== novaRow).map((r) => r.count))].join(', ')}], 배경 없는 칩 ${rows3.filter((r) => r.bg === 'rgba(0, 0, 0, 0)').length}개, 자리 칩 '${chipOfNova}'`,
+    how: '위키 목차의 버튼 안 span[title] 칩 · computed backgroundColor · wiki-count, localStorage wikiPages · moments',
+    pass: novaRow?.count === wantNova && rows3.filter((r) => r !== novaRow).every((r) => r.count === '글 0 · 모멘트 0') && rows3.every((r) => r.bg !== 'rgba(0, 0, 0, 0)') && chipOfNova === nova.name && rows3.length > 5,
+  })
+  await report.shot(page, { caption: '위키 목차: 프로젝트마다 색 칩과 글 · 모멘트 수', marks: [{ target: nav3, n: c3c, label: '칩 · 개수' }] })
+  const before3c = s3c.moments.find((m) => m.id === mine.id).images[0]
+  const holder = wm.getByTestId('moment-images').locator('> div').first()
+  const editPic = holder.getByRole('button', { name: '사진 편집' })
+  const op0 = await editPic.evaluate((e) => getComputedStyle(e).opacity)
+  await holder.hover()
+  await page.waitForTimeout(250)
+  const op1 = await editPic.evaluate((e) => getComputedStyle(e).opacity)
+  await editPic.click()
+  const markup3 = page.getByTestId('photo-markup')
+  await markup3.waitFor()
+  await page.waitForFunction(() => document.querySelector('canvas[aria-label="편집할 사진"]')?.width > 300)
+  const stamp3 = await markup3.getByLabel('타임스탬프').isChecked()
+  const canvas3 = markup3.getByLabel('편집할 사진')
+  const arrowBefore = (await pixels(canvas3, BOXES)).counts[3]
+  await markup3.getByRole('button', { name: '화살표' }).click()
+  const b3 = await canvas3.boundingBox()
+  await page.mouse.move(b3.x + b3.width * 0.06, b3.y + b3.height * 0.7)
+  await page.mouse.down()
+  await page.mouse.move(b3.x + b3.width * 0.11, b3.y + b3.height * 0.76, { steps: 4 })
+  await page.mouse.move(b3.x + b3.width * 0.16, b3.y + b3.height * 0.82, { steps: 4 })
+  await page.mouse.up()
+  await markup3.getByRole('button', { name: '사진 넣기' }).click()
+  await markup3.waitFor({ state: 'detached' })
+  await page.waitForFunction(([id, old]) => {
+    const m = JSON.parse(localStorage.getItem('timecrumbs-demo-v1')).moments.find((x) => x.id === id)
+    return m && m.images.length === 1 && m.images[0] !== old
+  }, [mine.id, before3c])
+  await page.waitForTimeout(300)
+  const after3 = await pixels(wm.getByTestId('moment-images').locator('img').first(), BOXES)
+  const s3d = await state()
+  const keptImgs = Object.keys(s3d.momentImages ?? {})
+  const nowPath = s3d.moments.find((m) => m.id === mine.id).images[0]
+  report.check({
+    name: '위키의 모멘트 사진: 마우스를 올리면 "사진 편집" → 화살표를 그려 사진 넣기 → 사진이 바뀜(그 전 표시도 그대로)',
+    expected: '버튼 투명도 0 → 1, 편집 창 타임스탬프 꺼짐(이미 찍힌 것은 그대로), 화살표 자리 빨간 점 0 → 10 넘게, 새 사진에 네모 · 글자 그대로, 저장 경로 바뀜 · 옛 사진은 저장소에서 지워짐',
+    actual: `투명도 ${op0} → ${op1}, 타임스탬프 ${stamp3 ? '켜짐' : '꺼짐'}, 화살표 자리 ${arrowBefore} → ${after3.counts[3]}, 새 사진 ${after3.size} [네모 ${after3.counts[0]}, 글자 ${after3.counts[1]}], 경로 ${nowPath !== before3c ? '바뀜' : '그대로'} · 옛 사진 ${keptImgs.includes(before3c) ? '남음' : '지워짐'}`,
+    how: '사진 편집 버튼 opacity(hover 전후), photo-markup 타임스탬프 · 화살표 끌기 · 사진 넣기, img 픽셀 수, localStorage moments · momentImages',
+    pass: op0 === '0' && op1 === '1' && !stamp3 && arrowBefore === 0 && after3.counts[3] > 10 && after3.counts[0] > 10 && after3.counts[1] > 10 && nowPath !== before3c && !keptImgs.includes(before3c),
   })
 
   // ── 4. a page, a sub-page, a comment ──

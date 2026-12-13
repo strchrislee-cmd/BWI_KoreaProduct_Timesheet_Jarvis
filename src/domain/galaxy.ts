@@ -379,11 +379,10 @@ export function suggestionLines(suggestions: GalaxySuggestion[], stars: GalaxySt
 // ── 배치 ──
 
 export const GALAXY_TWIST = 150
-const hash = (s: string) => {
-  let h = 2166136261
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
-  return (h >>> 0) / 4294967295
-}
+/** where the arms start (2026-12-14: a ring round the bright core, as in the design picture) */
+export const GALAXY_INNER = 0.16
+/** the least room between two stars of one arm, along the arm (circle of radius 1: about 18px on the stage) */
+export const STAR_GAP = 0.056
 
 /** days from a to b (b later) */
 export const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000)
@@ -395,20 +394,110 @@ export function armAngles(typeIds: (string | null)[]): Map<string | null, number
 }
 
 /**
- * Where a point of an arm is, in a circle of radius 1 around (0, 0): days from the project's first day push it out
- * and turn it (a spiral); `jitter` (degrees) keeps stars of the same day apart.
+ * A point of an arm, in a circle of radius 1 around (0, 0): `f` is the share of the way from the project's first day
+ * (0, on the inner ring) to the end (1, the edge); later points sit further out and further round (a spiral).
  */
-export function spiralPoint(angle: number, day: number, total: number, jitter = 0, inner = 0.1): { x: number; y: number } {
-  const f = total > 0 ? Math.min(1, Math.max(0, day / total)) : 0
-  const r = inner + f * (1 - inner)
-  const th = ((angle + GALAXY_TWIST * f + jitter) * Math.PI) / 180
+export function armPoint(angle: number, f: number): { x: number; y: number } {
+  const t = Math.min(1, Math.max(0, f))
+  const r = GALAXY_INNER + t * (1 - GALAXY_INNER)
+  const th = ((angle + GALAXY_TWIST * t) * Math.PI) / 180
   return { x: r * Math.cos(th), y: r * Math.sin(th) }
 }
 
-/** each star's place: on its Type's arm at its first day, a little to the side by its key */
-export function starPlaces(stars: GalaxyStar[], start: string, end: string, angles: Map<string | null, number>): Map<string, { x: number; y: number }> {
+/** the point of an arm on a day (days from the project's first day, of `total`) */
+export const spiralPoint = (angle: number, day: number, total: number) => armPoint(angle, total > 0 ? day / total : 0)
+
+/** the ring of a day: its radius in the circle of radius 1 (every arm crosses it there) */
+export const ringRadius = (f: number) => GALAXY_INNER + Math.min(1, Math.max(0, f)) * (1 - GALAXY_INNER)
+
+/** the length along an arm from its start, at 400 steps (the same for every arm) */
+const ARM_STEPS = 400
+const ARM_LENGTH = (() => {
+  const out = [0]
+  for (let i = 1; i <= ARM_STEPS; i++) {
+    const a = armPoint(0, (i - 1) / ARM_STEPS)
+    const b = armPoint(0, i / ARM_STEPS)
+    out.push(out[i - 1] + Math.hypot(b.x - a.x, b.y - a.y))
+  }
+  return out
+})()
+const lengthAt = (f: number) => {
+  const x = Math.min(1, Math.max(0, f)) * ARM_STEPS
+  const i = Math.min(ARM_STEPS - 1, Math.floor(x))
+  return ARM_LENGTH[i] + (ARM_LENGTH[i + 1] - ARM_LENGTH[i]) * (x - i)
+}
+const shareAt = (len: number) => {
+  let lo = 0
+  let hi = ARM_STEPS
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    if (ARM_LENGTH[mid] <= len) lo = mid
+    else hi = mid
+  }
+  const part = ARM_LENGTH[hi] - ARM_LENGTH[lo]
+  return Math.min(1, (lo + (part > 0 ? (len - ARM_LENGTH[lo]) / part : 0)) / ARM_STEPS)
+}
+
+/**
+ * Each star's place (2026-12-14): ON its Type's arm (no sideways turn), at its first day; stars of one arm that would
+ * touch move a little further along the arm (STAR_GAP), and back from the edge when the arm is full. `f`: how far
+ * along the arm (0 … 1), for drawing the arm through its stars.
+ */
+export function starPlaces(stars: GalaxyStar[], start: string, end: string, angles: Map<string | null, number>): Map<string, { x: number; y: number; f: number }> {
   const total = Math.max(1, daysBetween(start, end))
-  return new Map(stars.map((s) => [s.key, spiralPoint(angles.get(s.typeId) ?? -90, daysBetween(start, s.first), total, (hash(s.key) - 0.5) * 24)]))
+  const out = new Map<string, { x: number; y: number; f: number }>()
+  const byArm = new Map<string | null, GalaxyStar[]>()
+  for (const s of stars) byArm.set(s.typeId, [...(byArm.get(s.typeId) ?? []), s])
+  for (const [typeId, list] of byArm) {
+    const angle = angles.get(typeId) ?? -90
+    const sorted = [...list].sort((a, b) => a.first.localeCompare(b.first) || a.key.localeCompare(b.key))
+    const full = ARM_LENGTH[ARM_STEPS]
+    const gap = Math.min(STAR_GAP, full / Math.max(1, sorted.length))
+    const len = sorted.map((s) => lengthAt(daysBetween(start, s.first) / total))
+    for (let i = 1; i < len.length; i++) len[i] = Math.max(len[i], len[i - 1] + gap)
+    for (let i = len.length - 1; i >= 0; i--) len[i] = Math.min(len[i], i === len.length - 1 ? full : len[i + 1] - gap)
+    sorted.forEach((s, i) => {
+      const f = shareAt(Math.max(0, len[i]))
+      out.set(s.key, { ...armPoint(angle, f), f })
+    })
+  }
+  return out
+}
+
+/**
+ * The rings of the galaxy (2026-12-14): the start of each month between the first day and the end, or each Monday
+ * when the galaxy covers 6 weeks or less. `f`: the ring's share of the way out (see armPoint).
+ */
+export function galaxyRings(start: string, end: string): { date: string; f: number; kind: 'month' | 'week' }[] {
+  const total = Math.max(1, daysBetween(start, end))
+  const out: { date: string; f: number; kind: 'month' | 'week' }[] = []
+  if (total <= 42) {
+    const dow = new Date(`${start}T00:00:00Z`).getUTCDay()
+    for (let d = addDays(start, (8 - dow) % 7 || 7); d < end; d = addDays(d, 7)) out.push({ date: d, f: daysBetween(start, d) / total, kind: 'week' })
+    return out
+  }
+  for (let d = addDays(start.slice(0, 8) + '01', 32).slice(0, 8) + '01'; d < end; d = addDays(d, 32).slice(0, 8) + '01') out.push({ date: d, f: daysBetween(start, d) / total, kind: 'month' })
+  return out
+}
+
+/** a card's task only (every project's cards, for the counts) */
+export type CardTask = Pick<KanbanCard, 'id' | 'group_project_id' | 'label' | 'work_type_id' | 'description' | 'deleted_at'>
+
+/**
+ * How many stars each project has (2026-12-14, the Galaxy project list): its tasks with half hours (`slots`, see
+ * ganttSlots) and its live cards; a deleted card counts only through its half hours — as galaxyStars.
+ */
+export function starCounts(slots: TimeSlot[], cards: CardTask[]): Map<string, number> {
+  const keys = new Map<string, Set<string>>()
+  const add = (project: string | null, key: string) => {
+    if (!project) return
+    const set = keys.get(project) ?? new Set<string>()
+    set.add(key)
+    keys.set(project, set)
+  }
+  for (const s of slots) add(s.group_project_id, taskKey(slotTask(s)))
+  for (const c of cards) if (!c.deleted_at) add(c.group_project_id, taskKey(c))
+  return new Map([...keys].map(([p, set]) => [p, set.size]))
 }
 
 /** the days the galaxy covers: from the first record to `today` (at least a week) */

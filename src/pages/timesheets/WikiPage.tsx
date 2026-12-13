@@ -89,6 +89,7 @@ export function WikiPage() {
           onEditMoment={setEditing}
           onDeleteMoment={(m) => confirmThen({ title: '모멘트를 지울까요?', message: m.title, confirm: '지우기' }, () => run(() => store.deleteMoment(m.id)))}
           onRemoveAiTag={(m, t) => run(() => store.removeMomentAiTag(m.id, t))}
+          onMomentChanged={reload}
         />
       )}
       {!projectId && <p className="text-sm text-muted">프로젝트가 없습니다.</p>}
