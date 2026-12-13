@@ -6,6 +6,8 @@
 //  2. 위키: every moment's text goes unchanged into its project's wiki (one Anthropic memory store per project), one
 //     file per Task and month: /moments/<Task ID>/<YYYY-MM>.md. Only files whose text changed are written; files of
 //     deleted moments are removed. Written even when the AI limit is reached (writing costs no tokens).
+//     0046: a moment's heading starts with its number (M1), with its Work log 업무내용 when it was written there, and
+//     every wiki page (글) goes in as /pages/<page id>.md with its comments.
 // The run ends with one 'night' row in galaxy_ai_runs (what it did), next to one 'tags' row per AI request (cost).
 import { createHash } from 'node:crypto'
 import { AI_MODEL, costUsd } from '../../src/domain/aiCleanup.js'
@@ -26,6 +28,27 @@ export interface NightMoment {
   ai_tagged_at: string | null
   created_at: string
   edited_at: string | null
+  /** M1, M2 … in its project (0046) */
+  seq: number
+  /** the Work log 업무내용 it was written from (0046) */
+  content: string | null
+}
+export interface NightPage {
+  id: string
+  group_project_id: string
+  parent_id: string | null
+  author_id: string
+  title: string
+  body_text: string
+  created_at: string
+  updated_at: string
+}
+export interface NightComment {
+  id: string
+  page_id: string
+  author_id: string
+  body: string
+  created_at: string
 }
 export interface NightCard {
   id: string
@@ -46,6 +69,9 @@ export interface NightData {
   /** every card of the projects the moments are in (for the Task IDs) */
   cards: NightCard[]
   projects: NightProject[]
+  /** the wiki pages (글) of every project, with their comments (0046) */
+  pages: NightPage[]
+  comments: NightComment[]
   /** the writers' names */
   people: { id: string; name: string }[]
   wikis: WikiRecord[]
@@ -100,6 +126,7 @@ export const needsTags = (m: Pick<NightMoment, 'ai_tagged_at' | 'created_at' | '
   !m.ai_tagged_at || ms(m.ai_tagged_at) < ms(m.edited_at ?? m.created_at)
 
 const seoul = (iso: string) => new Date(Date.parse(iso) + 9 * 3600_000).toISOString()
+const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 /** a card → its star's Task ID and name: the same task (Project · Type · Task) of anyone, its lowest number first */
 export function starOfCards(cards: NightCard[], projects: NightProject[]): Map<string, { taskId: string; name: string }> {
@@ -138,8 +165,9 @@ export function wikiFiles(moments: NightMoment[], stars: Map<string, { taskId: s
     const parts = [`# ${g.star.taskId} ${g.star.name} · ${g.month}`, '', '<!-- TeamEmbedded가 매일 밤 모멘트 원문으로 다시 씁니다. -->']
     for (const m of g.list) {
       const at = seoul(m.created_at)
-      parts.push('', `## ${at.slice(0, 10)} ${at.slice(11, 16)} · ${m.title.trim()}`)
+      parts.push('', `## ${m.seq > 0 ? `M${m.seq} · ` : ''}${at.slice(0, 10)} ${at.slice(11, 16)} · ${m.title.trim()}`)
       parts.push(`- 쓴 사람: ${names.get(m.author_id) ?? '(알 수 없음)'}`)
+      if (m.content?.trim()) parts.push(`- 업무내용: ${oneLine(m.content)}`)
       if (m.tags.length) parts.push(`- 태그: ${tagLine(m.tags)}`)
       if (m.ai_tags.length) parts.push(`- AI 태그: ${tagLine(m.ai_tags)}`)
       if (m.images.length) parts.push(`- 사진: ${m.images.length}장`)
@@ -147,6 +175,26 @@ export function wikiFiles(moments: NightMoment[], stars: Map<string, { taskId: s
       if (m.body.trim()) parts.push('', m.body.trim())
     }
     files.set(path, parts.join('\n') + '\n')
+  }
+  return files
+}
+
+const when = (iso: string) => seoul(iso).slice(0, 16).replace('T', ' ')
+
+/** the wiki files of one project's pages: /pages/<page id>.md, the words and comments unchanged */
+export function pageFiles(pages: NightPage[], comments: NightComment[], names: Map<string, string>): Map<string, string> {
+  const title = new Map(pages.map((p) => [p.id, p.title.trim()]))
+  const files = new Map<string, string>()
+  for (const p of pages) {
+    const parts = [`# ${p.title.trim()}`, '', '<!-- TeamEmbedded가 매일 밤 위키 글 원문으로 다시 씁니다. -->', '']
+    parts.push(`- 쓴 사람: ${names.get(p.author_id) ?? '(알 수 없음)'}`, `- 쓴 날: ${when(p.created_at)}`)
+    if (ms(p.updated_at) > ms(p.created_at)) parts.push(`- 고침: ${when(p.updated_at)}`)
+    if (p.parent_id && title.has(p.parent_id)) parts.push(`- 위 글: ${title.get(p.parent_id)} (/pages/${p.parent_id}.md)`)
+    if (p.body_text.trim()) parts.push('', p.body_text.trim())
+    const list = comments.filter((c) => c.page_id === p.id).sort((a, b) => ms(a.created_at) - ms(b.created_at) || a.id.localeCompare(b.id))
+    if (list.length) parts.push('', '## 댓글')
+    for (const c of list) parts.push('', `### ${when(c.created_at)} · ${names.get(c.author_id) ?? '(알 수 없음)'}`, '', c.body.trim())
+    files.set(`/pages/${p.id}.md`, parts.join('\n') + '\n')
   }
   return files
 }
@@ -188,8 +236,6 @@ const SCHEMA: Record<string, unknown> = {
   required: ['moments'],
   additionalProperties: false,
 }
-
-const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 /** the project's tags (the writers' and the AI's), most used first */
 export function projectTags(moments: NightMoment[], max = 60): [string, number][] {
@@ -259,7 +305,8 @@ export async function galaxyNightCore(givenSecret: string, deps: NightDeps): Pro
     list.push(m)
     byProject.set(p, list)
   }
-  const projects = data.projects.filter((p) => byProject.has(p.id) || data.wikis.some((w) => w.group_project_id === p.id))
+  const pagesOf = (id: string) => data.pages.filter((x) => x.group_project_id === id)
+  const projects = data.projects.filter((p) => byProject.has(p.id) || pagesOf(p.id).length > 0 || data.wikis.some((w) => w.group_project_id === p.id))
   const errors: string[] = []
   let stopped: string | null = null
   let spent = await deps.costSince(koreaMonthStart(deps.now))
@@ -311,7 +358,8 @@ export async function galaxyNightCore(givenSecret: string, deps: NightDeps): Pro
   let wikiProjects = 0
   for (const p of projects) {
     const known = data.wikis.find((w) => w.group_project_id === p.id)
-    const plan = wikiPlan(wikiFiles(byProject.get(p.id) ?? [], stars, names), known?.files ?? {})
+    const want = new Map([...wikiFiles(byProject.get(p.id) ?? [], stars, names), ...pageFiles(pagesOf(p.id), data.comments, names)])
+    const plan = wikiPlan(want, known?.files ?? {})
     if (!plan.write.length && !plan.remove.length) continue
     if (deps.elapsed() > 2 * deps.budgetMs) {
       stopped ??= 'time'

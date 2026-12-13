@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   galaxyNightCore,
   needsTags,
+  pageFiles,
   projectTags,
   readTags,
   sha256,
@@ -13,6 +14,7 @@ import {
   type NightData,
   type NightDeps,
   type NightMoment,
+  type NightPage,
   type RunRow,
   type WikiRecord,
 } from '../api/_lib/galaxyNightCore'
@@ -34,6 +36,19 @@ const moment = (id: string, card_id: string, x: Partial<NightMoment> = {}): Nigh
   ai_tagged_at: null,
   created_at: '2026-12-09T05:20:00.000Z',
   edited_at: null,
+  seq: 0,
+  content: null,
+  ...x,
+})
+const page = (id: string, x: Partial<NightPage> = {}): NightPage => ({
+  id,
+  group_project_id: 'p1',
+  parent_id: null,
+  author_id: 'u1',
+  title: `글 ${id}`,
+  body_text: '',
+  created_at: '2026-12-09T05:20:00.000Z',
+  updated_at: '2026-12-09T05:20:00.000Z',
   ...x,
 })
 
@@ -64,7 +79,7 @@ describe('Galaxy 밤 작업: 고르기 · Task ID · 위키 파일', () => {
     const files = wikiFiles(
       [
         moment('m2', 'c1', { title: '접지 다시', body: '접지 경로 B.', created_at: '2026-12-31T16:00:00Z' }), // 01-01 01:00 in Seoul
-        moment('m1', 'c1', { title: 'EMC 첫 측정', body: '30MHz 근처 방사 노이즈가 기준을 넘음.\n\n접지 경로부터 확인.', tags: ['측정'], ai_tags: ['EMC', '접지'], images: ['a.webp'], edited_at: '2026-12-10T00:00:00Z' }),
+        moment('m1', 'c1', { title: 'EMC 첫 측정', body: '30MHz 근처 방사 노이즈가 기준을 넘음.\n\n접지 경로부터 확인.', tags: ['측정'], ai_tags: ['EMC', '접지'], images: ['a.webp'], edited_at: '2026-12-10T00:00:00Z', seq: 1, content: ' EMC 사전시험\n 1차 ' }),
         moment('m3', 'gone', { title: '카드 없음' }),
       ],
       stars,
@@ -77,8 +92,9 @@ describe('Galaxy 밤 작업: 고르기 · Task ID · 위키 파일', () => {
         '',
         '<!-- TeamEmbedded가 매일 밤 모멘트 원문으로 다시 씁니다. -->',
         '',
-        '## 2026-12-09 14:20 · EMC 첫 측정',
+        '## M1 · 2026-12-09 14:20 · EMC 첫 측정',
         '- 쓴 사람: 하린',
+        '- 업무내용: EMC 사전시험 1차',
         '- 태그: #측정',
         '- AI 태그: #EMC #접지',
         '- 사진: 1장',
@@ -89,6 +105,51 @@ describe('Galaxy 밤 작업: 고르기 · Task ID · 위키 파일', () => {
       ].join('\n'),
     )
     expect(files.get('/moments/NOVA-0013/2027-01.md')).toContain('## 2027-01-01 01:00 · 접지 다시')
+  })
+
+  it('writes every wiki page as /pages/<id>.md with its sub-page line and comments, words unchanged', () => {
+    const files = pageFiles(
+      [
+        page('w1', { title: '시험 계획', body_text: '1. 사전시험\n2. 본시험', updated_at: '2026-12-10T00:00:00Z' }),
+        page('w2', { title: '챔버 사용법', parent_id: 'w1', author_id: 'u2' }),
+      ],
+      [
+        { id: 'k2', page_id: 'w1', author_id: 'u1', body: '일정 확인 부탁합니다.', created_at: '2026-12-11T00:00:00Z' },
+        { id: 'k1', page_id: 'w1', author_id: 'u2', body: '본시험은\n다음 주.', created_at: '2026-12-10T01:00:00Z' },
+        { id: 'k3', page_id: 'gone', author_id: 'u1', body: 'x', created_at: '2026-12-10T01:00:00Z' },
+      ],
+      new Map([
+        ['u1', '하린'],
+        ['u2', '도윤'],
+      ]),
+    )
+    expect([...files.keys()]).toEqual(['/pages/w1.md', '/pages/w2.md'])
+    expect(files.get('/pages/w1.md')).toBe(
+      [
+        '# 시험 계획',
+        '',
+        '<!-- TeamEmbedded가 매일 밤 위키 글 원문으로 다시 씁니다. -->',
+        '',
+        '- 쓴 사람: 하린',
+        '- 쓴 날: 2026-12-09 14:20',
+        '- 고침: 2026-12-10 09:00',
+        '',
+        '1. 사전시험\n2. 본시험',
+        '',
+        '## 댓글',
+        '',
+        '### 2026-12-10 10:00 · 도윤',
+        '',
+        '본시험은\n다음 주.',
+        '',
+        '### 2026-12-11 09:00 · 하린',
+        '',
+        '일정 확인 부탁합니다.',
+        '',
+      ].join('\n'),
+    )
+    expect(files.get('/pages/w2.md')).toContain('- 쓴 사람: 도윤\n- 쓴 날: 2026-12-09 14:20\n- 위 글: 시험 계획 (/pages/w1.md)\n')
+    expect(files.get('/pages/w2.md')).not.toContain('고침')
   })
 
   it('writes only new or changed files and removes the ones with no moments left', () => {
@@ -145,7 +206,7 @@ function fake(data: Partial<NightData> = {}, x: Partial<NightDeps> = {}) {
     settings: async () => ({ enabled: true, monthlyUsd: 10 }),
     apiKey: async () => 'sk-test',
     costSince: async () => 0,
-    load: async () => ({ moments: [], cards: [card('c1', 13, 'EMC 사전시험')], projects: [P], people: [{ id: 'u1', name: '하린' }], wikis: [], ...data }),
+    load: async () => ({ moments: [], cards: [card('c1', 13, 'EMC 사전시험')], projects: [P], people: [{ id: 'u1', name: '하린' }], wikis: [], pages: [], comments: [], ...data }),
     callModel: async (_key, req) => {
       calls.push(`model ${req.user.split('\n').filter((l) => /^m\d+ \|/.test(l)).length}`)
       clock += 1000
@@ -252,6 +313,16 @@ describe('Galaxy 밤 작업: 한 번 돌기', () => {
     const gone = fake({ moments: [], wikis: [{ group_project_id: 'p1', store_id: 'memstore_1', files }] })
     expect((await galaxyNightCore('s3cret', gone.deps)).body).toMatchObject({ deleted: 1 })
     expect(gone.saved.at(-1)?.files).toEqual({})
+  })
+
+  it('writes the wiki of a project with pages and no moments, and removes a deleted page', async () => {
+    const first = fake({ pages: [page('w1', { title: '시험 계획' })], comments: [{ id: 'k1', page_id: 'w1', author_id: 'u1', body: '좋아요', created_at: '2026-12-10T00:00:00Z' }] })
+    expect((await galaxyNightCore('s3cret', first.deps)).body).toMatchObject({ projects: 1, tagged: 0, written: 1, deleted: 0 })
+    expect(first.calls).toEqual(['store NOVA 센서 모듈', 'write /pages/w1.md'])
+    expect(first.stores.get('memstore_1')!.get('/pages/w1.md')).toContain('### 2026-12-10 09:00 · 하린\n\n좋아요')
+    const gone = fake({ pages: [], wikis: [{ group_project_id: 'p1', store_id: 'memstore_1', files: first.saved.at(-1)!.files }] })
+    expect((await galaxyNightCore('s3cret', gone.deps)).body).toMatchObject({ written: 0, deleted: 1 })
+    expect(gone.calls).toEqual(['remove mem_/pages/w1.md'])
   })
 
   it('keeps going when the AI or the wiki fails, and says why', async () => {

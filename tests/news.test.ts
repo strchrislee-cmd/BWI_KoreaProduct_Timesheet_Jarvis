@@ -10,6 +10,8 @@ describe('새로운 소식 (2026-12-01)', () => {
   it('two tabs: 팀공지 (공지사항 · team links) and 업무 (Done · DoneCheck · new task · requests)', () => {
     expect((['notice', 'link', 'shared'] as const).map(newsTabOf)).toEqual(['team', 'team', 'team'])
     expect((['done', 'donecheck', 'start', 'request', 'answer'] as const).map(newsTabOf)).toEqual(['work', 'work', 'work', 'work', 'work'])
+    // 0046: a new wiki page
+    expect(newsTabOf('wiki')).toBe('wiki')
   })
 
   it('unread = not read and not my own; a count per tab, 0 when none', () => {
@@ -25,8 +27,8 @@ describe('새로운 소식 (2026-12-01)', () => {
     expect(isUnreadNews(list[1], 'me', reads)).toBe(false)
     expect(isUnreadNews(list[2], 'me', reads)).toBe(false)
     // 30 days back only: the old one does not count
-    expect(newsCounts(list, 'me', reads, now)).toEqual({ team: 1, work: 1 })
-    expect(newsCounts([], 'me', reads, now)).toEqual({ team: 0, work: 0 })
+    expect(newsCounts(list, 'me', reads, now)).toEqual({ team: 1, work: 1, wiki: 0 })
+    expect(newsCounts([], 'me', reads, now)).toEqual({ team: 0, work: 0, wiki: 0 })
   })
 
   it('a tab lists its news newest first, within 30 days, at most 50', () => {

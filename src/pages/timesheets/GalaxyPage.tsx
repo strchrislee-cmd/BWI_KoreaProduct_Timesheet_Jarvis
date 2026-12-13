@@ -1,4 +1,4 @@
-import { Pause, PenLine, Play, Sparkles, Star, Trash2, X } from 'lucide-react'
+import { BookOpen, Pause, PenLine, Play, Sparkles, Star, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { confirmThen } from '../../components/confirm'
@@ -15,7 +15,6 @@ import {
   galaxyStars,
   hoursUntil,
   momentLines,
-  momentParts,
   requestLines,
   spiralPoint,
   starDays,
@@ -30,6 +29,8 @@ import {
 import { addDays, todayLocal } from '../../domain/time'
 import { useAsync } from '../../lib/hooks'
 import { MomentEditor } from './MomentEditor'
+import { MomentItem } from './MomentItem'
+import { GalaxyWiki } from './GalaxyWiki'
 import { useTimesheets } from './TimesheetsLayout'
 
 // Projects › Galaxy (2026-12-13, DB 0042): one project as a spiral galaxy — a star per task (Project · Type · Task, of
@@ -93,6 +94,25 @@ export function GalaxyPage() {
   const projectId = params.get('project') ?? choices.find((p) => p.kind === 'project')?.id ?? choices[0]?.id ?? ''
   const project = projects.find((p) => p.id === projectId)
   const setProject = (id: string) => setParams((p) => (p.set('project', id), p))
+  // 은하 | 위키 (2026-12-13, 0046): ?view=wiki; another project in the wiki starts at its overview
+  const view = params.get('view') === 'wiki' ? 'wiki' : 'galaxy'
+  const setView = (v: 'galaxy' | 'wiki') => setParams((p) => (v === 'wiki' ? p.set('view', 'wiki') : (p.delete('view'), p.delete('page'), p.delete('moment')), p))
+  const pickWikiProject = (id: string) => setParams((p) => (p.set('project', id), p.delete('page'), p.delete('moment'), p))
+  // a 새로운 소식 link names only the page: find its project
+  const pageParam = params.get('page')
+  const findingPage = view === 'wiki' && !!pageParam && !params.get('project')
+  useEffect(() => {
+    if (!findingPage || !pageParam) return
+    let live = true
+    void store.getWikiPage(pageParam).then(
+      (p) => live && setParams((x) => (x.set('project', p?.group_project_id ?? projectId), x), { replace: true }),
+      () => live && setParams((x) => (x.set('project', projectId), x), { replace: true }),
+    )
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, findingPage, pageParam])
   const [tick, setTick] = useState(0)
   const reload = () => setTick((t) => t + 1)
 
@@ -215,6 +235,25 @@ export function GalaxyPage() {
                 ))}
               </select>
             </label>
+            <span className="flex rounded-control bg-black/5 p-0.5" role="group" aria-label="은하 · 위키">
+              {(
+                [
+                  ['galaxy', '은하', <Sparkles key="g" size={14} />],
+                  ['wiki', '위키', <BookOpen key="w" size={14} />],
+                ] as const
+              ).map(([v, label, icon]) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  className={cx('flex items-center gap-1 rounded-[7px] px-2.5 py-1 text-sm font-semibold', view === v ? 'bg-white text-primary shadow-sm' : 'text-muted hover:text-ink')}
+                  onClick={() => setView(v)}
+                >
+                  {icon}
+                  {label}
+                </button>
+              ))}
+            </span>
             {demo && !hasExample && (
               <Button variant="outline" size="sm" onClick={() => void seedExample()} disabled={seeding}>
                 예시 은하 만들기
@@ -224,12 +263,29 @@ export function GalaxyPage() {
         }
       >
         <p className="text-sm text-muted">
-          별 하나가 업무(Project · Type · Task) 하나입니다. 팔은 Type, 바깥일수록 나중에 시작한 업무이고, 별 크기는 투입 일수(8시간 = 1일)입니다. 실선은 기록에서 바로 나오고(이어짐 · 요청 · 모멘트 링크), 파란 점선은 AI 제안입니다.
+          {view === 'wiki' ? '프로젝트별 위키: 누구나 쓰는 글(하위 글 · 댓글)과 이 프로젝트의 모멘트(Task ID별, M1 · M2 …)가 함께 있습니다.' : <>별 하나가 업무(Project · Type · Task) 하나입니다. 팔은 Type, 바깥일수록 나중에 시작한 업무이고, 별 크기는 투입 일수(8시간 = 1일)입니다. 실선은 기록에서 바로 나오고(이어짐 · 요청 · 모멘트 링크), 파란 점선은 AI 제안입니다.</>}
         </p>
       </Card>
       <ErrorNote error={error ?? q.error} />
-      {q.loading && !g && <Loading />}
-      {g && project && (
+      {(findingPage || (q.loading && !g)) && <Loading />}
+      {!findingPage && view === 'wiki' && g && project && q.data && (
+        <GalaxyWiki
+          project={project}
+          choices={choices}
+          stars={g.stars}
+          moments={q.data.moments}
+          urls={urls.data ?? {}}
+          nameOf={nameOf}
+          onPickProject={pickWikiProject}
+          onEditMoment={(m) => {
+            const star = g.starOfCard.get(m.card_id)
+            if (star) setEditing({ star, moment: m })
+          }}
+          onDeleteMoment={(m) => confirmThen({ title: '모멘트를 지울까요?', message: m.title, confirm: '지우기' }, () => run(() => store.deleteMoment(m.id)))}
+          onRemoveAiTag={(m, t) => run(() => store.removeMomentAiTag(m.id, t))}
+        />
+      )}
+      {view === 'galaxy' && g && project && (
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_380px]">
           <section className="galaxy-stage min-w-0 rounded-card p-3 text-[#E6ECFF] md:p-4" aria-label={`${project.name} 은하`}>
             <div className="mb-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="선 종류">
@@ -623,72 +679,7 @@ function StarPanel({
         {moments.length === 0 && <p className="text-xs text-muted">아직 없습니다. 결정 · 측정 · 문제를 그 순간에 남겨 두면 위키와 연결 찾기에 쓰입니다.</p>}
         <ul className="space-y-2">
           {[...moments].reverse().map((m) => (
-            <li key={m.id} className="rounded-control border border-black/10 bg-white/70 p-2.5" data-testid="moment">
-              <div className="flex items-start gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold">{m.title}</div>
-                  <div className="text-[11px] text-muted">
-                    {nameOf(m.author_id)} · {dayOf(m.created_at)}
-                    {m.edited_at ? ' · 고침' : ''}
-                  </div>
-                </div>
-                {canEdit(m) && (
-                  <span className="flex shrink-0 gap-0.5">
-                    <button type="button" aria-label="모멘트 고치기" className="rounded-control p-1 text-muted hover:bg-black/5" onClick={() => onWrite(m)}>
-                      <PenLine size={14} />
-                    </button>
-                    <button type="button" aria-label="모멘트 지우기" className="rounded-control p-1 text-danger hover:bg-danger-soft" onClick={() => onDelete(m)}>
-                      <Trash2 size={14} />
-                    </button>
-                  </span>
-                )}
-              </div>
-              {m.body && (
-                <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">
-                  {momentParts(m.body).map((part, i) =>
-                    part.link ? (
-                      <button key={i} type="button" className="font-semibold text-[#1F5BE6] hover:underline" onClick={() => onPickTaskId(part.link!)}>
-                        {part.text}
-                      </button>
-                    ) : (
-                      <span key={i}>{part.text}</span>
-                    ),
-                  )}
-                </p>
-              )}
-              {m.images.length > 0 && (
-                <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-                  {m.images.map((path) =>
-                    urls[path] ? (
-                      <a key={path} href={urls[path]} target="_blank" rel="noreferrer">
-                        <img src={urls[path]} alt="모멘트 사진" className="aspect-video w-full rounded-control border border-black/10 object-cover" loading="lazy" />
-                      </a>
-                    ) : (
-                      <div key={path} className="aspect-video rounded-control bg-black/5" />
-                    ),
-                  )}
-                </div>
-              )}
-              {(m.tags.length > 0 || m.ai_tags.length > 0) && (
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {m.tags.map((t) => (
-                    <span key={t} className="rounded-chip bg-[#E8F0FF] px-2 py-0.5 text-xs font-semibold text-[#1F5BE6]">
-                      #{t}
-                    </span>
-                  ))}
-                  {m.ai_tags.map((t) => (
-                    <span key={t} className="flex items-center gap-1 rounded-chip border border-dashed border-[#7C4DDB] px-2 py-0.5 text-xs font-semibold text-[#7C4DDB]" title="밤에 AI가 붙인 태그">
-                      <span className="text-[9px]">AI</span>#{t}
-                      {canEdit(m) && (
-                        <button type="button" aria-label={`AI 태그 ${t} 지우기`} className="-mr-1 rounded-full p-0.5 hover:bg-[#7C4DDB]/10" onClick={() => onRemoveAiTag(m, t)}>
-                          <X size={10} />
-                        </button>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </li>
+            <MomentItem key={m.id} m={m} urls={urls} nameOf={nameOf} canEdit={canEdit(m)} onEdit={() => onWrite(m)} onDelete={() => onDelete(m)} onRemoveAiTag={(t) => onRemoveAiTag(m, t)} onPickTaskId={onPickTaskId} />
           ))}
         </ul>
       </section>

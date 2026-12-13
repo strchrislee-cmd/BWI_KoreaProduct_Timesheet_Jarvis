@@ -44,10 +44,10 @@ const report = createReport({
   const head = (await headRow.innerText()).split('\n').map((t) => t.trim()).filter(Boolean)
   const c1 = report.check({
     name: 'Type 칸이 Project 바로 다음',
-    expected: 'Time|Project|Type|Task|Content',
+    expected: 'Time|Project|Type|Task|Content|Moment',
     actual: head.join('|'),
-    how: "머리글 텍스트 === 'Time|Project|Type|Task|Content'",
-    pass: head.join('|') === 'Time|Project|Type|Task|Content',
+    how: "머리글 텍스트 === 'Time|Project|Type|Task|Content|Moment'",
+    pass: head.join('|') === 'Time|Project|Type|Task|Content|Moment',
   })
   const fit = await page.locator('[role=grid]').evaluate((el) => ({ sw: el.parentElement.scrollWidth, cw: el.parentElement.clientWidth }))
   const c2 = report.check({

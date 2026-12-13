@@ -1920,6 +1920,8 @@ begin
   new.card_id := old.card_id;
   new.author_id := old.author_id;
   new.created_at := old.created_at;
+  new.seq := old.seq;
+  new.content := old.content;
   if coalesce(public.request_role(), '') <> 'service_role' then
     new.ai_tags := array(select t from unnest(old.ai_tags) as t where t = any (new.ai_tags));
     new.ai_tagged_at := old.ai_tagged_at;
@@ -1928,6 +1930,26 @@ begin
      or new.images is distinct from old.images or new.tags is distinct from old.tags then
     new.edited_at := now();
   end if;
+  return new;
+end $$;
+
+
+--
+-- Name: task_moments_seq(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.task_moments_seq() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  p uuid;
+begin
+  select group_project_id into p from public.kanban_cards where id = new.card_id;
+  perform pg_advisory_xact_lock(hashtext('task_moments_seq:' || coalesce(p::text, '-')));
+  select coalesce(max(m.seq), 0) + 1 into new.seq
+    from public.task_moments m join public.kanban_cards c on c.id = m.card_id
+   where c.group_project_id is not distinct from p;
   return new;
 end $$;
 
@@ -2054,6 +2076,58 @@ CREATE FUNCTION public.visible_user_ids() RETURNS SETOF uuid
   select r.owner_id from public.access_requests r
    where r.requester_id = auth.uid() and r.status = 'approved' and r.expires_at > now()
 $$;
+
+
+--
+-- Name: wiki_pages_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.wiki_pages_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+begin
+  if tg_op = 'UPDATE' then
+    new.group_project_id := old.group_project_id;
+    new.author_id := old.author_id;
+    new.created_at := old.created_at;
+    -- only the parent's deletion (on delete set null) takes a sub-page out from under it
+    if new.parent_id is not null then
+      new.parent_id := old.parent_id;
+    end if;
+    if new.title is distinct from old.title or new.body is distinct from old.body then
+      new.updated_at := now();
+    else
+      new.updated_at := old.updated_at;
+    end if;
+    return new;
+  end if;
+  if new.parent_id is not null and not exists (
+    select 1 from public.wiki_pages p where p.id = new.parent_id and p.parent_id is null and p.group_project_id = new.group_project_id
+  ) then
+    raise exception 'a sub-page goes under a top page of the same project' using errcode = '22023';
+  end if;
+  return new;
+end $$;
+
+
+--
+-- Name: wiki_pages_news(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.wiki_pages_news() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if tg_op = 'DELETE' then
+    delete from public.team_news where ref_id = old.id and kind = 'wiki';
+    return old;
+  end if;
+  insert into public.team_news (tab, kind, team, actor_id, title, detail, ref_id)
+  values ('wiki', 'wiki', null, new.author_id, new.title, coalesce((select name from public.group_projects where id = new.group_project_id), ''), new.id);
+  return new;
+end $$;
 
 
 --
@@ -2735,8 +2809,11 @@ CREATE TABLE public.task_moments (
     ai_tagged_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     edited_at timestamp with time zone,
+    seq integer NOT NULL,
+    content text,
     CONSTRAINT task_moments_ai_tags_check CHECK (((cardinality(ai_tags) <= 6) AND public.moment_tags_ok(ai_tags))),
     CONSTRAINT task_moments_body_check CHECK ((char_length(body) <= 2000)),
+    CONSTRAINT task_moments_content_check CHECK (((content IS NULL) OR (char_length(content) <= 2000))),
     CONSTRAINT task_moments_images_check CHECK ((cardinality(images) <= 4)),
     CONSTRAINT task_moments_tags_check CHECK (((cardinality(tags) <= 8) AND public.moment_tags_ok(tags))),
     CONSTRAINT task_moments_title_check CHECK (((char_length(btrim(title)) >= 1) AND (char_length(btrim(title)) <= 80)))
@@ -2778,8 +2855,8 @@ CREATE TABLE public.team_news (
     ref_id uuid,
     card_id uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT team_news_kind_check CHECK ((kind = ANY (ARRAY['notice'::text, 'link'::text, 'shared'::text, 'done'::text, 'donecheck'::text, 'start'::text, 'request'::text, 'answer'::text, 'leave'::text]))),
-    CONSTRAINT team_news_tab_check CHECK ((tab = ANY (ARRAY['team'::text, 'work'::text]))),
+    CONSTRAINT team_news_kind_check CHECK ((kind = ANY (ARRAY['notice'::text, 'link'::text, 'shared'::text, 'done'::text, 'donecheck'::text, 'start'::text, 'request'::text, 'answer'::text, 'leave'::text, 'wiki'::text]))),
+    CONSTRAINT team_news_tab_check CHECK ((tab = ANY (ARRAY['team'::text, 'work'::text, 'wiki'::text]))),
     CONSTRAINT team_news_team_check CHECK (((team IS NULL) OR (btrim(team) <> ''::text)))
 );
 
@@ -2826,6 +2903,39 @@ CREATE TABLE public.user_backgrounds (
     image_data text NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT user_backgrounds_image_data_check CHECK (((image_data ~~ 'data:image/%'::text) AND (length(image_data) <= 3000000)))
+);
+
+
+--
+-- Name: wiki_comments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.wiki_comments (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    page_id uuid NOT NULL,
+    author_id uuid DEFAULT auth.uid() NOT NULL,
+    body text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT wiki_comments_body_check CHECK (((char_length(btrim(body)) >= 1) AND (char_length(btrim(body)) <= 2000)))
+);
+
+
+--
+-- Name: wiki_pages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.wiki_pages (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    group_project_id uuid NOT NULL,
+    parent_id uuid,
+    author_id uuid DEFAULT auth.uid() NOT NULL,
+    title text NOT NULL,
+    body jsonb DEFAULT '{}'::jsonb NOT NULL,
+    body_text text DEFAULT ''::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT wiki_pages_body_text_check CHECK ((char_length(body_text) <= 20000)),
+    CONSTRAINT wiki_pages_title_check CHECK (((char_length(btrim(title)) >= 1) AND (char_length(btrim(title)) <= 200)))
 );
 
 
@@ -3255,6 +3365,22 @@ ALTER TABLE ONLY public.user_backgrounds
 
 
 --
+-- Name: wiki_comments wiki_comments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.wiki_comments
+    ADD CONSTRAINT wiki_comments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: wiki_pages wiki_pages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.wiki_pages
+    ADD CONSTRAINT wiki_pages_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: work_days work_days_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3570,6 +3696,27 @@ CREATE INDEX time_slots_group_project_idx ON public.time_slots USING btree (grou
 
 
 --
+-- Name: wiki_comments_page_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX wiki_comments_page_idx ON public.wiki_comments USING btree (page_id, created_at);
+
+
+--
+-- Name: wiki_pages_parent_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX wiki_pages_parent_idx ON public.wiki_pages USING btree (parent_id);
+
+
+--
+-- Name: wiki_pages_project_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX wiki_pages_project_idx ON public.wiki_pages USING btree (group_project_id, created_at);
+
+
+--
 -- Name: work_requests_from_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3724,6 +3871,13 @@ CREATE TRIGGER task_moments_guard BEFORE UPDATE ON public.task_moments FOR EACH 
 
 
 --
+-- Name: task_moments task_moments_seq; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER task_moments_seq BEFORE INSERT ON public.task_moments FOR EACH ROW EXECUTE FUNCTION public.task_moments_seq();
+
+
+--
 -- Name: time_slots time_slots_touch; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -3735,6 +3889,20 @@ CREATE TRIGGER time_slots_touch BEFORE UPDATE ON public.time_slots FOR EACH ROW 
 --
 
 CREATE TRIGGER user_backgrounds_touch BEFORE UPDATE ON public.user_backgrounds FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
+
+
+--
+-- Name: wiki_pages wiki_pages_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER wiki_pages_guard BEFORE INSERT OR UPDATE ON public.wiki_pages FOR EACH ROW EXECUTE FUNCTION public.wiki_pages_guard();
+
+
+--
+-- Name: wiki_pages wiki_pages_news; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER wiki_pages_news AFTER INSERT OR DELETE ON public.wiki_pages FOR EACH ROW EXECUTE FUNCTION public.wiki_pages_news();
 
 
 --
@@ -4373,6 +4541,46 @@ ALTER TABLE ONLY public.time_slots
 
 ALTER TABLE ONLY public.user_backgrounds
     ADD CONSTRAINT user_backgrounds_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: wiki_comments wiki_comments_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.wiki_comments
+    ADD CONSTRAINT wiki_comments_author_id_fkey FOREIGN KEY (author_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: wiki_comments wiki_comments_page_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.wiki_comments
+    ADD CONSTRAINT wiki_comments_page_id_fkey FOREIGN KEY (page_id) REFERENCES public.wiki_pages(id) ON DELETE CASCADE;
+
+
+--
+-- Name: wiki_pages wiki_pages_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.wiki_pages
+    ADD CONSTRAINT wiki_pages_author_id_fkey FOREIGN KEY (author_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: wiki_pages wiki_pages_group_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.wiki_pages
+    ADD CONSTRAINT wiki_pages_group_project_id_fkey FOREIGN KEY (group_project_id) REFERENCES public.group_projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: wiki_pages wiki_pages_parent_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.wiki_pages
+    ADD CONSTRAINT wiki_pages_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES public.wiki_pages(id) ON DELETE SET NULL;
 
 
 --
@@ -5146,6 +5354,67 @@ CREATE POLICY user_backgrounds_own ON public.user_backgrounds TO authenticated U
 
 
 --
+-- Name: wiki_comments; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.wiki_comments ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: wiki_comments wiki_comments_delete; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY wiki_comments_delete ON public.wiki_comments FOR DELETE TO authenticated USING (((author_id = auth.uid()) OR public.is_admin()));
+
+
+--
+-- Name: wiki_comments wiki_comments_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY wiki_comments_insert ON public.wiki_comments FOR INSERT TO authenticated WITH CHECK ((author_id = auth.uid()));
+
+
+--
+-- Name: wiki_comments wiki_comments_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY wiki_comments_select ON public.wiki_comments FOR SELECT TO authenticated USING (true);
+
+
+--
+-- Name: wiki_pages; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.wiki_pages ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: wiki_pages wiki_pages_delete; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY wiki_pages_delete ON public.wiki_pages FOR DELETE TO authenticated USING (((author_id = auth.uid()) OR public.is_admin()));
+
+
+--
+-- Name: wiki_pages wiki_pages_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY wiki_pages_insert ON public.wiki_pages FOR INSERT TO authenticated WITH CHECK ((author_id = auth.uid()));
+
+
+--
+-- Name: wiki_pages wiki_pages_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY wiki_pages_select ON public.wiki_pages FOR SELECT TO authenticated USING (true);
+
+
+--
+-- Name: wiki_pages wiki_pages_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY wiki_pages_update ON public.wiki_pages FOR UPDATE TO authenticated USING (((author_id = auth.uid()) OR public.is_admin())) WITH CHECK (((author_id = auth.uid()) OR public.is_admin()));
+
+
+--
 -- Name: work_days; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5865,6 +6134,14 @@ GRANT ALL ON FUNCTION public.task_moments_guard() TO service_role;
 
 
 --
+-- Name: FUNCTION task_moments_seq(); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.task_moments_seq() TO authenticated;
+GRANT ALL ON FUNCTION public.task_moments_seq() TO service_role;
+
+
+--
 -- Name: FUNCTION team_of(p_user uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -5924,6 +6201,22 @@ GRANT ALL ON FUNCTION public.update_board_post(p_id uuid, p_title text, p_body j
 REVOKE ALL ON FUNCTION public.visible_user_ids() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.visible_user_ids() TO authenticated;
 GRANT ALL ON FUNCTION public.visible_user_ids() TO service_role;
+
+
+--
+-- Name: FUNCTION wiki_pages_guard(); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.wiki_pages_guard() TO authenticated;
+GRANT ALL ON FUNCTION public.wiki_pages_guard() TO service_role;
+
+
+--
+-- Name: FUNCTION wiki_pages_news(); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.wiki_pages_news() TO authenticated;
+GRANT ALL ON FUNCTION public.wiki_pages_news() TO service_role;
 
 
 --
@@ -6235,6 +6528,22 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.time_slots TO service_role;
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.user_backgrounds TO authenticated;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.user_backgrounds TO service_role;
+
+
+--
+-- Name: TABLE wiki_comments; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.wiki_comments TO service_role;
+GRANT SELECT,INSERT,DELETE ON TABLE public.wiki_comments TO authenticated;
+
+
+--
+-- Name: TABLE wiki_pages; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.wiki_pages TO service_role;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.wiki_pages TO authenticated;
 
 
 --

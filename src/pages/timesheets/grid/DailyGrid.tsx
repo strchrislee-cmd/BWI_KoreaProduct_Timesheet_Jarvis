@@ -1,5 +1,6 @@
 import { ChevronDown, CornerDownLeft, GripVertical, MoreHorizontal, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ClipboardEvent, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { Link } from 'react-router'
 import { ColorMenu } from '../../../components/ColorMenu'
 import { cx } from '../../../components/ui'
 import { DEFAULT_GRID, GRID_LIMITS, ROW_HEIGHTS, type GridPrefs } from '../../../data/preferences'
@@ -47,6 +48,11 @@ const GUTTER = 24
 const ADD_COL = 26
 const CARD_COL = 26
 const LEAD = ADD_COL + CARD_COL
+/** (2026-12-13, 0046) Moment after Content: the M1 · M2 … chips of the row's card; M after ↵: write a moment */
+const MOMENT_COL = 92
+const M_COL = 26
+/** the moment chips' colour (Galaxy's moment links) */
+const MOMENT_COLOR = '#C9A7FF'
 /** dropdown list height: at most this (px), less when the table has no room, never below LIST_MIN */
 const LIST_MAX = 288
 const LIST_MIN = 120
@@ -131,6 +137,11 @@ export interface DailyGridProps {
   /** the … in front of a row (2026-12-08): whether the row has a Kanban card, and opening that card's menu under the … */
   hasRowCard?: (index: number) => boolean
   onRowCard?: (index: number, anchor: DOMRect) => void
+  /** (0046) the moments of the row's card written with the row's Content: M1 …, the title (shown on hover) and where it opens */
+  rowMoments?: (index: number) => { id: string; label: string; title: string; href: string }[]
+  /** (0046) the M after ↵: write a moment on the row's card (a popup), on the rows where canWriteMoment */
+  canWriteMoment?: (index: number) => boolean
+  onRowMoment?: (index: number) => void
   onSelectionChange: (indexes: number[], active: number) => void
 }
 
@@ -158,6 +169,9 @@ export function DailyGrid({
   onRowToTemplate,
   hasRowCard,
   onRowCard,
+  rowMoments,
+  canWriteMoment,
+  onRowMoment,
   onSelectionChange,
 }: DailyGridProps) {
   const tr = useT()
@@ -175,8 +189,8 @@ export function DailyGrid({
   const popRef = useRef<HTMLDivElement>(null)
   const cellRefs = useRef(new Map<string, HTMLDivElement>())
   const size = live ?? layout
-  // + … column · Time · Project · Type · Task · Content · ↵ column (2026-12-01; … 2026-12-08)
-  const gridColumns = `${ADD_COL}px ${CARD_COL}px ${size.timeWidth}px ${size.categoryWidth}px ${size.midWidth}px minmax(140px, 1fr) minmax(160px, 1.4fr) ${GUTTER}px`
+  // + … column · Time · Project · Type · Task · Content · Moment · ↵ column · M column (2026-12-01; … 2026-12-08; Moment · M 2026-12-13)
+  const gridColumns = `${ADD_COL}px ${CARD_COL}px ${size.timeWidth}px ${size.categoryWidth}px ${size.midWidth}px minmax(140px, 1fr) minmax(160px, 1.4fr) ${MOMENT_COL}px ${GUTTER}px ${M_COL}px`
   /** ↵: for each empty row, the saved row above it to continue */
   const sources = readOnly ? new Map<number, TimeSlot>() : continueSources(rows, ctx)
 
@@ -641,7 +655,7 @@ export function DailyGrid({
           {/* the + column and the … column, with the same line as between the other columns */}
           <div aria-hidden className="border-r border-dashed border-black/10" />
           <div aria-hidden className="border-r border-dashed border-black/10" />
-          {(['Time', 'Project', 'Type', 'Task', 'Content'] as const).map((h, k) => (
+          {(['Time', 'Project', 'Type', 'Task', 'Content', 'Moment'] as const).map((h, k) => (
             <div key={h} className={cx('relative px-2.5 py-2', k > 0 && 'border-l border-dashed border-black/10')}>
               {tr(h)}
               {k < RESIZABLE.length && (
@@ -655,7 +669,8 @@ export function DailyGrid({
               )}
             </div>
           ))}
-          {/* the ↵ column */}
+          {/* the ↵ column and the M column */}
+          <div aria-hidden className="border-l border-dashed border-black/10" />
           <div aria-hidden className="border-l border-dashed border-black/10" />
         </div>
 
@@ -773,6 +788,23 @@ export function DailyGrid({
                   </div>
                 )
               })}
+              <div className={cx('flex items-center gap-1 border-l border-dashed border-black/10 px-1.5 py-1', size.wrap ? 'flex-wrap' : 'overflow-hidden')} style={rowStyle} data-row-moments>
+                {rowMoments?.(i).map((m) => (
+                  // like the Type chip; the title on hover; opens the moment in the project's wiki
+                  <Link
+                    key={m.id}
+                    to={m.href}
+                    data-testid="row-moment"
+                    title={`${m.label} · ${m.title}`}
+                    aria-label={`${m.label} ${m.title}`}
+                    className="relative z-[1] shrink-0 rounded-chip px-1.5 py-0.5 text-[12.5px] font-medium text-ink hover:underline"
+                    style={{ backgroundColor: chipBg(MOMENT_COLOR) }}
+                    onMouseDown={(e) => e.stopPropagation()}
+                  >
+                    {m.label}
+                  </Link>
+                ))}
+              </div>
               <div className="flex items-center justify-center border-l border-dashed border-black/10" style={rowStyle} data-row-continue>
                 {sources.has(i) && (
                   <button
@@ -812,6 +844,22 @@ export function DailyGrid({
                   </button>
                 )}
               </div>
+              <div className="flex items-center justify-center border-l border-dashed border-black/10" style={rowStyle} data-row-moment-add>
+                {onRowMoment && !readOnly && canWriteMoment?.(i) && (
+                  <button
+                    aria-label={`Write a moment for ${slotToTime(i)}`}
+                    title="이 행의 카드에 모멘트 쓰기 (업무내용이 같은 행에 M1 · M2로 보입니다)"
+                    className="relative z-[2] flex h-5 w-5 items-center justify-center rounded-chip text-[12px] font-bold text-muted opacity-40 hover:bg-white hover:text-primary group-hover/row:opacity-100"
+                    onMouseDown={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                    }}
+                    onClick={() => onRowMoment(i)}
+                  >
+                    M
+                  </button>
+                )}
+              </div>
               {isNow && (
                 // starts after the Time column (whose label turns red) and runs under the cell text
                 <div
@@ -821,7 +869,7 @@ export function DailyGrid({
                   style={{ top: `${now!.frac * 100}%`, left: LEAD + size.timeWidth }}
                 >
                   <span className="absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-now" />
-                  <span className="absolute -top-[9px] rounded-chip bg-now px-1.5 font-mono text-[10px] font-bold leading-4 text-white" style={{ right: GUTTER + 4 }}>
+                  <span className="absolute -top-[9px] rounded-chip bg-now px-1.5 font-mono text-[10px] font-bold leading-4 text-white" style={{ right: MOMENT_COL + GUTTER + M_COL + 4 }}>
                     {now!.time}
                   </span>
                 </div>

@@ -39,7 +39,8 @@ import { postProblem, type BoardComment, type BoardPost, type BoardPostEdit, typ
 import { cleanPlan, planProblem, type PlanEvent, type PlanEventInput } from '../domain/planner'
 import { currentPushEndpoint } from '../lib/push'
 import { CHIP_CHARS } from '../domain/chips'
-import { momentProblem, type GalaxyAiRun, type GalaxySuggestion, type MomentInput, type SuggestionStatus, type TaskMoment } from '../domain/galaxy'
+import { momentContent, momentProblem, type GalaxyAiRun, type GalaxySuggestion, type MomentInput, type SuggestionStatus, type TaskMoment } from '../domain/galaxy'
+import { WIKI_LIMITS, wikiPageProblem, type WikiComment, type WikiPage } from '../domain/wiki'
 
 type Result<T> = { data: T | null; error: { message: string } | null }
 
@@ -67,7 +68,9 @@ const NEEDS_0031 = 'Parental leave · Gemba walk는 DB 변경 0031을 실행한 
 const NEEDS_0042 = 'Galaxy 모멘트 · 제안선은 DB 변경 0042를 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0043 = '모멘트 사진은 DB 변경 0043(사진 저장소)을 실행한 뒤에 쓸 수 있습니다.'
 const NEEDS_0044 = 'Galaxy AI는 DB 변경 0044 · 0045를 실행한 뒤에 쓸 수 있습니다.'
-const MOMENT_COLUMNS = 'id, card_id, author_id, title, body, images, tags, ai_tags, ai_tagged_at, created_at, edited_at'
+const NEEDS_0046 = '위키 · 모멘트 번호(M1)는 DB 변경 0046을 실행한 뒤에 쓸 수 있습니다.'
+/** a moment as read: M numbers and the Content arrive with 0046 (until then: 0 and none) */
+const asMoment = ({ kanban_cards: _card, ...m }: TaskMoment & { kanban_cards?: unknown }): TaskMoment => ({ ...m, seq: m.seq ?? 0, content: m.content ?? null })
 
 function must<T>(res: Result<T>): T {
   if (res.error) throw new Error(res.error.message)
@@ -872,24 +875,37 @@ export class SupabaseStore implements DataStore {
     for (let from = 0; ; from += 1000) {
       const res = await this.sb
         .from('task_moments')
-        .select(`${MOMENT_COLUMNS}, kanban_cards!inner(group_project_id)`)
+        .select('*, kanban_cards!inner(group_project_id)')
         .eq('kanban_cards.group_project_id', projectId)
         .order('created_at')
         .order('id')
         .range(from, from + 999)
       if (missingTable(res, 'task_moments')) return []
       const rows = must<(TaskMoment & { kanban_cards?: unknown })[]>(res)
-      out.push(...rows.map(({ kanban_cards: _card, ...m }) => m))
+      out.push(...rows.map(asMoment))
       if (rows.length < 1000) return out
     }
+  }
+  async listMomentsOfCards(cardIds: string[]) {
+    const ids = [...new Set(cardIds)]
+    const out: TaskMoment[] = []
+    // 100 cards per request (a short address)
+    for (let at = 0; at < ids.length; at += 100) {
+      const res = await this.sb.from('task_moments').select('*').in('card_id', ids.slice(at, at + 100)).order('created_at').order('id')
+      if (missingTable(res, 'task_moments')) return []
+      out.push(...must<TaskMoment[]>(res).map(asMoment))
+    }
+    return out.sort((a, b) => a.created_at.localeCompare(b.created_at))
   }
   async saveMoment(cardId: string, m: MomentInput, id?: string) {
     const problem = momentProblem(m)
     if (problem) throw new Error(problem)
     const fields = { title: m.title.trim(), body: m.body, images: m.images, tags: m.tags }
     if (!id) {
-      const res = await this.sb.from('task_moments').insert({ card_id: cardId, ...fields }).select('id').single()
+      const content = momentContent(m.content)
+      const res = await this.sb.from('task_moments').insert({ card_id: cardId, ...fields, ...(content ? { content } : {}) }).select('id').single()
       if (missingTable(res, 'task_moments')) throw new Error(NEEDS_0042)
+      if (res.error && /'content' column|column .*content/i.test(res.error.message)) throw new Error(NEEDS_0046)
       if (res.error && /row-level security/i.test(res.error.message)) throw new Error('볼 수 있는 카드에만 모멘트를 쓸 수 있습니다.')
       return must<{ id: string }>(res).id
     }
@@ -943,6 +959,52 @@ export class SupabaseStore implements DataStore {
     const res = await this.sb.from('galaxy_ai_runs').select('*').gte('created_at', since).order('created_at', { ascending: false })
     if (missingTable(res, 'galaxy_ai_runs')) throw new Error(NEEDS_0044)
     return must<GalaxyAiRun[]>(res).map((r) => ({ ...r, cost_usd: Number(r.cost_usd) }))
+  }
+
+  // 위키 (0046): the database decides who changes a page (the writer and admins) and keeps its project and writer
+  async listWikiPages(projectId: string) {
+    const res = await this.sb.from('wiki_pages').select('*').eq('group_project_id', projectId).order('created_at').order('id')
+    if (missingTable(res, 'wiki_pages')) return []
+    return must<WikiPage[]>(res)
+  }
+  async getWikiPage(id: string) {
+    const res = await this.sb.from('wiki_pages').select('*').eq('id', id).maybeSingle()
+    if (missingTable(res, 'wiki_pages')) return null
+    return must<WikiPage | null>(res)
+  }
+  async saveWikiPage(page: { id?: string; group_project_id: string; parent_id?: string | null; title: string; body: unknown; body_text: string }) {
+    const problem = wikiPageProblem(page)
+    if (problem) throw new Error(problem)
+    const fields = { title: page.title.trim(), body: page.body, body_text: page.body_text }
+    if (!page.id) {
+      const res = await this.sb.from('wiki_pages').insert({ group_project_id: page.group_project_id, parent_id: page.parent_id ?? null, ...fields }).select('id').single()
+      if (missingTable(res, 'wiki_pages')) throw new Error(NEEDS_0046)
+      if (res.error && /sub-page/.test(res.error.message)) throw new Error('하위 글은 같은 프로젝트의 맨 위 글 아래에만 쓸 수 있습니다.')
+      return must<{ id: string }>(res).id
+    }
+    if (!must<{ id: string }[]>(await this.sb.from('wiki_pages').update(fields).eq('id', page.id).select('id')).length)
+      throw new Error('위키 글은 쓴 사람과 관리자만 고칠 수 있습니다.')
+    return page.id
+  }
+  async deleteWikiPage(id: string) {
+    if (!must<{ id: string }[]>(await this.sb.from('wiki_pages').delete().eq('id', id).select('id')).length)
+      throw new Error('위키 글은 쓴 사람과 관리자만 지울 수 있습니다.')
+  }
+  async listWikiComments(pageId: string) {
+    const res = await this.sb.from('wiki_comments').select('*').eq('page_id', pageId).order('created_at').order('id')
+    if (missingTable(res, 'wiki_comments')) return []
+    return must<WikiComment[]>(res)
+  }
+  async addWikiComment(pageId: string, body: string) {
+    const text = body.trim()
+    if (!text) throw new Error('댓글을 입력하세요.')
+    const res = await this.sb.from('wiki_comments').insert({ page_id: pageId, body: text.slice(0, WIKI_LIMITS.comment) })
+    if (missingTable(res, 'wiki_comments')) throw new Error(NEEDS_0046)
+    must(res)
+  }
+  async deleteWikiComment(id: string) {
+    if (!must<{ id: string }[]>(await this.sb.from('wiki_comments').delete().eq('id', id).select('id')).length)
+      throw new Error('내 댓글(관리자는 모든 댓글)만 지울 수 있습니다.')
   }
 
   async listInvitations() {

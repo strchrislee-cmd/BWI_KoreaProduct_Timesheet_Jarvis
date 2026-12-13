@@ -11,10 +11,12 @@ type Pic = { path?: string; blob?: Blob; ext?: 'webp' | 'jpg'; url: string; note
 /**
  * 모멘트 쓰기 (2026-12-13): a title, the text ([[ opens the Task IDs of this project), pictures by Ctrl+V (shrunk to
  * 720p WebP before they are kept) and the writer's tags. Pasted pictures are uploaded only when the moment is saved.
+ * From a Work log row (M, 0046) it keeps the row's Content: the rows with the same Content show it as M1 · M2.
  */
 export function MomentEditor({
   star,
   cardId,
+  content,
   moment,
   imageUrls,
   stars,
@@ -22,11 +24,13 @@ export function MomentEditor({
   onClose,
   onSaved,
 }: {
-  star: GalaxyStar
+  star: Pick<GalaxyStar, 'taskId' | 'name'>
   cardId: string
+  /** a new moment from a Work log row: the row's Content (업무내용) */
+  content?: string
   moment?: TaskMoment
   imageUrls: Record<string, string>
-  stars: GalaxyStar[]
+  stars: Pick<GalaxyStar, 'key' | 'taskId' | 'name'>[]
   knownTags: string[]
   onClose: () => void
   onSaved: () => void
@@ -58,7 +62,7 @@ export function MomentEditor({
   const q = query?.query.trim().toLowerCase() ?? ''
   const matches = query ? stars.filter((s) => s.taskId && `${s.taskId} ${s.name}`.toLowerCase().includes(q)).slice(0, 6) : []
 
-  function insertLink(s: GalaxyStar) {
+  function insertLink(s: Pick<GalaxyStar, 'taskId' | 'name'>) {
     if (!query) return
     const text = `[[${s.taskId} ${s.name}]]`
     nextCaret.current = query.start + text.length
@@ -96,7 +100,7 @@ export function MomentEditor({
     try {
       const images: string[] = []
       for (const p of pics) images.push(p.path ?? (await store.uploadMomentImage(p.blob!, p.ext!)))
-      await store.saveMoment(cardId, { title, body, images, tags }, moment?.id)
+      await store.saveMoment(cardId, { title, body, images, tags, content }, moment?.id)
       onSaved()
     } catch (e) {
       setError((e as Error).message)
@@ -107,8 +111,13 @@ export function MomentEditor({
   return (
     <Modal title={moment ? '모멘트 고치기' : '모멘트 쓰기'} onClose={onClose} wide>
       <p className="mb-3 text-sm text-muted">
-        <span className="font-mono font-semibold text-ink">{star.taskId}</span> {star.name} · 결정 · 측정 · 문제처럼 그 순간을 남깁니다. 원문 그대로 프로젝트 위키에도 들어갑니다(다음 단계).
+        <span className="font-mono font-semibold text-ink">{star.taskId}</span> {star.name} · 결정 · 측정 · 문제처럼 그 순간을 남깁니다. 원문 그대로 프로젝트 위키의 모멘트에 들어갑니다.
       </p>
+      {(content ?? moment?.content) && (
+        <p className="mb-3 rounded-control bg-black/[0.04] px-3 py-1.5 text-sm" data-testid="moment-content">
+          <span className="text-muted">업무내용</span> {content ?? moment?.content}
+        </p>
+      )}
       <div className="space-y-3">
         <Field label="제목">
           <input

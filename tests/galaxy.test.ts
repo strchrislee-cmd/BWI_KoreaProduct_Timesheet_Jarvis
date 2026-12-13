@@ -7,12 +7,15 @@ import {
   galaxyStars,
   hoursUntil,
   linkQueryAt,
+  momentLabel,
   momentLines,
   momentLinkIds,
   momentParts,
   momentProblem,
+  momentsByStar,
   parseTags,
   requestLines,
+  rowMoments,
   spiralPoint,
   starDays,
   starPlaces,
@@ -56,7 +59,7 @@ const card = (id: string, user: string, task: string, no: number, extra: Partial
   ...extra,
 })
 const key = (task: string, type: string | null = 'fw') => taskKey({ group_project_id: P, label: '', work_type_id: type, description: task })
-const moment = (id: string, cardId: string, body: string, at = '2026-11-12T02:00:00Z'): TaskMoment => ({
+const moment = (id: string, cardId: string, body: string, at = '2026-11-12T02:00:00Z', extra: Partial<TaskMoment> = {}): TaskMoment => ({
   id,
   card_id: cardId,
   author_id: 'u2',
@@ -68,6 +71,9 @@ const moment = (id: string, cardId: string, body: string, at = '2026-11-12T02:00
   ai_tagged_at: null,
   created_at: at,
   edited_at: null,
+  seq: 1,
+  content: null,
+  ...extra,
 })
 
 describe('Galaxy · 모멘트 글 (2026-12-13)', () => {
@@ -219,5 +225,36 @@ describe('Galaxy · 배치', () => {
     expect(a).toEqual(b)
     expect(Math.hypot(a.get(key('요구사항'))!.x, a.get(key('요구사항'))!.y)).toBeCloseTo(0.1)
     expect(galaxySpan([], '2026-12-11')).toEqual({ start: '2026-12-11', end: '2026-12-18' })
+  })
+})
+
+describe('Galaxy · 모멘트 번호와 Work log 줄 (0046)', () => {
+  const m1 = moment('m1', 'c1', '', '2026-11-01T01:00:00Z', { seq: 1, content: '측정 셋업', title: '첫 측정' })
+  const m2 = moment('m2', 'c2', '', '2026-11-02T01:00:00Z', { seq: 2, content: '측정 셋업' })
+  const m3 = moment('m3', 'c1', '', '2026-11-03T01:00:00Z', { seq: 3, content: '지그 설계' })
+  const m4 = moment('m4', 'c1', '', '2026-11-04T01:00:00Z', { seq: 4, content: null })
+  const m5 = moment('m5', 'c3', '', '2026-11-05T01:00:00Z', { seq: 5, content: '측정 셋업' })
+
+  it('a moment is called M and its number', () => {
+    expect(momentLabel(m3)).toBe('M3')
+  })
+  it('a row shows the moments on its card (merged cards too) written with the same Content, by number', () => {
+    expect(rowMoments([m3, m2, m1, m4, m5], ['c1', 'c2'], '  측정 셋업 ').map((m) => m.id)).toEqual(['m1', 'm2'])
+    expect(rowMoments([m3, m2, m1, m4, m5], ['c1'], '지그 설계').map((m) => m.id)).toEqual(['m3'])
+  })
+  it('a new Content, an empty Content or a row with no card shows none (the wiki has them all)', () => {
+    expect(rowMoments([m1, m2, m3, m4], ['c1'], '새 콘텐츠')).toEqual([])
+    expect(rowMoments([m1, m2, m3, m4], ['c1'], '  ')).toEqual([])
+    expect(rowMoments([m1, m2, m3, m4], [], '측정 셋업')).toEqual([])
+  })
+  it('the wiki lists moments under their star, stars by their first moment, moments by number', () => {
+    const cards = [card('c1', 'u1', '센서 보정', 1), card('c2', 'u2', '센서 보정', 2), card('c3', 'u1', '회로도 1차', 3)]
+    const stars = galaxyStars([], cards, projects)
+    const groups = momentsByStar([m5, m3, m1, m2, moment('mx', 'gone', '', '2026-11-06T01:00:00Z', { seq: 6 })], stars)
+    expect(groups.map((g) => [g.star?.taskId ?? null, g.moments.map((m) => m.id)])).toEqual([
+      ['NOVA-0001', ['m1', 'm2', 'm3']],
+      ['NOVA-0003', ['m5']],
+      [null, ['mx']],
+    ])
   })
 })

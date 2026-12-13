@@ -49,7 +49,7 @@ const report = createReport({
 
   // ── C1 column names ──────────────────────────────────────────────────────
   const head = (await headRow.innerText()).split('\n').map((t) => t.trim()).filter(Boolean)
-  const c1 = report.check({ name: '머리글: Project · Type · Task', expected: 'Time|Project|Type|Task|Content', actual: head.join('|'), how: "머리글 텍스트 === 'Time|Project|Type|Task|Content'", pass: head.join('|') === 'Time|Project|Type|Task|Content' })
+  const c1 = report.check({ name: '머리글: Project · Type · Task', expected: 'Time|Project|Type|Task|Content|Moment', actual: head.join('|'), how: "머리글 텍스트 === 'Time|Project|Type|Task|Content|Moment'", pass: head.join('|') === 'Time|Project|Type|Task|Content|Moment' })
 
   // ── C2 line after the + column ───────────────────────────────────────────
   const lines = await page.evaluate(() => {

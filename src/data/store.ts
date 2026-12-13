@@ -31,6 +31,7 @@ import type { CardMerge } from '../domain/cardMerges'
 import type { GalaxyAiRun, GalaxySuggestion, MomentInput, SuggestionStatus, TaskMoment } from '../domain/galaxy'
 import type { BoardComment, BoardPost, BoardPostEdit, BoardRead, BoardTag } from '../domain/board'
 import type { PlanEvent, PlanEventInput } from '../domain/planner'
+import type { WikiComment, WikiPage } from '../domain/wiki'
 import type { LeaveBalance, LeaveEdit } from '../domain/leave'
 
 /**
@@ -282,7 +283,9 @@ export interface DataStore {
   // Galaxy (0042): 모멘트 on Task cards, AI 제안선 between them
   /** the moments of a project's cards that I can see (deleted cards too), oldest first */
   listMoments(projectId: string): Promise<TaskMoment[]>
-  /** a new moment on a card I can see (no id), or my own one (any as admin); returns its id */
+  /** (0046) the moments on these cards (a Work log day's row cards), oldest first */
+  listMomentsOfCards(cardIds: string[]): Promise<TaskMoment[]>
+  /** a new moment on a card I can see (no id; `content` = the Work log row's, 0046), or my own one (any as admin); returns its id */
   saveMoment(cardId: string, m: MomentInput, id?: string): Promise<string>
   deleteMoment(id: string): Promise<void>
   /** the writer or an admin takes an AI tag off (nobody adds one) */
@@ -296,6 +299,19 @@ export interface DataStore {
   decideGalaxySuggestion(id: string, status: SuggestionStatus): Promise<void>
   /** admins: Galaxy AI's requests and nights since `since` (ISO time), newest first (written by the server, 0044) */
   listGalaxyAiRuns(since: string): Promise<GalaxyAiRun[]>
+
+  // 위키 (0046): a project's pages, sub-pages and comments; everyone signed in reads, the writer and admins change
+  listWikiPages(projectId: string): Promise<WikiPage[]>
+  /** one page (a 새로운 소식 link names only the page); null when it is gone */
+  getWikiPage(id: string): Promise<WikiPage | null>
+  /** new (no id; `parent_id` = a top page of the same project) or my own one (any as admin); returns its id */
+  saveWikiPage(page: { id?: string; group_project_id: string; parent_id?: string | null; title: string; body: unknown; body_text: string }): Promise<string>
+  /** the writer or an admin; its sub-pages become top pages, its comments go with it */
+  deleteWikiPage(id: string): Promise<void>
+  listWikiComments(pageId: string): Promise<WikiComment[]>
+  addWikiComment(pageId: string, body: string): Promise<void>
+  /** my own comment (any as admin) */
+  deleteWikiComment(id: string): Promise<void>
 
   /** Admins: every record they can read, table by table, for a JSON backup (no keys or invite tokens) */
   exportBackup(): Promise<Backup>
@@ -336,6 +352,8 @@ export const BACKUP_TABLES = [
   'plan_events',
   'task_moments',
   'galaxy_suggestions',
+  'wiki_pages',
+  'wiki_comments',
 ] as const
 
 export interface Backup {

@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { callModel } from '../_lib/claude.js'
-import { galaxyNightCore, type NightCard, type NightMoment, type NightProject, type WikiApi, type WikiRecord } from '../_lib/galaxyNightCore.js'
+import { galaxyNightCore, type NightCard, type NightComment, type NightMoment, type NightPage, type NightProject, type WikiApi, type WikiRecord } from '../_lib/galaxyNightCore.js'
 import { adminClient } from '../_lib/server.js'
 
 type Res<T> = { data: T[] | null; error: { message: string } | null }
@@ -33,7 +33,7 @@ function wikiApi(key: string): WikiApi {
       try {
         const s = await stores.create({
           name: `TeamEmbedded · ${p.name}`.slice(0, 255),
-          description: `TeamEmbedded 프로젝트 위키: ${p.name}. moments/<Task ID>/<YYYY-MM>.md 파일은 그 Task의 모멘트 원문을 달마다 모은 것입니다 (앱이 매일 밤 다시 씁니다).`.slice(0, 1024),
+          description: `TeamEmbedded 프로젝트 위키: ${p.name}. moments/<Task ID>/<YYYY-MM>.md 파일은 그 Task의 모멘트(M1, M2 …) 원문을 달마다 모은 것이고, pages/<글 id>.md 파일은 위키 글과 댓글입니다 (앱이 매일 밤 다시 씁니다).`.slice(0, 1024),
           metadata: { app: 'TeamEmbedded', group_project_id: p.id },
         })
         return s.id
@@ -105,11 +105,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       load: async () => {
         type Row = NightMoment & { card: { group_project_id: string | null } | null }
         const rows = await pages<Row>((a, b) =>
-          sb.from('task_moments').select('id, card_id, author_id, title, body, images, tags, ai_tags, ai_tagged_at, created_at, edited_at, card:kanban_cards(group_project_id)').order('id').range(a, b) as unknown as PromiseLike<Res<Row>>,
+          sb.from('task_moments').select('id, card_id, author_id, title, body, images, tags, ai_tags, ai_tagged_at, created_at, edited_at, seq, content, card:kanban_cards(group_project_id)').order('id').range(a, b) as unknown as PromiseLike<Res<Row>>,
         )
         const wikis = await pages<WikiRecord>((a, b) => sb.from('galaxy_wikis').select('group_project_id, store_id, files').order('group_project_id').range(a, b))
-        const ids = [...new Set([...rows.map((r) => r.card?.group_project_id), ...wikis.map((w) => w.group_project_id)].filter((x): x is string => !!x))]
-        const authors = [...new Set(rows.map((r) => r.author_id))]
+        const wikiPages = await pages<NightPage>((a, b) => sb.from('wiki_pages').select('id, group_project_id, parent_id, author_id, title, body_text, created_at, updated_at').order('id').range(a, b))
+        const comments = await pages<NightComment>((a, b) => sb.from('wiki_comments').select('id, page_id, author_id, body, created_at').order('id').range(a, b))
+        const ids = [...new Set([...rows.map((r) => r.card?.group_project_id), ...wikis.map((w) => w.group_project_id), ...wikiPages.map((p) => p.group_project_id)].filter((x): x is string => !!x))]
+        const authors = [...new Set([...rows, ...wikiPages, ...comments].map((r) => r.author_id))]
         const [cards, projects, people] = ids.length
           ? await Promise.all([
               pages<NightCard>((a, b) => sb.from('kanban_cards').select('id, group_project_id, label, work_type_id, description, project_no, task_no').in('group_project_id', ids).order('id').range(a, b)),
@@ -117,7 +119,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               pages<{ id: string; name: string }>((a, b) => sb.from('profiles').select('id, name').in('id', authors).order('id').range(a, b)),
             ])
           : [[], [], []]
-        return { moments: rows.map(({ card: _c, ...m }) => m), cards, projects, people, wikis }
+        return { moments: rows.map(({ card: _c, ...m }) => m), cards, projects, people, wikis, pages: wikiPages, comments }
       },
       callModel: (key, r) => callModel(key, r, 40_000),
       saveTags: async (id, tags, at) => void must(await sb.from('task_moments').update({ ai_tags: tags, ai_tagged_at: at }).eq('id', id)),

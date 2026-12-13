@@ -1,15 +1,16 @@
-import { CalendarDays, CheckCircle2, ClipboardCheck, Link2, Megaphone, PlayCircle, Zap } from 'lucide-react'
+import { BookOpen, CalendarDays, CheckCircle2, ClipboardCheck, Link2, Megaphone, PlayCircle, Zap } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CHIP_W, COL_REST, ErrorNote, ItemCard, Loading, NAME_W, col, cx } from '../components/ui'
 import { useStore, useUser } from '../data/StoreContext'
 import { NEWS_DAYS, NEWS_KIND_LABEL, NEWS_TABS, isUnreadNews, newsCounts, newsOfTab, newsWhen, type NewsKind, type NewsTab, type TeamNews } from '../domain/news'
 import type { Profile } from '../domain/types'
 import { BOARD_CHANGED } from '../lib/boardUnread'
+import { wikiHref } from '../domain/wiki'
 import { useAsync } from '../lib/hooks'
 import { myProposals, proposalUnread } from '../domain/proposals'
 import { ProposalCards, proposalsChanged, useProposals } from './timesheets/TimeLogProposals'
 
-/** the tabs (2026-12-04): 팀공지 · 업무 from the team news, TimeLog수정제안 from the correction proposals to me and by me */
+/** the tabs (2026-12-04): 팀공지 · 업무 (· 위키, 0046) from the team news, TimeLog수정제안 from the correction proposals to me and by me */
 type Tab = NewsTab | 'timelog'
 const TABS: { tab: Tab; label: string }[] = [...NEWS_TABS, { tab: 'timelog', label: 'TimeLog수정제안' }]
 
@@ -27,6 +28,7 @@ const ICON: Record<NewsKind, ReactNode> = {
   request: <Zap size={14} />,
   answer: <Zap size={14} />,
   leave: <CalendarDays size={14} />,
+  wiki: <BookOpen size={14} />,
 }
 
 /**
@@ -97,6 +99,8 @@ export function NewsWidget({ profiles }: { profiles: Profile[] }) {
     if ((n.kind === 'link' || n.kind === 'shared') && url) return { href: url }
     if (n.kind === 'request' || n.kind === 'answer') return { to: '/team/requests' }
     if (n.kind === 'leave') return { to: '/team/calendar' }
+    // 위키 (0046): the page in its project's wiki (the wiki finds the project from the page)
+    if (n.kind === 'wiki' && n.ref_id) return { to: wikiHref({ page: n.ref_id }) }
     return {}
   }
   /** one news item as an item card (2026-12-03): the kind's icon · title · time and the red unread dot; who · what · detail */

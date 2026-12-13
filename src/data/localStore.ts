@@ -43,10 +43,11 @@ import { QUICK_NOTE_MAX, canDeleteQuickNote, canEditQuickLink, quickLinkProblem,
 import { mergedInto, type CardMerge } from '../domain/cardMerges'
 import { EDIT_NOTE_MAX, NOTICE_TAG, ONBOARDING_TAG, canCheckReads, canDeletePost, canEditPost, canPin, canDeleteComment, editChanges, keepsEditHistory, keepsOnboardingTag, postProblem, type BoardComment, type BoardPost, type BoardPostEdit, type BoardTag } from '../domain/board'
 import { canEditPlan, cleanPlan, planProblem, type PlanEvent, type PlanEventInput } from '../domain/planner'
-import type { NewsKind, TeamNews } from '../domain/news'
+import { newsTabOf, type NewsKind, type TeamNews } from '../domain/news'
 import { LEAVE_EDIT_PROBLEM, LEAVE_FOR_OTHERS_PROBLEM, LEAVE_LABEL, canDeleteLeave, canSetLeaveFor, leaveRange, type LeaveBalance, type LeaveEdit } from '../domain/leave'
 import { unappliedItems } from '../domain/proposals'
-import { momentProblem, type GalaxyAiRun, type GalaxySuggestion, type MomentInput, type SuggestionStatus, type TaskMoment } from '../domain/galaxy'
+import { momentContent, momentProblem, type GalaxyAiRun, type GalaxySuggestion, type MomentInput, type SuggestionStatus, type TaskMoment } from '../domain/galaxy'
+import { WIKI_LIMITS, canChangeWiki, wikiPageProblem, type WikiComment, type WikiPage } from '../domain/wiki'
 import { addDays, isWeekend } from '../domain/time'
 
 // Demo mode: same behaviour as the Supabase schema, persisted in localStorage.
@@ -110,6 +111,9 @@ interface DemoState {
   moments: TaskMoment[]
   momentImages: Record<string, string>
   galaxySuggestions: GalaxySuggestion[]
+  /** 위키 (0046): pages and their comments */
+  wikiPages: WikiPage[]
+  wikiComments: WikiComment[]
 }
 
 const uid = () => crypto.randomUUID()
@@ -196,6 +200,8 @@ function seed(): DemoState {
     moments: [],
     momentImages: {},
     galaxySuggestions: [],
+    wikiPages: [],
+    wikiComments: [],
   }
 }
 
@@ -215,6 +221,16 @@ function giveIds(s: DemoState) {
     c.project_no = (last.get(k) ?? 0) + 1
     last.set(k, c.project_no)
   }
+  // as the 0046 trigger: every moment a number within its card's project (M1, M2, …), kept after that
+  const projectOf = new Map(s.kanbanCards.map((c) => [c.id, c.group_project_id ?? '']))
+  const lastMoment = new Map<string, number>()
+  for (const m of s.moments) if (m.seq) lastMoment.set(projectOf.get(m.card_id) ?? '', Math.max(lastMoment.get(projectOf.get(m.card_id) ?? '') ?? 0, m.seq))
+  for (const m of [...s.moments].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+    if (m.seq) continue
+    const k = projectOf.get(m.card_id) ?? ''
+    m.seq = (lastMoment.get(k) ?? 0) + 1
+    lastMoment.set(k, m.seq)
+  }
 }
 
 function seedWorkTypes(): WorkType[] {
@@ -229,7 +245,7 @@ export class LocalStore implements DataStore {
     const legacy = localStorage.getItem(LEGACY_KEY)
     const raw = localStorage.getItem(KEY) ?? legacy
     if (raw) {
-      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'leaveBalances' | 'planEvents' | 'projectLinks' | 'workRequests' | 'teamsHint' | 'nextTaskNo' | 'nonworkItems' | 'shareRequests' | 'projectDeletions' | 'quickLinks' | 'quickLinkNotes' | 'moments' | 'momentImages' | 'galaxySuggestions'>
+      const saved = JSON.parse(raw) as Partial<DemoState> & Omit<DemoState, 'templates' | 'workDays' | 'backgrounds' | 'workTypes' | 'kanbanCards' | 'kanbanMoves' | 'accessRequests' | 'aiKeyHint' | 'aiUsage' | 'proposals' | 'leaveBalances' | 'planEvents' | 'projectLinks' | 'workRequests' | 'teamsHint' | 'nextTaskNo' | 'nonworkItems' | 'shareRequests' | 'projectDeletions' | 'quickLinks' | 'quickLinkNotes' | 'moments' | 'momentImages' | 'galaxySuggestions' | 'wikiPages' | 'wikiComments'>
       // demo data saved by older versions lacks these collections / fields
       const epoch = '2026-01-01T00:00:00.000Z'
       this.state = {
@@ -266,9 +282,12 @@ export class LocalStore implements DataStore {
         projectDeletions: saved.projectDeletions ?? [],
         quickLinks: saved.quickLinks ?? [],
         quickLinkNotes: saved.quickLinkNotes ?? [],
-        moments: saved.moments ?? [],
+        // M numbers (giveIds below) and the Content arrive with 0046
+        moments: (saved.moments ?? []).map((m) => ({ ...m, content: m.content ?? null })),
         momentImages: saved.momentImages ?? {},
         galaxySuggestions: saved.galaxySuggestions ?? [],
+        wikiPages: saved.wikiPages ?? [],
+        wikiComments: saved.wikiComments ?? [],
         profiles: saved.profiles.map((p) => ({
           ...p,
           email: ['demo@jarvis.local', 'demo@timecrumbs.local'].includes(p.email) ? DEMO_EMAIL : p.email,
@@ -300,7 +319,7 @@ export class LocalStore implements DataStore {
   }
   /** what the 0029 triggers write: one news item */
   private addNews(s: DemoState, n: { kind: NewsKind; team: string | null; actor_id: string; title: string; detail?: string; ref_id?: string | null; card_id?: string | null }) {
-    const tab = n.kind === 'notice' || n.kind === 'link' || n.kind === 'shared' ? 'team' : 'work'
+    const tab = newsTabOf(n.kind)
     s.teamNews.push({ id: uid(), tab, detail: '', ref_id: null, card_id: null, created_at: new Date().toISOString(), ...n })
   }
   /** a card's Project · Type as one line (card_place() in 0029) */
@@ -533,7 +552,7 @@ export class LocalStore implements DataStore {
       const asked = addDays(today, -39)
       s.workRequests.push({ id: uid(), from_id: who(3), to_id: who(5), group_project_id: id, label: '', work_type_id: jig.work_type_id, task: '보정 지그', reason: '센서 보정을 반복해서 재려면 지그가 필요합니다.', priority: 'high', due_date: null, budget_hours: null, status: 'accepted', answer: '', answered_at: at(asked, '03:00'), card_id: jig.id, created_at: at(asked, '02:00') })
       const moment = (task: string, n: number, ago: number, title: string, body: string, tags: string[], ai: string[] = []) =>
-        s.moments.push({ id: uid(), card_id: (cardOf.get(`${task}|${n}`) ?? cardOf.get(task)!).id, author_id: who(n), title, body, images: [], tags, ai_tags: ai, ai_tagged_at: ai.length ? at(addDays(today, -ago + 1), '17:30') : null, created_at: at(addDays(today, -ago), '06:00'), edited_at: null })
+        s.moments.push({ id: uid(), card_id: (cardOf.get(`${task}|${n}`) ?? cardOf.get(task)!).id, author_id: who(n), title, body, images: [], tags, ai_tags: ai, ai_tagged_at: ai.length ? at(addDays(today, -ago + 1), '17:30') : null, created_at: at(addDays(today, -ago), '06:00'), edited_at: null, seq: 0, content: null })
       moment('센서 선정', 3, 74, '온도 센서 후보 2개로 좁힘', '정확도 ±0.5℃ 조건으로 후보를 2개로 줄였습니다. 보정 없이는 둘 다 부족합니다.', ['결정', '센서'], ['센서-온도특성'])
       moment('회로도 1차', 4, 60, 'RC 필터 값 변경', '센서 입력 노이즈 때문에 RC 필터를 10k · 100nF로 바꿨습니다. [[' + tid('센서 선정') + ' 센서 선정]]의 후보 B 기준입니다.', ['결정', '필터'], ['노이즈'])
       moment('센서 보정 펌웨어', 0, 33, '보정 계수 3점 → 5점', '저온 구간 오차가 커서 보정점을 5개로 늘렸습니다. [[' + tid('보정 지그') + ']]로 다시 재야 합니다.', ['보정', '결정'], ['센서-온도특성', '보정'])
@@ -546,6 +565,15 @@ export class LocalStore implements DataStore {
       }
       suggest('센서 선정', '온도 시험', '센서 선정 때 본 온도 특성이 온도 시험의 -20℃ 오차와 같은 원인으로 보입니다.', ['센서-온도특성'])
       suggest('전원부 설계', 'EMC 사전 시험', 'EMC 초과 주파수가 전원부 스위칭 주파수와 겹칩니다.', ['노이즈', '전원'])
+      // 위키 (0046): a page about the project and a sub-page under it
+      const page = (n: number, ago: number, title: string, text: string, parent: string | null = null) => {
+        const pageId = uid()
+        const when = at(addDays(today, -ago), '01:00')
+        s.wikiPages.push({ id: pageId, group_project_id: id, parent_id: parent, author_id: who(n), title, body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] }, body_text: text, created_at: when, updated_at: when })
+        return pageId
+      }
+      const plan = page(3, 70, '시험 계획', '온도 → EMC → 진동 순서로 시험합니다. 장비는 2주 전에 예약합니다.')
+      page(2, 21, '온도 챔버 사용법', '-40℃ ~ 85℃. 하루 전에 예약하고, 끝나면 문을 열어 말립니다.', plan)
     })
     return id
   }
@@ -1582,6 +1610,13 @@ export class LocalStore implements DataStore {
       .map((m) => ({ ...m, images: [...m.images], tags: [...m.tags], ai_tags: [...m.ai_tags] }))
       .sort((a, b) => a.created_at.localeCompare(b.created_at))
   }
+  async listMomentsOfCards(cardIds: string[]) {
+    const ids = new Set(cardIds)
+    return this.state.moments
+      .filter((m) => ids.has(m.card_id) && this.visibleCard(m.card_id))
+      .map((m) => ({ ...m, images: [...m.images], tags: [...m.tags], ai_tags: [...m.ai_tags] }))
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+  }
   async saveMoment(cardId: string, m: MomentInput, id?: string) {
     const problem = momentProblem(m)
     if (problem) throw new Error(problem)
@@ -1599,7 +1634,8 @@ export class LocalStore implements DataStore {
     }
     if (!this.visibleCard(cardId)) throw new Error('볼 수 있는 카드에만 모멘트를 쓸 수 있습니다.')
     const newId = uid()
-    this.mutate((s) => s.moments.push({ id: newId, card_id: cardId, author_id: DEMO_USER_ID, ...fields, ai_tags: [], ai_tagged_at: null, created_at: now, edited_at: null }))
+    // its number: giveIds, as the 0046 trigger
+    this.mutate((s) => s.moments.push({ id: newId, card_id: cardId, author_id: DEMO_USER_ID, ...fields, ai_tags: [], ai_tagged_at: null, created_at: now, edited_at: null, seq: 0, content: momentContent(m.content) }))
     return newId
   }
   async deleteMoment(id: string) {
@@ -1647,6 +1683,62 @@ export class LocalStore implements DataStore {
   async listGalaxyAiRuns(_since: string): Promise<GalaxyAiRun[]> {
     if (this.me().role !== 'admin') throw new Error('관리자만 봅니다.')
     return []
+  }
+
+  // 위키 (0046): everyone reads; the writer and admins change; one level of sub-pages; a new page is news (위키)
+  async listWikiPages(projectId: string) {
+    return this.state.wikiPages.filter((p) => p.group_project_id === projectId).map((p) => ({ ...p })).sort((a, b) => a.created_at.localeCompare(b.created_at))
+  }
+  async getWikiPage(id: string) {
+    const p = this.state.wikiPages.find((x) => x.id === id)
+    return p ? { ...p } : null
+  }
+  async saveWikiPage(page: { id?: string; group_project_id: string; parent_id?: string | null; title: string; body: unknown; body_text: string }) {
+    const problem = wikiPageProblem(page)
+    if (problem) throw new Error(problem)
+    const now = new Date().toISOString()
+    const fields = { title: page.title.trim(), body: page.body, body_text: page.body_text }
+    if (page.id) {
+      const old = this.state.wikiPages.find((x) => x.id === page.id)
+      if (!old || !canChangeWiki(old, this.me())) throw new Error('위키 글은 쓴 사람과 관리자만 고칠 수 있습니다.')
+      const changed = old.title !== fields.title || JSON.stringify(old.body) !== JSON.stringify(fields.body)
+      this.mutate((s) => Object.assign(s.wikiPages.find((x) => x.id === page.id)!, fields, changed ? { updated_at: now } : {}))
+      return page.id
+    }
+    const parent = page.parent_id ? this.state.wikiPages.find((x) => x.id === page.parent_id) : null
+    if (page.parent_id && (!parent || parent.parent_id || parent.group_project_id !== page.group_project_id))
+      throw new Error('하위 글은 같은 프로젝트의 맨 위 글 아래에만 쓸 수 있습니다.')
+    const id = uid()
+    const project = this.state.projects.find((p) => p.id === page.group_project_id)?.name ?? ''
+    this.mutate((s) => {
+      s.wikiPages.push({ id, group_project_id: page.group_project_id, parent_id: parent?.id ?? null, author_id: DEMO_USER_ID, ...fields, created_at: now, updated_at: now })
+      this.addNews(s, { kind: 'wiki', team: null, actor_id: DEMO_USER_ID, title: fields.title, detail: project, ref_id: id })
+    })
+    return id
+  }
+  async deleteWikiPage(id: string) {
+    const p = this.state.wikiPages.find((x) => x.id === id)
+    if (!p || !canChangeWiki(p, this.me())) throw new Error('위키 글은 쓴 사람과 관리자만 지울 수 있습니다.')
+    this.mutate((s) => {
+      s.wikiPages = s.wikiPages.filter((x) => x.id !== id)
+      for (const c of s.wikiPages) if (c.parent_id === id) c.parent_id = null
+      s.wikiComments = s.wikiComments.filter((c) => c.page_id !== id)
+      s.teamNews = s.teamNews.filter((n) => !(n.kind === 'wiki' && n.ref_id === id))
+    })
+  }
+  async listWikiComments(pageId: string) {
+    return this.state.wikiComments.filter((c) => c.page_id === pageId).map((c) => ({ ...c })).sort((a, b) => a.created_at.localeCompare(b.created_at))
+  }
+  async addWikiComment(pageId: string, body: string) {
+    const text = body.trim()
+    if (!text) throw new Error('댓글을 입력하세요.')
+    if (!this.state.wikiPages.some((p) => p.id === pageId)) throw new Error('위키 글을 찾을 수 없습니다.')
+    this.mutate((s) => s.wikiComments.push({ id: uid(), page_id: pageId, author_id: DEMO_USER_ID, body: text.slice(0, WIKI_LIMITS.comment), created_at: new Date().toISOString() }))
+  }
+  async deleteWikiComment(id: string) {
+    const c = this.state.wikiComments.find((x) => x.id === id)
+    if (!c || !canChangeWiki(c, this.me())) throw new Error('내 댓글(관리자는 모든 댓글)만 지울 수 있습니다.')
+    this.mutate((s) => (s.wikiComments = s.wikiComments.filter((x) => x.id !== id)))
   }
   async updateLeave(id: string, edit: LeaveEdit) {
     // as 0038: the person, whoever put it in, an admin; whose it is and who put it in stay; the news follows

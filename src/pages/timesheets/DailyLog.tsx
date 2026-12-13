@@ -18,6 +18,9 @@ import { applyTemplate, cellText, effectiveSlot, type CellChange, type GridConte
 import { cardKey, collapseCards, pastTaskNames, type KanbanCard, type KanbanGroup } from '../../domain/kanban'
 import { mergeRows, mergeSlots } from '../../domain/cardMerges'
 import { RowCardMenu } from './RowCardMenu'
+import { RowMomentEditor } from './RowMomentEditor'
+import { momentLabel, rowMoments } from '../../domain/galaxy'
+import { wikiHref } from '../../domain/wiki'
 import { ImportWizard } from './ImportWizard'
 import { TemplatesTable } from './TemplatesTable'
 import { TodayDonut } from './TodayDonut'
@@ -136,6 +139,24 @@ export function DailyLog() {
   const closeRowCard = useCallback(() => setRowCard(null), [])
   useEffect(() => setRowCard(null), [date, engineer.id])
   const openCard = rowCard ? cardOfRow(rowCard.index) : undefined
+  // Moment (2026-12-13, 0046): the moments of the day's row cards; a row shows those written with its Content (M1 …)
+  const dayCardIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const i of slots.keys()) for (const id of cardOfRow(i)?.memberIds ?? []) ids.add(id)
+    return [...ids].sort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slots, cardGroups, merges])
+  const momentsQ = useAsync(() => (dayCardIds.length ? store.listMomentsOfCards(dayCardIds) : Promise.resolve([])), [store, dayCardIds.join(',')])
+  const momentsOfRow = (i: number) => {
+    const c = cardOfRow(i)
+    const s = slots.get(i)
+    if (!c?.group_project_id || !s) return []
+    return rowMoments(momentsQ.data ?? [], c.memberIds, s.details).map((m) => ({ id: m.id, label: momentLabel(m), title: m.title, href: wikiHref({ project: c.group_project_id, moment: m.id }) }))
+  }
+  // M after ↵: the moment popup for the row's card (my own sheet only)
+  const [momentRow, setMomentRow] = useState<number | null>(null)
+  useEffect(() => setMomentRow(null), [date, engineer.id])
+  const momentCard = momentRow !== null ? cardOfRow(momentRow) : undefined
   const projectLabel = (c: KanbanCard) => {
     const p = c.group_project_id ? byId.get(c.group_project_id) : undefined
     return p ? displayName(p) : c.label ? `⚠ ${c.label}` : ''
@@ -524,6 +545,9 @@ export function DailyLog() {
             onRowToTemplate={rowToTemplate}
             hasRowCard={(i) => !!cardOfRow(i)}
             onRowCard={engineer.id === user.id ? (i, anchor) => setRowCard((r) => (r?.index === i ? null : { index: i, anchor })) : undefined}
+            rowMoments={momentsOfRow}
+            canWriteMoment={(i) => !!cardOfRow(i)?.group_project_id}
+            onRowMoment={engineer.id === user.id ? setMomentRow : undefined}
             onSelectionChange={onSelectionChange}
           />
         </div>
@@ -549,6 +573,17 @@ export function DailyLog() {
             if (rowsToo) q.reload()
           }}
           onError={setError}
+        />
+      )}
+      {momentCard && momentRow !== null && (
+        <RowMomentEditor
+          card={momentCard}
+          content={slots.get(momentRow)?.details ?? ''}
+          onClose={() => setMomentRow(null)}
+          onSaved={() => {
+            setMomentRow(null)
+            momentsQ.reload()
+          }}
         />
       )}
       {/* Gantt Planner (2026-12-06): this person's events of the day, as a faint strip at the right edge */}

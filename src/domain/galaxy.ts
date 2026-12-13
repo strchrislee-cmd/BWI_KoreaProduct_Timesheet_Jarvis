@@ -24,9 +24,14 @@ export interface TaskMoment {
   ai_tagged_at: string | null
   created_at: string
   edited_at: string | null
+  /** (0046) its number in the project, given by the database when it is written: M1, M2, … (kept when the card moves) */
+  seq: number
+  /** (0046) the Work log row's Content it was written from (null: written in Galaxy or the wiki); kept as written */
+  content: string | null
 }
 
-export type MomentInput = Pick<TaskMoment, 'title' | 'body' | 'images' | 'tags'>
+/** what a writer sends; `content` only counts for a new moment (the database keeps it after that) */
+export type MomentInput = Pick<TaskMoment, 'title' | 'body' | 'images' | 'tags'> & { content?: string | null }
 
 export const MOMENT_LIMITS = { title: 80, body: 2000, images: 4, tags: 8, tag: 20 } as const
 
@@ -52,6 +57,35 @@ export function momentProblem(m: MomentInput): string | null {
   if (m.tags.length > MOMENT_LIMITS.tags) return `태그는 ${MOMENT_LIMITS.tags}개까지입니다.`
   if (m.tags.some((t) => !t || t !== cleanTag(t))) return '태그에는 # · 띄어쓰기 · 쉼표를 쓸 수 없습니다.'
   return null
+}
+
+/** a moment's short name: M1, M2, … (one numbering per project, 0046) */
+export const momentLabel = (m: Pick<TaskMoment, 'seq'>) => `M${m.seq}`
+
+/** the Content as kept with a moment ('' or spaces = none) */
+export const momentContent = (text: string | null | undefined) => (text ?? '').trim().slice(0, MOMENT_LIMITS.body) || null
+
+/**
+ * the moments a Work log row shows (0046): on the row's card (its merged cards too) and written from a row with the
+ * same Content, by number. A new Content shows none of them: the project's wiki holds them all.
+ */
+export function rowMoments(moments: TaskMoment[], cardIds: Iterable<string>, content: string): TaskMoment[] {
+  const cards = new Set(cardIds)
+  const want = momentContent(content)
+  if (!want || !cards.size) return []
+  return moments.filter((m) => cards.has(m.card_id) && m.content === want).sort((a, b) => a.seq - b.seq)
+}
+
+/** the wiki's 모멘트 (0046): a project's moments under their star (Task ID), stars by their first moment, moments by number */
+export function momentsByStar(moments: TaskMoment[], stars: GalaxyStar[]): { star: GalaxyStar | null; moments: TaskMoment[] }[] {
+  const starOf = new Map<string, GalaxyStar>()
+  for (const s of stars) for (const c of s.cardIds) starOf.set(c, s)
+  const groups = new Map<GalaxyStar | null, TaskMoment[]>()
+  for (const m of [...moments].sort((a, b) => a.seq - b.seq)) {
+    const star = starOf.get(m.card_id) ?? null
+    groups.set(star, [...(groups.get(star) ?? []), m])
+  }
+  return [...groups].map(([star, list]) => ({ star, moments: list })).sort((a, b) => (a.star ? 0 : 1) - (b.star ? 0 : 1) || a.moments[0].seq - b.moments[0].seq)
 }
 
 const LINK = /\[\[([A-Z0-9]{2,6}-\d{4})([^\]]*)\]\]/g

@@ -44,6 +44,7 @@ const KO = {
   Type: '유형',
   Task: '업무',
   Content: '업무내용',
+  Moment: '모멘트',
   'Quick add': '빠른 등록',
   'Non-work': '비업무',
   Today: '오늘',

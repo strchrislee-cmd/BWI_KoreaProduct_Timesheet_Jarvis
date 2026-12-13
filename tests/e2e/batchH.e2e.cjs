@@ -59,7 +59,7 @@ async function master(file, names) {
   // Daily Log is in another menu group than Projects since 2026-11-28 (Dock → 내 업무)
   await page.goto(BASE + '/work' + new URL(page.url()).search)
   const heads = (await page.locator('[role="grid"] > div').first().innerText()).replace(/\s+/g, ' ').trim()
-  expect(heads === 'Time Project Type Task Content', `English headers: ${heads}`)
+  expect(heads === 'Time Project Type Task Content Moment', `English headers: ${heads}`)
   await cell(17, 'category').click()
   await page.keyboard.press('Enter')
   const first = await page.getByRole('listbox').getByRole('option').first().innerText()
