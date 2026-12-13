@@ -86,11 +86,13 @@ const GROUPS: Record<MenuGroup, { title: TextKey; tabs: { to: string; label: Tex
     title: 'Projects',
     tabs: [
       // the hub and each project's page (/projects/<id>)
-      { to: '/projects', label: 'Project hub', active: (p) => p.startsWith('/projects') && !['/projects/mapping', '/projects/mine', '/projects/gantt'].some((x) => p.startsWith(x)) },
+      { to: '/projects', label: 'Project hub', active: (p) => p.startsWith('/projects') && !['/projects/mapping', '/projects/mine', '/projects/gantt', '/projects/galaxy'].some((x) => p.startsWith(x)) },
       // your own cards by project (2026-12-01)
       { to: '/projects/mine', label: 'My projects' },
       // your Daily Log as bars by project (2026-12-06): History, and Planner later
       { to: '/projects/gantt', label: 'Gantt' },
+      // one project as a galaxy: a star per task, lines from the records and AI suggestions (2026-12-13)
+      { to: '/projects/galaxy', label: 'Galaxy' },
       { to: '/projects/mapping', label: 'Mapping' },
     ],
   },

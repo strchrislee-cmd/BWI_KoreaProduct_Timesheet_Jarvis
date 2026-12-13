@@ -94,10 +94,10 @@ const report = createReport({
   await gantt.waitFor()
   report.check({
     name: 'Projects 탭에 Gantt(이름 바꿈), 그 안에 Planner · History — History가 먼저',
-    expected: '탭 Project hub | My projects | Gantt | Mapping, 안쪽 Planner · History*(선택), Planner는 일정이 없을 때 안내',
+    expected: '탭 Project hub | My projects | Gantt | Galaxy | Mapping, 안쪽 Planner · History*(선택), Planner는 일정이 없을 때 안내',
     actual: `탭 ${tabs.join(' | ')}, 안쪽 ${sub.join(' · ')}, Planner: ${planner.slice(0, 12)}`,
     how: 'main nav 링크, tablist Gantt, plan-controls · plan-empty',
-    pass: tabs.join('|') === 'Project hub|My projects|Gantt|Mapping' && sub.join('|') === 'Planner|History*' && planner.length > 0,
+    pass: tabs.join('|') === 'Project hub|My projects|Gantt|Galaxy|Mapping' && sub.join('|') === 'Planner|History*' && planner.length > 0,
   })
 
   // ── 2. History: two weeks by the day ──

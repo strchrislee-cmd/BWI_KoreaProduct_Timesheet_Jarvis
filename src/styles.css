@@ -454,6 +454,83 @@ body[data-layout-editing] .te-dock-root {
   }
 }
 
+/* Projects › Galaxy (2026-12-13): a dark stage; stars glow and twinkle by themselves, AI lines flow */
+.galaxy-stage {
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(61, 90, 180, 0.35) 0%, rgba(10, 17, 40, 0) 60%),
+    radial-gradient(ellipse at 20% 85%, rgba(140, 90, 220, 0.18) 0%, rgba(10, 17, 40, 0) 50%),
+    #0a1128;
+}
+@keyframes galaxy-tw {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.86);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+@keyframes galaxy-dust {
+  0%,
+  100% {
+    opacity: 0.1;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+@keyframes galaxy-core {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes galaxy-dash {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+@keyframes galaxy-sel {
+  0%,
+  100% {
+    stroke-opacity: 0.5;
+  }
+  50% {
+    stroke-opacity: 1;
+  }
+}
+.galaxy-tw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: galaxy-tw 3.4s ease-in-out infinite;
+}
+.galaxy-dust {
+  animation: galaxy-dust 4s ease-in-out infinite;
+}
+.galaxy-core {
+  animation: galaxy-core 5s ease-in-out infinite;
+}
+.galaxy-aiflow {
+  animation: galaxy-dash 1.6s linear infinite;
+}
+.galaxy-sel {
+  animation: galaxy-sel 2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-tw,
+  .galaxy-dust,
+  .galaxy-core,
+  .galaxy-aiflow,
+  .galaxy-sel {
+    animation: none;
+  }
+}
+
 /* 게시판 posts (2026-12-01): the editor and the read view share these */
 .te-prose {
   font-size: 15px;
