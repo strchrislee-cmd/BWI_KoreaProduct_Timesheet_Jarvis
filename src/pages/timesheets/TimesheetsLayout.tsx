@@ -208,9 +208,10 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
       {/* title, date and tabs on one line (all controls 36px high) to leave room for the 30-min log */}
       <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-2">
         <h1 className={TITLE_CLASS}>{tr(title)}</h1>
-        <div className="glass glass-sage flex h-9 items-center gap-1 rounded-control px-1 text-sm font-semibold max-md:w-full max-md:justify-between max-sm:gap-0.5">
+        <div className="glass glass-sage flex h-9 items-center gap-1 rounded-control px-1 text-sm font-semibold max-md:w-full max-md:justify-between max-sm:gap-0">
           {/* phones (2026-12-08): smaller arrows and gaps so the date is whole and the bar still fits at 360px;
-              the date text is 16px there (no iOS zoom, styles.css), so its box gets a fixed width (2026-12-14) */}
+              the date text is 16px there (no iOS zoom, styles.css), so its box gets a fixed width and the bar
+              drops its gaps and divider to make room (2026-12-14) */}
           <button aria-label="Previous day" title="하루 전" className={cx(DATE_BTN, 'w-7 max-sm:w-6')} onClick={() => value?.setDate(addDays(date, -1))}>
             <ChevronLeft size={16} />
           </button>
@@ -232,7 +233,7 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
           <button aria-label="Open calendar" title="달력에서 날짜 고르기" className={cx(DATE_BTN, 'w-7 max-sm:hidden')} onClick={openCalendar}>
             <CalendarDays size={15} />
           </button>
-          <span aria-hidden className="mx-0.5 h-5 w-px bg-black/10" />
+          <span aria-hidden className="mx-0.5 h-5 w-px bg-black/10 max-sm:hidden" />
           <button aria-label="Previous week" title="한 주 전" className={cx(DATE_BTN, 'w-7 max-sm:w-6')} onClick={() => value?.setDate(addDays(date, -7))}>
             <ChevronLeft size={16} />
           </button>
@@ -243,7 +244,7 @@ export function TimesheetsLayout({ group }: { group: MenuGroup }) {
             <ChevronRight size={16} />
           </button>
           <button
-            className={cx(DATE_BTN, 'px-2 text-xs font-bold', date === todayLocal() ? 'cursor-default text-muted opacity-60 shadow-none hover:bg-white/80 hover:text-muted active:translate-y-0' : 'text-primary')}
+            className={cx(DATE_BTN, 'px-2 text-xs font-bold max-sm:px-1.5', date === todayLocal() ? 'cursor-default text-muted opacity-60 shadow-none hover:bg-white/80 hover:text-muted active:translate-y-0' : 'text-primary')}
             aria-label="Go to today"
             disabled={date === todayLocal()}
             onClick={() => value?.setDate(todayLocal())}
