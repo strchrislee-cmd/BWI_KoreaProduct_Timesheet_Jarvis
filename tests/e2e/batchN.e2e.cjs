@@ -146,7 +146,7 @@ const report = createReport({
   await rows.first().waitFor()
   const headKo = (await headRow.innerText()).split('\n').map((t) => t.trim()).filter(Boolean)
   const thKo = (await panel.locator('thead th').allInnerTexts()).map((t) => t.trim()).filter(Boolean)
-  const c10 = report.check({ name: '한국어 이름: 프로젝트 · 유형 · 업무', expected: '머리글 시간|프로젝트|유형|업무|업무내용, 반복 업무 No|업무', actual: `머리글 ${headKo.join('|')}, 반복 업무 ${thKo.join('|')}`, how: '두 머리글 텍스트가 기대와 같음', pass: headKo.join('|') === '시간|프로젝트|유형|업무|업무내용' && thKo.join('|') === 'No|업무' })
+  const c10 = report.check({ name: '한국어 이름: 프로젝트 · 유형 · 업무', expected: '머리글 시간|프로젝트|유형|업무|업무내용|모멘트, 반복 업무 No|업무', actual: `머리글 ${headKo.join('|')}, 반복 업무 ${thKo.join('|')}`, how: '두 머리글 텍스트가 기대와 같음', pass: headKo.join('|') === '시간|프로젝트|유형|업무|업무내용|모멘트' && thKo.join('|') === 'No|업무' })
   await page.mouse.move(700, 120)
   await report.shot(page, { caption: '한국어 화면', marks: [{ target: headRow, n: c10, label: '프로젝트 · 유형 · 업무' }, { target: panel.locator('thead'), n: c10 }] })
   await page.goto(BASE + '/settings')

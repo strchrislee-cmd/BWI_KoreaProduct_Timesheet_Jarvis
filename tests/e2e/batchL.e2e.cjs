@@ -239,7 +239,7 @@ const report = createReport({
   await page.getByRole('radiogroup', { name: 'Language' }).getByLabel('한국어').check()
   await page.goto(BASE + '/timesheets?date=2026-11-16')
   const headKo = (await headRow.innerText()).split('\n').map((t) => t.trim()).filter(Boolean)
-  const c22 = report.check({ name: '한국어 화면 머리글', expected: '시간|프로젝트|유형|업무|업무내용', actual: headKo.join('|'), how: "머리글 === '시간|프로젝트|유형|업무|업무내용'", pass: headKo.join('|') === '시간|프로젝트|유형|업무|업무내용' })
+  const c22 = report.check({ name: '한국어 화면 머리글', expected: '시간|프로젝트|유형|업무|업무내용|모멘트', actual: headKo.join('|'), how: "머리글 === '시간|프로젝트|유형|업무|업무내용|모멘트'", pass: headKo.join('|') === '시간|프로젝트|유형|업무|업무내용|모멘트' })
   await report.shot(page, { caption: '한국어 화면', marks: [{ target: headRow.getByText('유형', { exact: true }), n: c22, label: '유형' }] })
   report.check({ name: '페이지 오류 없음', expected: '0건', actual: `${errors.length}건`, how: 'pageerror 수 === 0', pass: errors.length === 0 })
   void c2

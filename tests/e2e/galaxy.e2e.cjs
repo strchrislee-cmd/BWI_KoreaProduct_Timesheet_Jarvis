@@ -204,10 +204,10 @@ async function pastePhoto(page) {
   const chips5 = await chips()
   report.check({
     name: '저장하면 맨 위에 내 모멘트(사진 · 태그 · 링크), 모멘트 링크 선이 하나 늘어남',
-    expected: "모멘트 2개, 맨 위 '재측정 결과 · Demo User · 날짜', 사진 1장, #측정 #재측정 #센서-온도특성, 저장된 사진 1장 · 온도 시험 카드에, 칩 '모멘트 링크 5'",
+    expected: "모멘트 2개, 맨 위 'M7 재측정 결과 · Demo User · 날짜'(M7 = 예시 모멘트 6개 다음 번호, 0046), 사진 1장, #측정 #재측정 #센서-온도특성, 저장된 사진 1장 · 온도 시험 카드에, 칩 '모멘트 링크 5'",
     actual: `모멘트 ${await page.getByTestId('moment').count()}개, '${mineText.slice(0, 70)}', 사진 ${img5}장, 저장: 사진 ${saved?.images.length}장 · 카드 ${novaCards.find((c) => c.id === saved?.card_id)?.description}, 칩 '${chips5[2]}'`,
     how: 'moment 목록, localStorage moments, 선 종류 칩',
-    pass: (await page.getByTestId('moment').count()) === 2 && mineText.startsWith('재측정 결과') && mineText.includes('Demo User') && ['#측정', '#재측정', '#센서-온도특성'].every((t) => mineText.includes(t)) && img5 === 1 && saved?.images.length === 1 && novaCards.find((c) => c.id === saved?.card_id)?.description === '온도 시험' && chips5[2] === '모멘트 링크 5',
+    pass: (await page.getByTestId('moment').count()) === 2 && /^M7\s*재측정 결과/.test(mineText) && mineText.includes('Demo User') && ['#측정', '#재측정', '#센서-온도특성'].every((t) => mineText.includes(t)) && img5 === 1 && saved?.images.length === 1 && novaCards.find((c) => c.id === saved?.card_id)?.description === '온도 시험' && chips5[2] === '모멘트 링크 5',
   })
 
   // ── 6. AI tags: removed by an admin; edit and delete my moment ──
@@ -226,10 +226,10 @@ async function pastePhoto(page) {
   const edited = (await page.getByTestId('moment').first().innerText()).replace(/\s+/g, ' ')
   report.check({
     name: 'AI 태그는 관리자가 × 로 지움(남의 글), 내 모멘트 고치기 → "고침", 사진은 그대로',
-    expected: "남의 모멘트 AI 태그 × 1개 → 지우면 0개, 저장된 ai_tags [], 고치기 창에 사진 1장, 저장 후 '재측정 결과 (2차) … · 고침'",
+    expected: "남의 모멘트 AI 태그 × 1개 → 지우면 0개, 저장된 ai_tags [], 고치기 창에 사진 1장, 저장 후 'M7 재측정 결과 (2차) … · 고침'",
     actual: `AI × ${ai6}개 → ${await theirs.getByRole('button', { name: /^AI 태그/ }).count()}개, 저장 ai_tags [${theirsSaved?.ai_tags.join(', ')}], 사진 ${keptPic}장, '${edited.slice(0, 50)}'`,
     how: 'AI 태그 … 지우기 버튼, localStorage moments, 모멘트 고치기 창',
-    pass: ai6 === 1 && (await theirs.getByRole('button', { name: /^AI 태그/ }).count()) === 0 && theirsSaved?.ai_tags.length === 0 && keptPic === 1 && edited.startsWith('재측정 결과 (2차)') && edited.includes('· 고침'),
+    pass: ai6 === 1 && (await theirs.getByRole('button', { name: /^AI 태그/ }).count()) === 0 && theirsSaved?.ai_tags.length === 0 && keptPic === 1 && /^M7\s*재측정 결과 \(2차\)/.test(edited) && edited.includes('· 고침'),
   })
 
   // ── 7. AI suggestion: 맞아요 / 되돌리기 / 아니에요 ──

@@ -123,10 +123,10 @@ const report = createReport({
   const newsTabs = (await news.getByRole('tab').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
   const c2 = report.check({
     name: 'Home: 휴가 & 회사업무 캘린더 제목, 작은 배치 편집 버튼, 새로운 소식에 TimeLog수정제안 탭(안 읽은 3)',
-    expected: "휴가 위젯 제목 '휴가 & 회사업무 캘린더', 배치 편집 글자 12px · 높이 30px 이하, 탭 [팀공지 …, 업무 …, TimeLog수정제안 3] (받은 열린 제안 2 + 거절 답 1)",
+    expected: "휴가 위젯 제목 '휴가 & 회사업무 캘린더', 배치 편집 글자 12px · 높이 30px 이하, 탭 [팀공지 …, 업무 …, 위키 …, TimeLog수정제안 3] (받은 열린 제안 2 + 거절 답 1)",
     actual: `제목 '${leaveTitle}', 버튼 ${btn.font} · ${btn.h}px, 탭 [${newsTabs.join(', ')}]`,
     how: "data-widget=leave 첫 줄, 버튼 getComputedStyle · 높이, role=tab 글자",
-    pass: leaveTitle.startsWith('휴가 & 회사업무 캘린더') && btn.font === '12px' && btn.h <= 30 && newsTabs[2] === 'TimeLog수정제안 3',
+    pass: leaveTitle.startsWith('휴가 & 회사업무 캘린더') && btn.font === '12px' && btn.h <= 30 && newsTabs.at(-1) === 'TimeLog수정제안 3',
   })
   await press(news.getByRole('tab', { name: /^TimeLog수정제안/ }))
   const tl = news.getByTestId('news-timelog')

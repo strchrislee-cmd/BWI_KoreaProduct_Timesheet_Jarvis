@@ -175,7 +175,7 @@ async function master(file, names) {
   await page.getByRole('radiogroup', { name: 'Language' }).getByLabel('한국어').check()
   await page.goto(BASE + '/timesheets?date=2026-11-16')
   const ko = (await page.locator('[role="grid"] > div').first().innerText()).replace(/\s+/g, ' ').trim()
-  expect(ko === '시간 프로젝트 유형 업무 업무내용', `Korean headers: ${ko}`)
+  expect(ko === '시간 프로젝트 유형 업무 업무내용 모멘트', `Korean headers: ${ko}`)
 
   expect(errors.length === 0, `no page errors (${errors.join(' | ')})`)
   await browser.close()
