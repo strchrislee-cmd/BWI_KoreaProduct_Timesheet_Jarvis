@@ -6,8 +6,8 @@
 // contents over time are its history (cardHistory). Pure helpers, tested in tests/kanban.test.ts.
 // Repeat (0039, 2026-12-07): work that comes back every time (a weekly meeting). Logged, it is Doing like any
 // task; when another task becomes Doing it goes back to Repeat instead of Paused. It counts no days (n일째).
-import { isNonworkText } from './labels'
-import { addDays, todayLocal } from './time'
+import { isNonworkText } from './labels.js'
+import { addDays, todayLocal } from './time.js'
 import type { TimeSlot } from './types'
 
 export const KANBAN_STATUSES = ['backlog', 'todo', 'wait', 'doing', 'donecheck', 'done', 'repeat'] as const
