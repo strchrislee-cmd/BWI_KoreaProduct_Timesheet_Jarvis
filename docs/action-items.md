@@ -171,7 +171,7 @@
 - 남은 일: C 매주 위키 빌드 · AI 제안 가져오기(같은 한 달 한도 안에서).
 
 ## Galaxy 위키 · Work log Moment 칸 · M 버튼 — 2026-12-13 개발 ([작업 기록](./worklog/2026-12-13.md) 4)
-- DB 변경 `0046_galaxy_wiki.sql`(모멘트 `seq` · `content`, `wiki_pages` · `wiki_comments`, 새로운 소식 `wiki`) — **서울 적용 전**. 적용한 뒤에 배포해야 함(앱의 모멘트 목록 · 밤 작업이 새 열을 읽음; 적용 전에는 "0046 실행 필요" 안내).
+- DB 변경 `0046_galaxy_wiki.sql`(모멘트 `seq` · `content`, `wiki_pages` · `wiki_comments`, 새로운 소식 `wiki`) — **2026-12-13 서울 적용 · 운영 배포**(사용자 승인 뒤 Claude가 MCP로, 적용 기록 46개; 기존 모멘트 1개는 M1). 확인: 표 2개 행 보안 켜짐 · 정책 7개 · 비로그인 권한 없음 · 소식 탭 wiki.
 - 남은 판단: 폰 Daily Log에도 Moment 칸 · M 버튼을 넣을지. 위키 글 검색 · 첨부 파일.
 
 ## 그 다음 (후보, 로드맵)
