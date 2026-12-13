@@ -162,7 +162,7 @@
 - 남은 판단(디자인): 흰 글자 / 기준 파랑 대비 4.37:1 — 작은 글자까지 4.5:1로 맞추려면 `--te-primary`를 한 단계 진하게(한 줄). 휴대폰 Daily Log 지우기에도 확인 창을 넣을지.
 
 ## Galaxy 1단계(A): 모멘트 · 선 4종 · 은하 화면 — 2026-12-13 개발 ([작업 기록](./worklog/2026-12-13.md) 2)
-- DB 변경 `0042_galaxy_moments.sql` · `0043_moment_images.sql`(Storage 버킷 `moments`) — **서울 DB 적용 전**(사용자 확인 뒤 Claude가 MCP로). 배포는 사용자 요청 때.
+- DB 변경 `0042_galaxy_moments.sql` · `0043_moment_images.sql`(Storage 버킷 `moments`) — **서울 DB 적용 완료**(2026-12-13, 사용자 승인 뒤 Claude가 MCP로, 적용 기록 43개) · 구조 확인(표 2개 · RLS 정책 5개 · 수정 트리거 · 판단 함수 security definer · 비로그인 읽기 없음 · 버킷 `moments` 비공개 1MB WebP/JPEG · Storage 정책 3개). 배포는 사용자 요청 때.
 - 다음: B 밤 AI 태그(관리자 켜기 · 한 달 한도), C 매주 위키 빌드 · AI 제안 가져오기(먼저 Vercel에서 메모리 스토어 쓰기 확인).
 
 ## 그 다음 (후보, 로드맵)
