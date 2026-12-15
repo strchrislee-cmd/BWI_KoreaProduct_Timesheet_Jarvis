@@ -97,15 +97,15 @@ const report = createReport({
   })
   const c2 = report.check({
     name: 'Home: 오늘 해당 카드(진행 중 · 오늘) = 파랑 테두리 + 파랑 배지',
-    expected: "표시된 카드 [현장 점검, 라인 점검, 육아휴직], 각각 안쪽 파랑 테두리, 배지 '진행 중' · '오늘' · '오늘'(파랑 바탕, 흰 글자)",
+    expected: "표시된 카드 [현장 점검, 라인 점검, 육아휴직], 각각 안쪽 파랑 테두리, 배지 '2일째 · 1일 남음' · '오늘' · '오늘 시작 · 30일 남음'(파랑 바탕, 흰 글자)",
     actual: `[${todayHome}] · 테두리 ${['현장 점검', '라인 점검', '육아휴직'].map((t) => framed(byTitle(home, t) ?? { frame: '' })).join('/')} · 배지 ${['현장 점검', '라인 점검', '육아휴직'].map((t) => byTitle(home, t)?.badge?.text ?? '없음').join('/')} (${byTitle(home, '라인 점검')?.badge?.bg})`,
     how: 'leave-row data-today, box-shadow(inset · 48,110,255), leave-now 글자 · backgroundColor · color',
     pass:
       todayHome.join() === '현장 점검,라인 점검,육아휴직' &&
       ['현장 점검', '라인 점검', '육아휴직'].every((t) => framed(byTitle(home, t))) &&
-      blueBadge(byTitle(home, '현장 점검'), '진행 중') &&
+      blueBadge(byTitle(home, '현장 점검'), '2일째 · 1일 남음') &&
       blueBadge(byTitle(home, '라인 점검'), '오늘') &&
-      blueBadge(byTitle(home, '육아휴직'), '오늘'),
+      blueBadge(byTitle(home, '육아휴직'), '오늘 시작 · 30일 남음'),
   })
   const ahead = ['내일 점검', '연차', '다음 주 점검'].map((t) => byTitle(home, t))
   const c3 = report.check({
@@ -121,7 +121,7 @@ const report = createReport({
     caption: 'Home 휴가 & 회사업무 캘린더: 오늘 해당 카드 3장에 파랑 테두리 + 배지',
     marks: [
       { target: widget.locator('h2').first(), n: c1, label: '새 이름' },
-      { target: page.locator('[data-testid="leave-row"][data-today]').first(), n: c2, label: '진행 중' },
+      { target: page.locator('[data-testid="leave-row"][data-today]').first(), n: c2, label: '2일째 · 1일 남음' },
       { target: page.getByTestId('leave-row').filter({ hasText: '연차' }), n: c3, label: '그대로' },
     ],
   })

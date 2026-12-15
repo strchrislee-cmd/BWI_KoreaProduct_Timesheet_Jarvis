@@ -33,12 +33,16 @@ describe('관리자는 휴가에 안 나옴 (2026-12-04)', () => {
 
 describe('Calendar → Upcoming 카드 (2026-12-02)', () => {
   const today = '2026-12-02'
-  it('the bold note: 오늘 · 진행 중 · 내일 · D-n', () => {
-    expect(leaveWhen({ start_date: '2026-12-02', end_date: '2026-12-04' }, today)).toBe('오늘')
-    expect(leaveWhen({ start_date: '2026-11-30', end_date: '2026-12-03' }, today)).toBe('진행 중')
-    expect(leaveWhen({ start_date: '2026-12-03', end_date: '2026-12-03' }, today)).toBe('내일')
-    expect(leaveWhen({ start_date: '2026-12-08', end_date: '2027-01-07' }, today)).toBe('D-6')
-    expect(leaveWhen({ start_date: '2027-01-01', end_date: '2027-01-01' }, today)).toBe('D-30')
+  it('the bold note in words (2026-12-15): days left while it runs, days until it starts', () => {
+    expect(leaveWhen({ start_date: '2026-12-02', end_date: '2026-12-02' }, today)).toBe('오늘')
+    expect(leaveWhen({ start_date: '2026-12-02', end_date: '2026-12-04' }, today)).toBe('오늘 시작 · 2일 남음')
+    expect(leaveWhen({ start_date: '2026-11-30', end_date: '2026-12-03' }, today)).toBe('3일째 · 1일 남음')
+    expect(leaveWhen({ start_date: '2026-11-30', end_date: '2026-12-02' }, today)).toBe('3일째 · 마지막 날')
+    expect(leaveWhen({ start_date: '2026-12-03', end_date: '2026-12-03' }, today)).toBe('내일 시작')
+    expect(leaveWhen({ start_date: '2026-12-08', end_date: '2027-01-07' }, today)).toBe('6일 후 시작')
+    expect(leaveWhen({ start_date: '2027-01-01', end_date: '2027-01-01' }, today)).toBe('30일 후 시작')
+    // a 31-day leave on its 8th day: 8 + 23 = 31 (weekends count, as the card's length)
+    expect(leaveWhen({ start_date: '2026-12-08', end_date: '2027-01-07' }, '2026-12-15')).toBe('8일째 · 23일 남음')
   })
   it('the dates: one day or from–to', () => {
     expect(leaveRange({ start_date: '2026-12-03', end_date: '2026-12-03' })).toBe('12/03')

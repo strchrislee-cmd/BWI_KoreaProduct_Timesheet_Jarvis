@@ -26,12 +26,17 @@ export function leaveLength(l: Pick<LeaveRequest, 'start_date' | 'end_date' | 'h
 
 const dayNo = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000
 
-/** the card's bold note (2026-12-02): 오늘 · 진행 중 · 내일 · D-n, from today */
+/**
+ * the card's bold note, from today (2026-12-15: in words — how many days are left, in how many days it starts):
+ * 오늘 (one day) · 오늘 시작 · 30일 남음 · 8일째 · 23일 남음 · 31일째 · 마지막 날 · 내일 시작 · 6일 후 시작.
+ * Every day counts, weekends too (as the card's length).
+ */
 export function leaveWhen(l: Pick<LeaveRequest, 'start_date' | 'end_date'>, today: string): string {
-  if (l.start_date === today) return '오늘'
-  if (l.start_date < today) return '진행 중'
+  const left = dayNo(l.end_date) - dayNo(today)
+  if (l.start_date === today) return left > 0 ? `오늘 시작 · ${left}일 남음` : '오늘'
+  if (l.start_date < today) return `${dayNo(today) - dayNo(l.start_date) + 1}일째 · ${left > 0 ? `${left}일 남음` : '마지막 날'}`
   const n = dayNo(l.start_date) - dayNo(today)
-  return n === 1 ? '내일' : `D-${n}`
+  return n === 1 ? '내일 시작' : `${n}일 후 시작`
 }
 
 /** "12/08–01/07", or "12/03" for one day */

@@ -18,11 +18,11 @@ export const LEAVE_COLOR: Record<LeaveType, string> = {
 
 /**
  * One leave as an item card (2026-12-02; Calendar → Upcoming and the Home 휴가 widget): the reason (or the kind) ·
- * 오늘 / 진행 중 / 내일 / D-n · "…" only where it can be deleted; the person and the kind as chips · dates and length.
+ * when (`leaveWhen`; 2026-12-15 in words: 8일째 · 23일 남음 · 6일 후 시작) · "…" only where it can be deleted; the person and the kind as chips · dates and length.
  * "등록: 이름" when someone else put it in (0032), on the first line (2026-12-04). Line 2 in columns that meet from
  * card to card (2026-12-04): 이름 | 종류 | 날짜 · 일수, a long one ends in "…". "…" → 수정 (2026-12-07, 0038; the
  * Calendar only: `onEdit`), for the same people as 삭제. The row reads 닫기 · 수정 · 삭제 (shortened 2026-12-07).
- * On today (2026-12-08: starts today or is under way): a blue frame, and 오늘 / 진행 중 as a blue badge.
+ * On today (2026-12-08: starts today or is under way): a blue frame, and the note as a blue badge.
  */
 export function LeaveCard({ leave: l, today, person, color, registrar, onDelete, onEdit, testId }: { leave: LeaveRequest; today: string; person: string; color: string; registrar?: string; onDelete?: () => Promise<void> | void; onEdit?: () => void; testId: string }) {
   const [open, setOpen] = useState(false)

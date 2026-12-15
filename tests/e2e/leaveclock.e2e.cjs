@@ -70,15 +70,15 @@ const report = createReport({
   const c1 = report.check({
     name: '휴가 줄: 날짜 · 일수(주말 포함, 반차는 시간) · 사람 블록(내 이름, 나- 없이) · 사유 · 종류',
     // since 2026-12-02 an item card: reason · D-n / person · kind · dates · length
-    expected: `내 줄 '가족 여행 D-6 ${me.name} Annual leave 12/08–01/07 · 31일', 서지아 줄 '병원 진료 내일 서지아 Half-day AM 12/03 · 4시간', 사람 블록에 색 있음`,
+    expected: `내 줄 '가족 여행 6일 후 시작 ${me.name} Annual leave 12/08–01/07 · 31일', 서지아 줄 '병원 진료 내일 시작 서지아 Half-day AM 12/03 · 4시간', 사람 블록에 색 있음`,
     actual: `내 줄 '${mine}', 서지아 줄 '${theirs}', 블록 배경 ${chipBg}`,
     how: 'leave-row 글자, leave-length · leave-person · leave-note, 블록 background-color',
     pass:
-      mine.startsWith('가족 여행 D-6') &&
-      mine.includes(`D-6 ${me.name} Annual`) && !mine.includes('나-') &&
+      mine.startsWith('가족 여행 6일 후 시작') &&
+      mine.includes(`6일 후 시작 ${me.name} Annual`) && !mine.includes('나-') &&
       mine.includes('Annual leave') &&
       mine.endsWith('12/08–01/07 · 31일') &&
-      theirs.startsWith('병원 진료 내일') &&
+      theirs.startsWith('병원 진료 내일 시작') &&
       theirs.includes('서지아') &&
       theirs.includes('Half-day AM') &&
       theirs.endsWith('12/03 · 4시간') &&
@@ -108,10 +108,10 @@ const report = createReport({
   const gemba = (await page.locator('[data-testid="leave-row"]', { hasText: 'Gemba walk' }).first().innerText()).replace(/\s+/g, ' ').trim()
   report.check({
     name: 'Leave 신청 종류에 Parental leave · Gemba walk, 사유는 모두에게 — Gemba walk로 신청하면 Home에 그대로',
-    expected: "종류에 'Parental leave' · 'Gemba walk', 사유 칸 '… 모두에게 보입니다', Home 줄 '2라인 점검 D-2 (내 이름) Gemba walk 12/04 · 1일'",
+    expected: "종류에 'Parental leave' · 'Gemba walk', 사유 칸 '… 모두에게 보입니다', Home 줄 '2라인 점검 2일 후 시작 (내 이름) Gemba walk 12/04 · 1일'",
     actual: `종류 [${types.join(', ')}], 사유 칸 '${notePlaceholder}', Home 줄 '${gemba}'`,
     how: 'Team → Leave 종류 select · 사유 placeholder, Gemba walk 신청 → Home leave-row',
-    pass: types.includes('Parental leave') && types.includes('Gemba walk') && /모두에게/.test(notePlaceholder ?? '') && gemba.startsWith('2라인 점검 D-2') && gemba.includes('Gemba walk') && gemba.endsWith('12/04 · 1일'),
+    pass: types.includes('Parental leave') && types.includes('Gemba walk') && /모두에게/.test(notePlaceholder ?? '') && gemba.startsWith('2라인 점검 2일 후 시작') && gemba.includes('Gemba walk') && gemba.endsWith('12/04 · 1일'),
   })
 
   // ── 3. the clock ──

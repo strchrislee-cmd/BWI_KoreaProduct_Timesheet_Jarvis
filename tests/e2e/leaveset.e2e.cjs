@@ -100,7 +100,7 @@ const report = createReport({
   const cardText = text(await mineCard.innerText())
   const c2 = report.check({
     name: '서지아를 고르고 Submit → 서지아 일정으로 바로(created_by = 나), 달력에 서지아 체크, 카드에 "등록: 나"',
-    expected: `안내 '서지아의 일정으로 바로 들어갑니다 …', 저장 user_id=서지아 · created_by=demo-admin, 체크 [서지아], 카드 '대신 등록 테스트 등록: 나 D-8 서지아 Annual leave 12/10–12/11 · 2일', 달력 칩 2개`,
+    expected: `안내 '서지아의 일정으로 바로 들어갑니다 …', 저장 user_id=서지아 · created_by=demo-admin, 체크 [서지아], 카드 '대신 등록 테스트 등록: 나 8일 후 시작 서지아 Annual leave 12/10–12/11 · 2일', 달력 칩 2개`,
     actual: `안내 '${hint.slice(0, 22)}…', 저장 user_id=${row?.user_id === jia.id ? '서지아' : row?.user_id} · created_by=${row?.created_by}, 체크 [${checked.map((id) => s1.profiles.find((p) => p.id === id)?.name).join(', ')}], 카드 '${cardText}', 달력 칩 ${await page.locator(`[data-testid="leave-chip"][data-person="${jia.id}"]`).count()}개`,
     how: 'Person=서지아 → From/To/사유 → Submit, localStorage leaves · leaveTeam, leave-item 글자, leave-chip[data-person]',
     pass:
@@ -108,7 +108,7 @@ const report = createReport({
       row?.user_id === jia.id &&
       row?.created_by === 'demo-admin' &&
       checked.join() === jia.id &&
-      cardText === '대신 등록 테스트 등록: 나 D-8 서지아 Annual leave 12/10–12/11 · 2일' &&
+      cardText === '대신 등록 테스트 등록: 나 8일 후 시작 서지아 Annual leave 12/10–12/11 · 2일' &&
       (await page.locator(`[data-testid="leave-chip"][data-person="${jia.id}"]`).count()) >= 2,
   })
 
@@ -120,12 +120,12 @@ const report = createReport({
   const menuOf = async (l) => ((await l.locator('button[aria-label^="More for"]').count()) ? 'O' : '-')
   const c3 = report.check({
     name: '윤도현이 나에게 넣은 일정: "등록: 윤도현", 나는 지울 수 있음(…) · 윤도현이 서지아에게 넣은 일정: … 없음 · 내가 넣은 일정: …',
-    expected: `'고객사 방문 등록: 윤도현 D-2 ${me.name} Business trip 12/04 · 1일' …O, '이사 등록: 윤도현 D-5 서지아 Annual leave 12/07 · 1일' …-, 대신 등록 테스트 …O`,
+    expected: `'고객사 방문 등록: 윤도현 2일 후 시작 ${me.name} Business trip 12/04 · 1일' …O, '이사 등록: 윤도현 5일 후 시작 서지아 Annual leave 12/07 · 1일' …-, 대신 등록 테스트 …O`,
     actual: `'${forMeText}' …${await menuOf(forMe)}, '${forJiaText}' …${await menuOf(forJia)}, 대신 등록 테스트 …${await menuOf(mineCard)}`,
     how: 'leave-item 글자 · button[aria-label^="More for"] 유무(나는 L2, 관리자 아님)',
     pass:
-      forMeText === `고객사 방문 등록: 윤도현 D-2 ${me.name} Business trip 12/04 · 1일` &&
-      forJiaText === '이사 등록: 윤도현 D-5 서지아 Annual leave 12/07 · 1일' &&
+      forMeText === `고객사 방문 등록: 윤도현 2일 후 시작 ${me.name} Business trip 12/04 · 1일` &&
+      forJiaText === '이사 등록: 윤도현 5일 후 시작 서지아 Annual leave 12/07 · 1일' &&
       (await menuOf(forMe)) === 'O' &&
       (await menuOf(forJia)) === '-' &&
       (await menuOf(mineCard)) === 'O',
