@@ -34,6 +34,8 @@ import { WORK_TYPE_GRAY, withPersonalColors } from '../../domain/workTypes'
 import { useAsync, useIsMobile } from '../../lib/hooks'
 import { MomentEditor } from './MomentEditor'
 import { MomentItem } from './MomentItem'
+import { personColor } from './colors'
+import { usePersonOrder } from './PersonColor'
 import { ProjectChip, ProjectPicker } from './ProjectPicker'
 import { useTimesheets } from './TimesheetsLayout'
 import { useColorPrefs } from './useColorPrefs'
@@ -87,6 +89,7 @@ const starGlyph = (cx: number, cy: number, r: number) =>
 
 // ── the view: the part of the 720 × 720 stage shown (the wheel zooms, a drag moves) ──
 type View = { x: number; y: number; w: number }
+type Person = { name: string; letter: string; color: string }
 const FULL: View = { x: 0, y: 0, w: SIZE }
 const MIN_W = SIZE / 8
 function clampView(v: View): View {
@@ -288,6 +291,13 @@ export function GalaxyPage() {
   }
   const canEdit = (m: TaskMoment) => m.author_id === user.id || user.role === 'admin'
   const nameOf = (id: string | null) => profiles.find((p) => p.id === id)?.name ?? '—'
+  // who worked on a star (2026-12-15): the first letter of the name in the person's colour, as the Kanban team avatars
+  const personOrder = usePersonOrder()
+  const personOf = (id: string): Person => {
+    const name = (id === user.id ? '나' : profiles.find((p) => p.id === id)?.name) || '?'
+    return { name, letter: name.trim().charAt(0).toUpperCase(), color: personColor(id, prefs, personOrder) }
+  }
+  const people = g ? [...g.stars.flatMap((s) => s.people).reduce((m, p) => m.set(p.userId, (m.get(p.userId) ?? 0) + p.hours), new Map<string, number>())].sort((a, b) => b[1] - a[1]).map(([id]) => id) : []
   const colorOf = (typeId: string | null) => g?.armColor.get(typeId) ?? ARM_COLORS[0]
   const typeName = (typeId: string | null) => (typeId ? typeById.get(typeId)?.name : null) ?? 'Type 없음'
 
@@ -309,7 +319,8 @@ export function GalaxyPage() {
   return (
     <div className="space-y-3">
       {/* one line (2026-12-14: the two-line description pushed the galaxy below the screen) */}
-      <Card className="py-3 md:py-3">
+      {/* relative z-20: the open project list stays above the galaxy (2026-12-15: the galaxy covered it and took the wheel) */}
+      <Card className="relative z-20 py-3 md:py-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h2 className="flex shrink-0 items-center gap-2 font-display text-lg font-bold">
             <Sparkles size={18} /> Galaxy
@@ -329,9 +340,9 @@ export function GalaxyPage() {
           )}
           <p
             className="min-w-0 basis-full text-xs text-muted lg:flex-1 lg:basis-0 lg:truncate"
-            title="별 하나가 업무(Project · Type · Task) 하나입니다. 팔은 Type, 바깥일수록 나중에 시작한 업무이고, 별 크기는 투입 일수(8시간 = 1일)입니다. 실선은 기록에서 바로 나오고(이어짐 · 요청 · 모멘트 링크), 파란 점선은 AI 제안입니다. 프로젝트의 글과 모멘트는 Wiki 탭에 있습니다."
+            title="별 하나가 업무(Project · Type · Task) 하나입니다. 궤적은 Type, 바깥일수록 나중에 시작한 업무이고, 별 크기는 투입 일수(8시간 = 1일)입니다. 별 오른쪽 위 글자는 그 업무를 한 사람(이름 첫 글자 · 사람 색, 많이 한 순서로 둘까지, 더 있으면 +n)입니다. 실선은 기록에서 바로 나오고(이어짐 · 요청 · 모멘트 링크), 파란 점선은 AI 제안입니다. 프로젝트의 글과 모멘트는 Wiki 탭에 있습니다."
           >
-            별 = 업무 · 팔 = Type(바깥일수록 나중) · 크기 = 투입 일수 · 실선 = 기록 · 파란 점선 = AI 제안 · 휠로 확대, 끌어서 이동
+            별 = 업무 · 궤적 = Type(바깥일수록 나중) · 크기 = 투입 일수 · 글자 = 사람 · 실선 = 기록 · 파란 점선 = AI 제안 · 휠로 확대, 끌어서 이동
           </p>
         </div>
       </Card>
@@ -343,7 +354,7 @@ export function GalaxyPage() {
             <div className="mb-2 flex flex-wrap items-center gap-1.5">
               <ProjectChip project={project} className="text-xs" maxWidth="14rem" />
               <span className={darkChip} data-testid="galaxy-arms">
-                팔 {g.angles.size}
+                궤적 {g.angles.size}
               </span>
               <span className={darkChip} data-testid="galaxy-count">
                 별 {shownStars}
@@ -391,7 +402,7 @@ export function GalaxyPage() {
               </div>
             </div>
             <div className={cx('relative min-w-0', fitted && 'min-h-0 flex-1')}>
-              <GalaxySvg g={g} at={at} day={shownDay} on={on} sel={sel} onPick={setSel} colorOf={colorOf} view={view} onView={setView} fitted={fitted} />
+              <GalaxySvg g={g} at={at} day={shownDay} on={on} sel={sel} onPick={setSel} colorOf={colorOf} personOf={personOf} view={view} onView={setView} fitted={fitted} />
             </div>
             <div className="mt-2 flex items-center gap-3 rounded-control border border-white/10 bg-white/5 px-3 py-2">
               <button
@@ -434,13 +445,26 @@ export function GalaxyPage() {
                 <span className="text-white/60">{shownDay + 1}일째</span>
               </span>
             </div>
-            <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/70" aria-label="Type 팔">
+            <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/70" aria-label="Type 궤적">
               {[...g.angles.keys()].map((t) => (
                 <li key={t ?? 'none'} className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full" style={{ background: colorOf(t), boxShadow: `0 0 6px ${colorOf(t)}` }} />
                   {typeName(t)}
                 </li>
               ))}
+            </ul>
+            <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/70" aria-label="사람" data-testid="galaxy-people">
+              {people.map((id) => {
+                const p = personOf(id)
+                return (
+                  <li key={id} className="flex items-center gap-1.5">
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white" style={{ backgroundColor: p.color }} aria-hidden="true">
+                      {p.letter}
+                    </span>
+                    {p.name}
+                  </li>
+                )
+              })}
             </ul>
           </section>
           <Card className={cx('min-w-0', fitH ? 'h-full overflow-auto' : 'self-start')}>
@@ -519,6 +543,7 @@ function GalaxySvg({
   sel,
   onPick,
   colorOf,
+  personOf,
   view,
   onView,
   fitted,
@@ -530,6 +555,7 @@ function GalaxySvg({
   sel: string | null
   onPick: (k: string | null) => void
   colorOf: (t: string | null) => string
+  personOf: (id: string) => Person
   view: View
   onView: Dispatch<SetStateAction<View>>
   fitted: boolean
@@ -706,8 +732,10 @@ function GalaxySvg({
         const p = g.places.get(s.key)!
         const days = starDays(hoursUntil(s, at))
         const picked = s.key === sel
-        const r = (picked ? Math.max(13, 4.5 + 2.5 * Math.sqrt(days)) : 4.5 + 2.5 * Math.sqrt(days)) * (days ? 1 : 0.7)
+        const r = starRadius(days, picked)
         const doing = s.status === 'doing' && at >= g.span.end
+        // Paused: a fainter star (2026-12-15: no dashed edge — it looked like a virus up close)
+        const paused = s.status === 'wait' && !picked
         const c = colorOf(s.typeId)
         const moons = g.momentsByStar.get(s.key)?.filter((m) => dayOf(m.created_at) <= at).length ?? 0
         return (
@@ -715,7 +743,7 @@ function GalaxySvg({
             key={s.key}
             role="button"
             tabIndex={0}
-            aria-label={`${s.taskId || '번호 없음'} ${s.name}, 투입 ${days}일`}
+            aria-label={`${s.taskId || '번호 없음'} ${s.name}, 투입 ${days}일 · ${s.people.map((x) => personOf(x.userId).name).join(', ')}`}
             aria-pressed={picked}
             className="cursor-pointer outline-none [&:focus-visible>.galaxy-ring]:opacity-100"
             onClick={() => onPick(picked ? null : s.key)}
@@ -732,7 +760,7 @@ function GalaxySvg({
               cy={f1(p.y)}
               r={f1(r * 3.2)}
               fill={`url(#galaxy-halo-${picked ? 'sel' : (s.typeId ?? 'none')})`}
-              opacity={picked ? 0.95 : doing ? 0.9 : 0.6}
+              opacity={picked ? 0.95 : doing ? 0.9 : paused ? 0.3 : 0.6}
               pointerEvents="none"
               style={{ animationDuration: `${doing ? 2.4 : 3.4 + (i % 5) * 0.55}s`, animationDelay: `${-i * 0.7}s` }}
             />
@@ -744,14 +772,15 @@ function GalaxySvg({
               cy={f1(p.y)}
               r={f1(r)}
               fill={picked ? '#3D7BFF' : s.repeat ? 'rgba(255,255,255,.08)' : `url(#galaxy-star-${s.typeId ?? 'none'})`}
-              stroke={s.repeat || s.status === 'wait' ? c : 'none'}
-              strokeWidth={s.repeat ? 2 : 1.5}
-              strokeDasharray={s.status === 'wait' ? '3 2' : undefined}
+              stroke={s.repeat ? c : 'none'}
+              strokeWidth={2}
+              opacity={paused ? 0.5 : undefined}
               style={{ filter: `drop-shadow(0 0 ${doing ? 7 : 4}px ${picked ? '#5B8CFF' : c})` }}
             />
             <circle className="galaxy-ring opacity-0" cx={f1(p.x)} cy={f1(p.y)} r={f1(r + 6)} fill="none" stroke="#fff" strokeWidth={1.5} pointerEvents="none" />
             {Array.from({ length: Math.min(moons, 6) }, (_, j) => {
-              const a = -Math.PI / 3 + (j * 2 * Math.PI) / Math.max(moons, 3)
+              // from the lower left: the people's letters sit at the upper right
+              const a = (2 * Math.PI) / 3 + (j * 2 * Math.PI) / Math.max(moons, 3)
               return <circle key={j} cx={f1(p.x + (r + 7) * Math.cos(a))} cy={f1(p.y + (r + 7) * Math.sin(a))} r={1.6} fill="rgba(214,222,240,.8)" pointerEvents="none" />
             })}
             {picked && (
@@ -772,9 +801,39 @@ function GalaxySvg({
           </g>
         )
       })}
+      {/* who worked on it (2026-12-15): up to two first letters in the people's colours (most hours first), then +n —
+          one layer over all the stars, so a star next door does not cover them */}
+      <g pointerEvents="none">
+        {shown.map((s) => {
+          const p = g.places.get(s.key)!
+          const r = starRadius(starDays(hoursUntil(s, at)), s.key === sel)
+          // a little bigger as you zoom in (1/√k, like the lines), the stars grow fully
+          const br = 7.5 / Math.sqrt(k)
+          const more = s.people.length - 2
+          return (
+            <g key={s.key} data-testid="star-people">
+              {[...s.people.slice(0, 2).map((x) => personOf(x.userId)), ...(more > 0 ? [{ name: `+${more}`, letter: `+${more}`, color: '#5B6478' }] : [])].map((who, j) => {
+                const bx = p.x + r * 0.72 + br * 0.55 + j * br * 1.7
+                const by = p.y - r * 0.72 - br * 0.55
+                return (
+                  <g key={j} data-person={who.name}>
+                    <circle cx={f1(bx)} cy={f1(by)} r={f1(br)} fill={who.color} stroke="#0a1128" strokeWidth={br * 0.2} />
+                    <text x={f1(bx)} y={f1(by)} textAnchor="middle" dominantBaseline="central" fontSize={br * (who.letter.length > 1 ? 1.05 : 1.3)} fontWeight={800} fill="#fff">
+                      {who.letter}
+                    </text>
+                  </g>
+                )
+              })}
+            </g>
+          )
+        })}
+      </g>
     </svg>
   )
 }
+
+/** a star's radius (stage px): by days put in, the picked one at least 13, a star with no hours yet smaller */
+const starRadius = (days: number, picked: boolean) => (picked ? Math.max(13, 4.5 + 2.5 * Math.sqrt(days)) : 4.5 + 2.5 * Math.sqrt(days)) * (days ? 1 : 0.7)
 
 function Summary({ g, at, onPick, nameCount }: { g: Galaxy; at: string; onPick: (k: string) => void; nameCount: number }) {
   const hours = g.stars.reduce((n, s) => n + hoursUntil(s, at), 0)
