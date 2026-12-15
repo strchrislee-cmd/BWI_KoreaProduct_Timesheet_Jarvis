@@ -8,7 +8,8 @@
 // wheel zooms round the pointer, a drag moves, + − · 처음 크기 · 전체 화면; the picked star gets a white star; 사진 편집 on
 // a moment picture (hover).
 // 2026-12-15: no dashed edge on a star (a Paused star is fainter); 팔 is called 궤적; the open project list is above the
-// galaxy, so the wheel scrolls the list; who worked on a star: up to two first letters in the people's colours, then +n.
+// galaxy, so the wheel scrolls the list; who worked on a star: up to two first letters in the people's colours, then +n;
+// the people are on/off chips like the line chips (a star of only people turned off fades, their lines hide; 모두).
 // REPORT=1 writes docs/test-reports/<date>-galaxy/.
 const { chromium, devices } = require('playwright')
 const { createReport } = require('./report.cjs')
@@ -18,10 +19,10 @@ const DAY = '2026-12-11'
 
 const report = createReport({
   id: 'galaxy',
-  title: 'Galaxy: 빛나는 별 · 나선 팔 · 선 4종 · 되감기 · 모멘트(사진 붙여 넣기 · [[ 링크 · 태그) · AI 제안 판단 · 화면 맞춤 · 확대/축소 · 프로젝트 칩(별 개수) · 사진 편집 · 사람 글자 배지',
+  title: 'Galaxy: 빛나는 별 · 나선 팔 · 선 4종 · 되감기 · 모멘트(사진 붙여 넣기 · [[ 링크 · 태그) · AI 제안 판단 · 화면 맞춤 · 확대/축소 · 프로젝트 칩(별 개수) · 사진 편집 · 사람 글자 배지 · 사람 필터',
   suite: 'tests/e2e/galaxy.e2e.cjs',
   request:
-    '궁극적으로 현재 Galaxy 의 UI 가 너무 촌스럽습니다 — 스스로 빛나는 별, 우주의 은하처럼. 매일 AI 위키 태그, 매주 연결. 모멘트는 자연스럽게 wiki 에 들어가야 합니다. 모멘트에 기록되는 이미지는 복사-붙여넣기 할 수 있어야 하며 720p 가 적당하다고 봅니다. 압축량 높은 이미지 파일 규격으로 하면 됩니다. (결정) AI 태그는 바로 붙이고 쓴 사람과 관리자가 지움 · AI는 글만 봄 · 연결은 한 프로젝트 안에서만 · 맞아요/아니에요는 프로젝트를 볼 수 있는 누구나. / 2026-12-14: 갤럭시 UI 가 화면을 넘어가지 않도록 조정해주세요. 프로젝트 옆 앞의 4글자 코드는 삭제해주세요. 프로젝트에 현재 몇개의 별이 있는지 숫자로 미리 표현해주세요. 갤럭시 UI 화면 안에 마우스를 두고 휠마우스를 누르면 줌인, 줌아웃이 되게 해주세요. 회색선이랑 별이랑 연결도 안되어있고 저건 뭘 표현하려고 하는거죠? 추가한 사진처럼 저런 디자인으로 해달라고 했는데 … 수정해주세요. 이미지 위에 마우스를 가져다 대면 이미지 수정하기 기능. / 2026-12-15: 별 모양이 너무 촌스럽습니다. 외곽 테두리에 점선은 무엇인가요? 점선 없애주세요. 팔 = type 인데 팔이라고 표현하지말고, 궤적이라고 표현하는게 어떨까요? 갤럭시에 누가 작업을 했는지 알 수 없는 부분이 조금 답답합니다. 사람도 구분할 수 있게 아이디어를 주세요. (결정: 이니셜 배지) 다른 프로젝트로 넘어가고 싶은데 휠마우스로 아래로 내려가지지가 않습니다. 개선해주세요.',
+    '궁극적으로 현재 Galaxy 의 UI 가 너무 촌스럽습니다 — 스스로 빛나는 별, 우주의 은하처럼. 매일 AI 위키 태그, 매주 연결. 모멘트는 자연스럽게 wiki 에 들어가야 합니다. 모멘트에 기록되는 이미지는 복사-붙여넣기 할 수 있어야 하며 720p 가 적당하다고 봅니다. 압축량 높은 이미지 파일 규격으로 하면 됩니다. (결정) AI 태그는 바로 붙이고 쓴 사람과 관리자가 지움 · AI는 글만 봄 · 연결은 한 프로젝트 안에서만 · 맞아요/아니에요는 프로젝트를 볼 수 있는 누구나. / 2026-12-14: 갤럭시 UI 가 화면을 넘어가지 않도록 조정해주세요. 프로젝트 옆 앞의 4글자 코드는 삭제해주세요. 프로젝트에 현재 몇개의 별이 있는지 숫자로 미리 표현해주세요. 갤럭시 UI 화면 안에 마우스를 두고 휠마우스를 누르면 줌인, 줌아웃이 되게 해주세요. 회색선이랑 별이랑 연결도 안되어있고 저건 뭘 표현하려고 하는거죠? 추가한 사진처럼 저런 디자인으로 해달라고 했는데 … 수정해주세요. 이미지 위에 마우스를 가져다 대면 이미지 수정하기 기능. / 2026-12-15: 별 모양이 너무 촌스럽습니다. 외곽 테두리에 점선은 무엇인가요? 점선 없애주세요. 팔 = type 인데 팔이라고 표현하지말고, 궤적이라고 표현하는게 어떨까요? 갤럭시에 누가 작업을 했는지 알 수 없는 부분이 조금 답답합니다. 사람도 구분할 수 있게 아이디어를 주세요. (결정: 이니셜 배지) 다른 프로젝트로 넘어가고 싶은데 휠마우스로 아래로 내려가지지가 않습니다. 개선해주세요. / 2026-12-15(2): 갤럭시에, 요청, 모멘트링크 등 클릭해서 on/off 시키는 기능이 아주 좋은것 같습니다. 사람마다도 업무를 볼 수 있게 사람마다도 필터를 만들어주세요, 해당 프로젝트에 누가 어떤 업무를 어떻게 했는지 보기 좋을것 같습니다.',
   criteria: [
     'Projects 탭에 Galaxy(Gantt와 Wiki 사이). 데모에 예시가 없으면 "예시 은하 만들기"가 보이고, 누르면 NOVA 프로젝트가 골라짐.',
     '별 하나 = 업무(Project · Type · Task) 하나, 사람이 여럿이어도 한 별. 별 이름표 = Task ID · 이름 · 투입 일수(8시간 = 1일). 반복(Repeat) 업무도 별.',
@@ -41,6 +42,7 @@ const report = createReport({
     '궤적: 칩 · 설명 · 목록 이름이 팔 대신 궤적. 프로젝트 목록 위에서 휠 → 목록이 내려가고 은하는 확대되지 않음.',
     '사람: 별마다 오른쪽 위에 한 사람의 이름 첫 글자(사람 색, 많이 한 순서로 둘까지, 더 있으면 +n), 배지는 모든 별 위의 한 층, 아래에 사람 목록(글자 · 이름).',
     'Paused 별: 점선 테두리 없이 흐리게(별 0.5). 어떤 별에도 점선 없음.',
+    '사람 필터: 사람 칩(글자 · 이름 · 별 수)을 누르면 끄고 켬. 켠 사람이 한 별만 밝고 나머지는 흐림(글자 없음), 꺼진 사람의 선과 흐린 별에 닿은 선은 숨김, 칩 별 n도 따라감. 모두 → 다 끄고 다시 누르면 다 켬.',
   ],
 })
 
@@ -272,8 +274,8 @@ async function pastePhoto(page) {
   await zoomGroup.getByRole('button', { name: '처음 크기' }).click()
 
   // ── 3e. 2026-12-15: who worked on a star — first letters in the people's colours (two, then +n), one layer on top ──
-  const people = await page.getByTestId('galaxy-people').locator('li').evaluateAll((els) =>
-    els.map((e) => ({ letter: e.firstElementChild.textContent, name: e.textContent.slice(e.firstElementChild.textContent.length), color: getComputedStyle(e.firstElementChild).backgroundColor })),
+  const people = await page.getByTestId('galaxy-people').locator('button[data-person]').evaluateAll((els) =>
+    els.map((e) => ({ letter: e.firstElementChild.textContent, name: e.getAttribute('data-person'), color: getComputedStyle(e.firstElementChild).backgroundColor })),
   )
   const badges = await map.evaluate((svg) => {
     const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
@@ -295,13 +297,57 @@ async function pastePhoto(page) {
     name: '사람 글자 배지: 별마다 이름 첫 글자(사람 색) 둘까지 + n, 모든 별 위의 한 층, 아래 사람 목록, 별 이름에 사람',
     expected: "사람 목록 6명(나 포함, 글자 = 이름 첫 글자), 배지 묶음 13개 = 별 13개 · 묶음마다 1~3개, 글자와 색이 목록과 같음, 셋 넘는 별에 '+n', 배지는 마지막 별 뒤(별 안에 없음), 별에 점선 0개, 온도 시험 별 이름에 '오하린', 설명에 '글자 = 사람'",
     actual: `사람 ${people.length}명: ${people.map((p) => `${p.letter} ${p.name}`).join(', ')} · 배지 묶음 ${badges.groups.length}개 / 별 ${badges.stars}개 · 개수 ${badges.groups.map((g) => g.length).join('')} · 글자·색 ${badgeOk ? '목록과 같음' : '다름'} · +n ${allBadges.filter((b) => b.letter.startsWith('+')).map((b) => b.letter).join(',') || '없음'} · ${badges.onTop ? '별 위 한 층' : '별 안'} · 점선 ${badges.dashed}개 · '${tempLabel}' · 설명 ${describe}곳`,
-    how: 'galaxy-people li, svg [data-testid=star-people] [data-person] circle fill · text, compareDocumentPosition, g[role=button] [stroke-dasharray], 별 aria-label',
+    how: 'galaxy-people button[data-person], svg [data-testid=star-people] [data-person] circle fill · text, compareDocumentPosition, g[role=button] [stroke-dasharray], 별 aria-label',
     pass:
       people.length === 6 && people.some((p) => p.name === '나' && p.letter === '나') && people.every((p) => p.letter === p.name.charAt(0).toUpperCase()) &&
       badges.groups.length === 13 && badges.stars === 13 && badges.groups.every((g) => g.length >= 1 && g.length <= 3) && badgeOk &&
       allBadges.some((b) => /^\+\d$/.test(b.letter)) && badges.onTop && badges.dashed === 0 && /오하린/.test(tempLabel) && describe >= 1,
   })
   await report.shot(page, { caption: '별 오른쪽 위 사람 글자(사람 색, 둘까지 + n), 아래 사람 목록', marks: [{ target: page.getByTestId('galaxy-people'), n: c3e, label: '사람' }, { target: star('온도 시험'), n: c3e, label: '오하린' }] })
+
+  // ── 3f. 2026-12-15: the people as on/off chips — a star of only people turned off fades, their lines hide ──
+  const peopleBox = page.getByTestId('galaxy-people')
+  const allBtn = peopleBox.getByRole('button', { name: '모두', exact: true })
+  const personBtn = (name) => peopleBox.locator(`button[data-person="${name}"]`)
+  const lookPeople = () =>
+    map.evaluate((svg) => {
+      const stars = [...svg.querySelectorAll('g[role="button"]')]
+      return {
+        lit: stars.filter((g) => g.getAttribute('opacity') !== '0.15').map((g) => g.getAttribute('aria-label')),
+        dim: stars.filter((g) => g.getAttribute('opacity') === '0.15').map((g) => g.getAttribute('aria-label')),
+        lines: svg.querySelectorAll('path[data-kind]').length,
+        badges: svg.querySelectorAll('[data-testid="star-people"]').length,
+      }
+    })
+  const countChip = () => page.getByTestId('galaxy-count').innerText()
+  const pressed = () => peopleBox.getByRole('button').evaluateAll((els) => els.filter((e) => e.getAttribute('aria-pressed') === 'true').map((e) => e.getAttribute('data-person') || e.textContent.trim()))
+  const f0 = await lookPeople()
+  const ohaStars = Number((await personBtn('오하린').locator('span').last().innerText()).trim())
+  await allBtn.click()
+  const fOff = { ...(await lookPeople()), chip: (await countChip()).trim(), pressed: await pressed() }
+  await personBtn('오하린').click()
+  const fOne = { ...(await lookPeople()), chip: (await countChip()).trim(), pressed: await pressed() }
+  await personBtn('윤도현').click()
+  const fTwo = await lookPeople()
+  await allBtn.click()
+  const fBack = { ...(await lookPeople()), chip: (await countChip()).trim(), pressed: await pressed() }
+  const c3f = report.check({
+    name: '사람 필터: 사람 칩으로 끄고 켬 — 켠 사람의 별만 밝게, 꺼진 사람의 선은 숨김, 모두',
+    expected: `처음 별 13개 모두 밝음 · 모두 → 밝은 별 0 · 선 0 · 글자 0 · 별 0 · 눌린 칩 없음; 오하린만 → 밝은 별 = 칩의 수(${ohaStars}) · 모두 오하린 · 흐린 별에는 오하린 없음 · 글자 묶음 = 밝은 별 · 별 ${ohaStars} · 눌린 칩 오하린; + 윤도현 → 밝은 별 = 오하린 또는 윤도현; 모두 → 처음과 같음(별 13 · 선 ${f0.lines})`,
+    actual: `처음 밝음 ${f0.lit.length}/${f0.lit.length + f0.dim.length} · 선 ${f0.lines}; 모두 끔 → 밝음 ${fOff.lit.length} · 선 ${fOff.lines} · 글자 ${fOff.badges} · '${fOff.chip}' · 눌림 [${fOff.pressed.join(',')}]; 오하린 → 밝음 ${fOne.lit.length} · 선 ${fOne.lines} · 글자 ${fOne.badges} · '${fOne.chip}' · 눌림 [${fOne.pressed.join(',')}]; + 윤도현 → 밝음 ${fTwo.lit.length}; 모두 → 밝음 ${fBack.lit.length} · 선 ${fBack.lines} · '${fBack.chip}' · 눌림 ${fBack.pressed.length}개`,
+    how: "galaxy-people 버튼 aria-pressed, 별 g[role=button] opacity='0.15', path[data-kind] 수, [data-testid=star-people] 수, galaxy-count, 별 aria-label",
+    pass:
+      f0.dim.length === 0 && f0.lit.length === 13 &&
+      fOff.lit.length === 0 && fOff.lines === 0 && fOff.badges === 0 && fOff.chip === '별 0' && fOff.pressed.length === 0 &&
+      ohaStars >= 1 && fOne.lit.length === ohaStars && fOne.lit.every((l) => /오하린/.test(l)) && fOne.dim.every((l) => !/오하린/.test(l)) && fOne.badges === fOne.lit.length && fOne.chip === `별 ${ohaStars}` && fOne.lines <= f0.lines &&
+      fOne.pressed.length === 1 && fOne.pressed[0] === '오하린' &&
+      fTwo.lit.length > fOne.lit.length && fTwo.lit.every((l) => /오하린|윤도현/.test(l)) && fTwo.dim.every((l) => !/오하린|윤도현/.test(l)) &&
+      fBack.lit.length === 13 && fBack.lines === f0.lines && fBack.chip === '별 13' && fBack.pressed.length === 7,
+  })
+  await allBtn.click()
+  await personBtn('오하린').click()
+  await report.shot(page, { caption: '사람 필터: 모두 → 오하린만 켬 — 오하린이 한 별만 밝고 나머지는 흐림, 오하린의 선만', marks: [{ target: personBtn('오하린'), n: c3f, label: '오하린만' }] })
+  await allBtn.click()
 
   // ── 4. a star's panel (keyboard), a [[link]] in a moment, the big-star list ──
   await star('온도 시험').focus()
